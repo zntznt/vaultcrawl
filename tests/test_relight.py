@@ -8,7 +8,7 @@ import pytest
 
 from runtime.play import bfs_step
 from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, ORTH, PLAIN, Law, add, forecast, survivable
-from web.relight import BOONS, CALL, CHAIN, LAND, SNAP, boon_line, gap
+from web.relight import BOONS, BUILD, CALL, CHAIN, LAND, SCRAP, SNAP, boon_line, gap
 from web.serve import Session
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
@@ -423,3 +423,91 @@ def test_nobody_calls_before_you_know_the_ground(play):
     a, _ = called(g)
     g.relit = 0
     assert not until(g, "call", 4)
+
+
+def arena(play):
+    """You and one keeper in the open, two tiles apart on one line, with nothing else about: (game, you, keeper, the way to it)."""
+    g = play().game
+    a = next(iter(sorted(g.holders.items())))[1]
+    g.actors[:] = [a]
+    for note in [n for n, o in g.holders.items() if o is not a]:       # or their rooms would light, and sweep the ground clean
+        del g.holders[note]
+    g.system("structures").crystals.clear()
+    g.system("structures").traps.clear()
+    g.level.rigs.clear()
+    free = lambda c: g.level.walkable(*c) and c not in g._gates and c not in g.steps
+    x, y = next(c for c in sorted((x, y) for x in range(g.level.w) for y in range(g.level.h)) if all(free((c[0] + i, c[1] + j)) for i in range(7) for j in (-1, 0, 1)))
+    g.player.x, g.player.y, a.x, a.y, a._home = x + 1, y, x + 3, y, (x + 3, y)
+    g._arrive()
+    g._eyes = {(i, j) for i in range(g.level.w) for j in range(g.level.h)}
+    a.awake, a.hp, a.max_hp, a.open, g.player.hp, g.player.max_hp = True, 200, 200, 9, 999, 999
+    return g, a, (x, y)
+
+
+def lie(g, at, element):
+    g.level.bodies = {at: element}
+    g.system("decay").corpses[at] = 12
+
+
+def test_what_falls_is_loaded_and_bursts_on_whoever_it_is_shoved_into(play):
+    g, a, (x, y) = arena(play)
+    lie(g, (x + 2, y), 0)
+    w = g.heft(1, 0)
+    assert (w["kind"], w["foe"], w["gain"]) == ("body", a, g.force()) and g.heft(-1, 0) is None
+    g.shove(1, 0)
+    assert a.hp == 200 and g.ahead()[0][a.x, a.y][0] == g.force() and not g.loads      # seen for a turn first
+    g.wait()
+    assert a.hp == 200 - g.force()
+
+
+def test_a_body_with_nowhere_to_go_is_not_offered(play):
+    g, a, (x, y) = arena(play)
+    a.x, a.allegiance = x + 3, "npc"
+    lie(g, (x + 2, y), 0)
+    assert g.heft(1, 0) is None
+
+
+def test_a_blast_beside_a_body_sets_it_off(play):
+    g, a, (x, y) = arena(play)
+    lie(g, (x + 4, y), 4)
+    add(g.marks, (x + 5, y), 2, 3, 1)
+    g.wait()
+    assert not g.loads and (x + 4, y) in g.marks
+
+
+def test_what_stops_a_shove_decides_what_it_does(play):
+    g, a, (x, y) = arena(play)
+    a.x = x + 2
+    wall, solid = (x + 3, y), g.level.walkable
+    g.level.walkable = lambda i, j: (i, j) != wall and solid(i, j)
+    assert g.heft(1, 0)["kind"] == "wall"
+    g.shove(1, 0)
+    assert a.hp == 200 - g.might() // 2 and a.slammed and not g.heft(1, 0)["winds"]     # but never two turns running
+    g.level.walkable = solid
+    b = type(a)(x=x + 3, y=y, glyph="w", name="another", hp=50, max_hp=50, atk=2, source=a.source)
+    g._arm(b, 1)
+    b.awake, b.hp, b.open = True, 50, 9
+    g.actors.append(b)
+    was = a.hp
+    g.shove(1, 0)
+    assert (a.hp, b.hp) == (was - g.might(), 50 - g.might())
+
+
+def test_scrap_sets_things_off_from_afar_and_matter_builds_machines(play):
+    from runtime.components import inv
+    g, a, (x, y) = arena(play)
+    inv(g.player).add({"scrap": BUILD + 2})
+    assert g.flung(1, 0)["kind"] == "foe" and g.toss(1, 0) and a.hp == 200 - SCRAP
+    lie(g, (x + 2, y), 5)
+    assert g.toss(1, 0) and not g.loads
+    assert g.toss(1, 0) is False or g.system("salvage").inventory(g).total() >= BUILD - 1
+    inv(g.player).add({"scrap": BUILD})
+    plan, had = g.planned(1, 0), g.system("salvage").inventory(g).total()
+    assert plan and g.build(1, 0) and g.rigs[x + 2, y][0] == plan["kind"] and g.system("salvage").inventory(g).total() == had - BUILD
+
+
+def test_a_foe_throws_a_body_at_you_and_leaves_you_a_way_out(play):
+    g, a, (x, y) = arena(play)
+    a.open, a.x = 0, x + 4
+    lie(g, (x + 3, y), 0)
+    assert g._hurl(a) and (g.player.x, g.player.y) in g.marks and g.fair() and not g.loads

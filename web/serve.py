@@ -31,7 +31,7 @@ from web.figures import SMALL, WIDE, plan
 from web.marks import ELEMENTS
 from web.ground import disc
 from web.places import PLACES, RIGS
-from web.relight import ARTS, BOONS, LAND, ROLE, Relit, boon_line, gap, tag
+from web.relight import ARTS, BOONS, BUILD, LAND, ROLE, Relit, boon_line, gap, tag
 from web.worlds import HALL
 from web.worlds import plan as plan_worlds
 
@@ -254,7 +254,8 @@ class Session:
         add("item", [(i.x, i.y) for i in g.items])
         add("cache", s("caches").caches)
         rot = s("decay").corpses
-        add("corpse", rot, lambda c: dict(g.fell.get(c, {}), left=rot[c]))
+        loads = g.loads
+        add("corpse", rot, lambda c: dict(g.fell.get(c, {}), left=rot[c], holds=ELEMENTS[loads[c]] if c in loads else ""))
         add("plant", s("flora").plants)
         add("lore", s("history").ground)
         add("mark", s("marginalia").ground)
@@ -337,7 +338,7 @@ class Session:
             lamps=self.lamps(), score=g.relit,
             boons=[[k, n, BOONS[k][0], boon_line(k, n)] for k, n in g.boons.items()],
             marks=self.marks(ahead), kinds=g.law.kinds, steam=[[*c, n] for c, n in g.steam.items()], sparks=g.sparks, most=g.most(),
-            arts=self.arts(), can=self.can(ahead), goal=self.goal(), safe=self.safe(ahead), spare=g.spare, alive=g.alive, won=g.won, fx=g.fx)
+            arts=self.arts(), can=self.can(ahead), shoves=self.shoves(), throws=self.throws(), builds=self.builds(), goal=self.goal(), safe=self.safe(ahead), spare=g.spare, alive=g.alive, won=g.won, fx=g.fx)
         g.fx = []
         return out
 
@@ -496,11 +497,9 @@ class Session:
         for k, a in foes[:2]:
             name, free = a.name.split(" of ")[0], getattr(a, "open", 0) > 0 or not getattr(a, "awake", True)
             out.append([k, "move", k, f"Strike {name} for {g.might()}" + (", enough to fell it" if g.might() >= a.hp else ", it is open" if free else ""), free])
-        for k, a in foes:
-            to = g.thrown(a, *DIRS[k])
-            hurt = now.get(to, (0,))[0]
-            if hurt > now.get((a.x, a.y), (0,))[0]:
-                out.append(["p " + k, "shove", k, f"Shove {a.name.split(' of ')[0]} onto the {hurt}", True])
+        for k, words, gain, hot in self.shoves():
+            if gain > 0:
+                out.append(["p " + k, "shove", k, words, hot])
         base = sum(min(a.hp, now.get((a.x, a.y), (0,))[0]) for a in g.actors if a.allegiance == "monster")
         awake = any(getattr(a, "awake", False) and g.hostile(p, a) and gap((a.x, a.y), me) <= 8 for a in g.actors)
         for k, w in sorted(self.push().items(), key=lambda w: -w[1]["hurt"]):
@@ -508,6 +507,11 @@ class Session:
                 out.append([k, "move", k, f"{w['say']}: does {w['hurt']}" + (f", but hits you for {w['me']}" if w["me"] else ""), not w["me"]])
             elif not awake and not ahead:
                 out.append([k, "move", k, f"{w['say']}: {RIGS[w['kind']][1]}", False])
+        for k, words, gain, hot in self.throws()[:1]:
+            if gain > 0 and awake and not (foes and not hot):
+                out.append(["z " + k, "toss", k, words, hot])
+        if awake and not ahead and (plan := max((b for b in self.builds() if b[2]), key=lambda b: b[2], default=None)):
+            out.append(["r " + plan[0], "build", plan[0], plan[1], False])
         for k, a in foes[:1]:                      # one that cannot answer can be reasoned with instead
             if not a.is_boss and hasattr(a, "awake") and (not a.awake or getattr(a, "open", 0) > 0) and not ahead:
                 out.append(["t", "talk", None, f"Talk {a.name.split(' of ')[0]} round instead", False])
@@ -517,7 +521,7 @@ class Session:
         elif (to or "").startswith(LAND):
             out.append(["<", "up", None, "Climb back up", False])
         elif to in g.doors and g.lamps().get(to, (0, 1))[0] >= g.lamps().get(to, (0, 1))[1]:
-            out.append([">", "down", None, "Go down", True])
+            out.append([">", "down", None, "Go down", to in self.unwon()])
         for k, a in near:
             if a.allegiance == "npc":
                 out.append(["t", "talk", None, f"Talk to {a.name.split(' of ')[0]}", False])
@@ -545,6 +549,39 @@ class Session:
             if (on := self.onward()) and on[0] != me:
                 out.append(["o", "explore", None, f"Walk to {on[1]}", False])
         return out[:5]
+
+    def shoves(self) -> list:
+        """Everything a shove could do from here, the most harmful first: [way, words, harm it adds, worth doing now]."""
+        g, out = self.game, []
+        for k, d in DIRS.items():
+            if not (w := g.heft(*d)):
+                continue
+            name = w["foe"].name.split(" of ")[0] if w["foe"] else ""
+            words = {"along": lambda: f"Shove {name} onto the " + (f"spikes: {w['hurt']}" if w["spikes"] else str(w["hurt"])) if w["gain"] > 0 else f"Shove {name} back a step",
+                     "wall": lambda: f"Shove {name} into the wall for {w['gain']}" + (": it loses a turn" if w["winds"] else ""),
+                     "pair": lambda: f"Shove {name} into {w['other'].name.split(' of ')[0]}: {g.might()} to each",
+                     "rig": lambda: f"Shove {name} into the {w['what']}: does {w['gain']}",
+                     "body": lambda: f"Shove the {g.lying(w['at'])} into {name}: {ELEMENTS[w['element']]} for {w['gain']} next turn" if name else f"Slide the {g.lying(w['at'])} that way, {ELEMENTS[w['element']]} and all"}[w["kind"]]()
+            out.append([k, words, w["gain"], w["gain"] > 0 and w["kind"] != "wall"])
+        return sorted(out, key=lambda s: -s[2])
+
+    def throws(self) -> list:
+        """What a piece of matter would hit from here, the most harmful first: [way, words, harm, worth doing now]."""
+        g, out = self.game, []
+        for k, d in DIRS.items():
+            if w := g.flung(*d):
+                n = w["gain"]
+                words = f"Throw scrap at {w['foe'].name.split(' of ')[0]} for {n}" if w["kind"] == "foe" else \
+                    f"Throw scrap at the {w['what']}: " + ((w["element"] or "it goes off") + f" for {n} next turn" if n else "it goes off")
+                out.append([k, words, n, w["kind"] != "foe" and n > 0])
+        return sorted(out, key=lambda t: -t[2])
+
+    def builds(self) -> list:
+        """Where you could raise a machine: [way, words, what working it from here would do to them]."""
+        g = self.game
+        have = g.system("salvage").inventory(g).total()
+        return [[k, f"Build {'an' if w['kind'] == 'urn' else 'a'} {w['kind']}, {BUILD} of {have} matter" + (f": working it does {w['hurt']}" if w["hurt"] else ""), w["hurt"]]
+                for k, d in (DIRS.items() if have >= BUILD else ()) if (w := g.planned(*d))]
 
     def lamps(self) -> list:
         """The sealed ways down: where, how many lamps burn, how many it takes, whose region, which rooms count."""
@@ -676,6 +713,10 @@ class Session:
     def do_shove(self, arg):
         if d := self.way(arg):
             self.game.shove(*d)
+
+    def do_build(self, arg):
+        if (d := self.way(arg)) and not self.game.build(*d):
+            self.game.log("Nothing can stand there." if self.game.system("salvage").inventory(self.game).total() >= BUILD else f"A machine takes {BUILD} matter.")
 
     def do_toss(self, arg):
         if d := self.way(arg):
