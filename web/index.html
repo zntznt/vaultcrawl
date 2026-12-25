@@ -72,8 +72,11 @@
   /* a small window, a phone, or a page made much larger: every key in reach, and the words apart from each other */
   @media(max-width:930px){#wax{display:none} #life{left:0;bottom:20px} #hp{position:static;width:70px;margin:0} #bar{position:relative;height:auto;flex-wrap:wrap;gap:0;padding:0 0 4px 70px;background-repeat:repeat} .quiet #bar{margin-bottom:-350px}
     .group{display:contents} .slot{margin-top:0} .sparks{position:absolute;left:0;top:4px;width:70px} .sparks span{position:absolute;clip-path:inset(50%)} #can{margin:0 8px 10px;max-width:none} #foes{right:8px} #lesson{z-index:1} body:has(#lesson.on) :is(#log,#foes,.way){opacity:0} #log{overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}}
-  @media(max-width:600px){#menu .cols{grid-template-columns:1fr} #menu{padding-left:46px} #goal,#lesson,#log{left:8px;right:8px;width:auto} #foes{left:8px;width:auto;top:122px} body:has(.foe) .way,body:has(#lesson.on) .way{opacity:0} .how,.foe:nth-child(n+2){display:none} #lesson{top:112px} #log{bottom:auto;top:250px;max-height:78px;max-width:none}}
+  @media(max-width:600px){#menu .cols{grid-template-columns:1fr} #menu{padding-left:46px} #goal,#lesson,#log{left:8px;right:8px;width:auto} #foes{left:8px;width:auto;top:122px} body:has(.foe) .way,body:has(#lesson.on) .way{opacity:0} .how,.foe:nth-child(n+2){display:none} #log{bottom:auto;top:250px;max-height:78px;max-width:none}
+    /* a lesson takes the goal's place, small and at the top, so that the fight it is about stays in sight */
+    #lesson{top:0;font-size:17px;line-height:19px} #lesson strong{font-size:24px;line-height:28px;margin-right:84px} #lesson p{margin:4px 0 0} #lesson button{position:absolute;right:0;top:0;padding:5px 10px} body:has(#lesson.on) #goal{opacity:0} .chip,#can p{line-height:20px;font-size:17px}}
   @media(max-width:380px){.slot{width:57px;left:-5px}}
+  @media(max-width:350px){#bar,#life{zoom:.8}}
   @media(max-width:600px) and (max-height:700px){#log{opacity:0}}
   @media(max-width:600px) and (max-height:760px),(max-height:500px){body:has(#can .warn) :is(#log,#foes){opacity:0} body:has(#can .warn) #lesson p{height:0;margin:0 0 6px;overflow:hidden}}
   @media(max-width:350px){body:has(#can .warn) #lesson{opacity:0;pointer-events:none}}
