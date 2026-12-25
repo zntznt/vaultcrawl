@@ -37,6 +37,7 @@ k = Kept(*sys.argv[1:3], sys.stdin.read())
 s = json.loads(k.reply('{"hello": 1}'))["state"]
 s["me"].pop("id")
 g = k.session.game
+g.system("knowledge").known.update(g.m["graph"]["nodes"])
 g.system("craft")._craft_terminal(g, 0, 0)          # it makes you forget two notes: always the same two
 print(json.dumps([[s[x] for x in ("realm", "turn", "me", "lit", "marks", "boons", "vis")], sorted(g.system("knowledge").known)]))
 """
