@@ -88,7 +88,7 @@ class Ground:
         """The same ground with an edge that nobody measured."""
         out = set(cells)
         for _ in range(2):
-            out |= {(x + i, y + j) for x, y in out for i, j in ORTH if (x + i, y + j) not in out and self.rng.random() < much}
+            out |= {(x + i, y + j) for x, y in sorted(out) for i, j in ORTH if (x + i, y + j) not in out and self.rng.random() < much}
         return out
 
     def exit(self, at):
