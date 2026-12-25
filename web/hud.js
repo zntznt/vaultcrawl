@@ -81,11 +81,12 @@ function offers() { const box = $("can"); box.replaceChildren(); if (!st.alive |
   for (const a of st.arts) { const w = worth(a); if (w && (w.saves || w.more)) box.append(chip(String(ORDER.indexOf(a.name) + 1), `${a.name}: ${w.saves ? "gets you clear" : `does ${w.w.hurt}`}${w.saves && w.more ? `, and does ${w.w.hurt}` : ""}`, "art", () => use(a.name))); } }
 
 // ---- who is up, and what they are about to do
+const bondOf = a => a.bound && st.actors.find(b => b.id === a.bound);
 function foes() { const near = st.actors.filter(a => a.foe && !a.asleep).map(a => [Math.max(Math.abs(nigh(a.x - st.me.x, LX / T / 2)), Math.abs(nigh(a.y - st.me.y, LY / T / 2))), a]).filter(([d]) => d < 12).sort((p, q) => q[1].boss - p[1].boss || (q[1].wind || q[1].open > 0) - (p[1].wind || p[1].open > 0) || p[0] - q[0]).slice(0, 3);
   plans.length = 0; $("foes").replaceChildren(...near.map(([d, a]) => { const life = make("div", "hp", make("s", "")); life.firstChild.style.width = a.hp / a.max * 100 + "%";
     const state = a.open > 0 ? ["open", d < 2 ? "Open. Strike it now" : "Open. Get to it and strike"] : a.wind ? ["wind", a.due ? `Next blast ${a.due === 1 ? "this turn" : `in ${a.due} turns`}` : "Attacking"] : ["", "Coming for you"];
     const how = a.score.map(([s, e]) => { const f = make("figure", "", plan(s, e), make("figcaption", "", e)); f.lastChild.style.color = css(DIPS[e].map(v => v / 420)); f.dataset.name = `${short(e)} ${SHAPED[s]}`; f.dataset.tip = HABIT[e]; return f; });
-    const card = make("div", "foe " + state[0], photo(a.id), make("div", "who", make("strong", "", short(a.name)), make("small", "", `${a.hp} of ${a.max} life`), life), make("p", "", state[1]), ...(how.length ? [make("div", "how", ...how)] : [])); card.dataset.id = a.id; return card; })); }
+    const card = make("div", "foe " + state[0], photo(a.id), make("div", "who", make("strong", "", short(a.name)), make("small", "", `${a.hp} of ${a.max} life`), life), make("p", "", state[1]), ...(a.calling ? [make("p", "call", `Calling ${a.calls}. Fell it within ${some(a.calling, "turn")}`)] : bondOf(a) ? [make("p", "call", `Bound to ${bondOf(a).name.split(" of ")[0]}. Fell one and the other is open`)] : []), ...(how.length ? [make("div", "how", ...how)] : [])); card.dataset.id = a.id; return card; })); }
 
 // ---- what all this is for
 function aimline() { const g = st.goal, tag = make("div", "tag", ...Array.from({ length: g.need }, (_, i) => pip(i < g.have)), make("span", "", g.text));
@@ -96,6 +97,8 @@ const TAUGHT = "vaultcrawl:taught", taught = new Set(JSON.parse(localStorage.get
 const LESSONS = [
   ["mark", s => s.marks.length && dueHere(), "Get off the marked ground", "Striped tiles are about to go off. The big number is the damage, the dots are the turns left. Step to a tile with green corners. Leaving just in time earns a spark."],
   ["open", s => s.actors.some(a => a.foe && a.open > 0), "It is open", "It has spent its attack. Until it recovers it cannot hurt you: walk into it to strike, and strike again."],
+  ["call", s => s.actors.some(a => a.calling), "It is calling for help", "Hurt badly enough, a creature calls the holder of a note its own note links to. Fell it before the count over its head runs out and nobody comes."],
+  ["bound", s => s.actors.some(bondOf), "Two at once, tied together", "Marks from both add up where they meet, and hurt them too. Fell either one and the tie snaps: the other loses its attack and stands open."],
   ["art", s => s.arts.some(a => { const w = worth(a); return w && (w.saves || w.more); }), "An ability would help here", "A glowing key at the bottom means it would do something useful right now. Hover it to see the marks move. Press its number to use it, for one spark."],
   ["shove", () => offered("shove"), "Push it onto the mark", "Marks hurt whoever stands on them, creatures included. Press P to shove this one onto the blast."],
   ["rig", s => Object.keys(s.push).length, "This is a machine", "Walk into it to work it. Which side you push from decides which way it goes, and it goes off this turn. A blast beside one sets it off as well."],
@@ -114,6 +117,7 @@ const SAID = { k: "up", j: "down", h: "left", l: "right", y: "up and left", u: "
 const lifeNews = (was, hp, max, saved) => was === null ? "" : saved ? `That blow would have killed you. You get back up, ${hp} of ${max} life.` : hp === was ? "" : hp < was ? `You lose ${was - hp} life, ${hp} of ${max} left.` : hp === max ? `You have all your life back, ${max}.` : hp - was >= max / 4 ? `You get ${hp - was} life back, ${hp} of ${max}.` : "";
 function tell() { const now = st.alive ? [lifeNews(toldLife, st.me.hp, st.me.max, toldAt !== st.turn && st.fx.some(f => f.t === "boon" && f.what === "rack"))].filter(Boolean) : [], due = $("can").querySelector(".warn"); if (due && toldAt !== st.turn) now.push(due.textContent + st.safe.map(([x, y]) => " " + SAID[toDir(x - st.me.x, y - st.me.y)]).join(",") + (st.safe.length ? "." : "")); const fresh = toldAt !== st.turn; toldAt = st.turn; toldLife = st.alive ? st.me.hp : null;
   if (fresh) for (const f of st.fx) if (f.t === "die" && told[f.b]) now.push(`${told[f.b][2]} falls.`);
+  if (fresh) for (const f of st.fx) { const a = st.actors.find(a => a.id === f.b), n = a && short(a.name); if (n && f.t === "call" && a.calling) now.push(`${n} calls ${f.what}. Fell it within ${some(a.calling, "turn")}.`); if (n && f.t === "answer") now.push(`${n} answers the call, from ${f.what}.`); if (n && f.t === "snap") now.push(`The tie snaps. ${n} is open.`); }
   for (const id in told) if (!st.actors.some(a => a.id == id && a.foe && !a.asleep)) delete told[id];
   for (const f of $("foes").children) { const [name, life, does] = ["strong", "small", "p"].map(t => f.querySelector(t).textContent), was = told[f.dataset.id] || []; if (was[0] !== life) now.push(`${name}, ${life}: ${does}.`); else if (was[1] !== does) now.push(`${name}: ${does}.`); told[f.dataset.id] = [life, does, name]; }
   if (now.length) $("say").textContent = now.join(" "); else if (!due && fresh) $("say").textContent = ""; }
@@ -122,7 +126,12 @@ function hud() { if (aiming) unaim(); bar(); preview(); offers(); foes(); aimlin
 // ---- on the ground itself: where you can step, what you can hit, who is open
 const brackets = (X, Y, c, k = 1) => spr("corners", X, Y + 17, { m: 6, z: 1, c: c.map(v => v * k), k: 1 });
 const tagline = (t, x, y, z, c) => [...t].forEach((d, i) => d !== " " && glyph(d.charCodeAt(0), x + (i - (t.length - 1) / 2) * 6, y, { m: 6, z, c, k: 1.3 }));
+// a link, strung out as the words of the note it leads to
+function thread([x, y], [X, Y], words, c) { const l = Math.hypot(X - x, Y - y), n = l / 7 | 0, w = words + "   ", sag = u => 9 * Math.sin(u * Math.PI); for (let i = 0; i < l / 2; i++) { const u = i * 2 / l, hot = calm ? 1 : .7 + .6 * Math.max(0, Math.sin(time * 6 - i * .22)); spr({ w: 3, h: 3 }, lerp(x, X, u), lerp(y, Y, u), { m: 3, z: 12 - sag(u), c: c.map(v => v * hot), k: 1.5 }); } for (let i = 1; i < n; i++) { const u = i / n, ch = w[(i + (calm ? 0 : time * 5 | 0)) % w.length]; if (ch !== " ") glyph(ch.charCodeAt(0), lerp(x, X, u), lerp(y, Y, u), { m: 6, z: 20 - sag(u) + (calm ? 0 : Math.sin(time * 5 + i * .7)), c: [1.4, .95, 1.25], k: 1.4 }); } }
 function overlay() { if (!st.alive) return; const beat = calm ? 1 : .85 + .25 * Math.sin(time * 7);
+  for (const w of who) { if (!w.foe || vis[idx(w.x, w.y)] < .3) continue; const [x, y] = at(w), o = w.bound > w.id && find(w.bound);
+    if (w.calling) { tagline(`CALLS ${w.calling}`, x, y, w.size + 28, [1.4, .5, 1.1].map(v => v * beat)); }
+    if (o) { const [X, Y] = at(o); thread([x, y], [x + nigh(X - x, LX), y + nigh(Y - y, LY)], `${w.title}   ${o.title}`, [1.1, .42, .9]); } }
   for (const c of st.safe) brackets(...px2(c), [.08, .72, .22], beat); if (peekAt) brackets(...px2(peekAt), [.5, .25, .95], beat);
   for (const w of who) { if (!w.foe || w.asleep || vis[idx(w.x, w.y)] < .3) continue; const [x, y] = at(w), near = Math.max(Math.abs(nigh(w.x - me.x, LX / T)), Math.abs(nigh(w.y - me.y, LY / T))) <= 2;
     if (w.open > 0) { tagline("OPEN", x, y, w.size + 16 + (calm ? 0 : 2 * Math.sin(time * 6)), [.5, 1.35, .6]); brackets(x, y, [.08, .72, .22], near ? beat : .5); } else if (near) brackets(x, y, [.75, .48, .12], .8); } }

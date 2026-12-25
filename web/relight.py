@@ -8,6 +8,9 @@ door does. The rest of the engine (sigils, weather, fire, keepers) carries on ar
 Nothing here strikes without showing it first. A foe lays marks on the ground, and the ground goes
 off by the arithmetic in `web/marks.py`: whoever is standing there is hurt, whoever laid them. A foe
 never does anything that leaves you no way through, so every wound is one you could have avoided.
+
+A foe is a note, and notes have links. Half dead, it calls whoever holds one it links to: fell it in time
+and nobody comes, or fight the two of them tied together, where the fall of one leaves the other open.
 """
 from __future__ import annotations
 
@@ -32,6 +35,8 @@ LIFE = (0, 12, 18, 26, 38, 52, 70)
 BLOW = (0, 4, 6, 8, 10, 13, 15)
 WAKE, LEASH = 4, 9                    # it notices you this close, and follows you this far from home
 LAMPS = 4                             # rooms that open a region's way down; wardens that open the last
+SNAP = 3                              # turns the one left standing is open, when what it was bound to falls
+CALL, KNOWN = 4, 2                    # turns until whoever a keeper calls is there; rooms lit before any of them calls
 CLOSET = 8                            # a room smaller than this has no space for a machine
 LAND = "land:"                        # a realm under the open sky, as the engine files it
 # what lies about in a world, by the system that put it there: it is left as it stands when you go
@@ -601,6 +606,9 @@ class Relit(Game):
         for a in self.actors:
             if getattr(a, "awake", False):
                 a.awake, a.wind, a.open, a.hp = False, None, 0, a.max_hp
+                self._unbind(a)
+                if getattr(a, "post", None):
+                    self._go_home(a)
         self.show("door", inside=self.indoors)
         self._arrive()
 
@@ -836,6 +844,7 @@ class Relit(Game):
         if getattr(a, "_staggered", 0) > 0:
             a._staggered -= 1
             return None
+        self._call(a)
         here, me = (a.x, a.y), (self.player.x, self.player.y)
         if a.wind:
             a.commit -= 1
@@ -847,7 +856,7 @@ class Relit(Game):
         if a.open > 0:                             # and it stays open until its own waves have run out
             a.open -= not any(by is a for by in self.signed.values())
             return None
-        home = getattr(a, "_home", None)
+        home = getattr(a, "post", None) or getattr(a, "_home", None)
         if not self.hostile(a, self.player):       # nothing is afraid of what you are now, or it has not seen you
             return self._retire(a, home) if a.awake and home else None
         if a.awake and me in self.steam:           # it has lost you
@@ -912,7 +921,70 @@ class Relit(Game):
             if land:
                 a.x, a.y = land
 
+    # ---------------------------------------------------------------- a note calls one it links to
+    def _friend(self, a):
+        """Who would come if this one called: the holder of a dark room its note links to, the weakest first."""
+        links = self.m["graph"]["nodes"].get(a.source, {}).get("neighbors") or ()
+        return min((b for n in links if (b := self.holders.get(n)) and b is not a and b in self.actors and not b.awake),
+                   key=lambda b: (b.danger, zlib.crc32(f"{a.source}{b.source}".encode())), default=None)
+
+    def _call(self, a):
+        """Half dead, a keeper calls a note it links to. Fell it before the count is out, and nobody comes."""
+        if getattr(a, "calling", 0):
+            a.calling -= 1
+            if a.calling < 1 and not self._answer(a):
+                a.calling = 1                      # no room to stand yet, or none that leaves you a way through
+        elif (a.awake and a.hp * 2 <= a.max_hp and self.relit >= KNOWN and not getattr(a, "called", False)
+              and self.holders.get(a.source) is a and not getattr(a, "bound", None) and self._friend(a)):
+            a.called, a.calling = self._friend(a), CALL
+            self.fx.append(dict(t="call", b=tag(a), at=[a.x, a.y], what=self._title(a.called.source)))
+            self.log(f"{a.name} calls. {self._title(a.called.source)} hears it.")
+
+    def _title(self, note) -> str:
+        return self.m["graph"]["nodes"].get(note, {}).get("title", note).strip("_ ")
+
+    def _answer(self, a) -> bool:
+        b, me = a.called, (self.player.x, self.player.y)
+        if b not in self.actors or b.awake or self.holders.get(b.source) is not b:
+            return True                            # its room was lit in the meantime
+        was = b.x, b.y
+        for c, far in sorted(self._reach((a.x, a.y)).items(), key=lambda c: (abs(gap(c[0], me) - 4), c[1], c[0])):
+            if far > 9 or not 2 < gap(c, me) < 7 or c not in self._eyes:      # you see it arrive
+                continue
+            if c in self.marks or c in self.steps or c in self._gates or c in self._town_tiles or self.actor_at(*c):
+                continue
+            b.x, b.y = c
+            if self.fair():
+                break
+            b.x, b.y = was
+        else:
+            return False
+        b.stood, b.post, b.kept = was, a._home, getattr(b, "guarded", False)
+        b.guarded, b._acted_turn = True, self.turn     # it comes alone
+        self._rouse(b)
+        a.bound, b.bound = b, a
+        self.fx.append(dict(t="answer", a=tag(a), b=tag(b), at=[b.x, b.y], what=self._title(b.source)))
+        return True
+
+    def _go_home(self, a):
+        """Back to its own room, asleep, as if nobody had called."""
+        x, y = a.stood
+        if self.actor_at(x, y) in (None, a) and (x, y) != (self.player.x, self.player.y):
+            a.x, a.y = x, y
+        a.awake, a.wind, a.open, a.commit, a.hp = False, None, 0, 0, a.max_hp
+        a.post, a.guarded = None, a.kept
+        self._unbind(a)
+
+    def _unbind(self, a):
+        a.called, a.calling = None, 0
+        if other := getattr(a, "bound", None):
+            a.bound = other.bound = None
+        return other
+
     def _retire(self, a, home):
+        if getattr(a, "post", None):
+            return self._go_home(a)
+        self._unbind(a)
         if gap((a.x, a.y), home) > 1:
             self._walk(a, home)
         elif not getattr(a, "small", False):
@@ -1082,6 +1154,9 @@ class Relit(Game):
             return
         lord = self.holders.pop(note, None)
         self._settle(note)
+        if (other := lord and self._unbind(lord)) in self.actors:      # felled or talked round, the tie has snapped
+            other.wind, other.commit, other.open = None, 0, max(other.open, SNAP)
+            self.fx.append(dict(t="snap", b=tag(other), at=[other.x, other.y]))
         for a in [a for a in self.actors if getattr(a, "lord", None) is lord and lord is not None or
                   note in self.hearts and a.allegiance == "monster" and a.hp > 0 and not self._on_surface()]:
             if a in self.actors:                   # what it was holding falls apart with it
