@@ -192,7 +192,7 @@ def _ensure_connected(tiles, start, placed, w, h):
         if not stranded:
             return
         sx, sy = min(stranded)
-        target = min(reached, key=lambda r: abs(r[0] - sx) + abs(r[1] - sy))
+        target = min(reached, key=lambda r: (abs(r[0] - sx) + abs(r[1] - sy), r))     # ties go to the same tile on every machine
         _carve_corridor(tiles, (sx, sy), target, w, h, width=1)
 
 

@@ -8,6 +8,10 @@ door does. The rest of the engine (sigils, weather, fire, keepers) carries on ar
 Nothing here strikes without showing it first. A foe lays marks on the ground, and the ground goes
 off by the arithmetic in `web/marks.py`: whoever is standing there is hurt, whoever laid them. A foe
 never does anything that leaves you no way through, so every wound is one you could have avoided.
+
+A foe is a note, and notes have links. Nearly felled, it calls whoever holds one it links to: fell it in time
+and nobody comes, or fight the two of them tied together, both whole. Then each lends its element to the other's
+marks, the fall of one leaves the other open, and the last to fall gives its power twice over.
 """
 from __future__ import annotations
 
@@ -32,6 +36,9 @@ LIFE = (0, 12, 18, 26, 38, 52, 70)
 BLOW = (0, 4, 6, 8, 10, 13, 15)
 WAKE, LEASH = 4, 9                    # it notices you this close, and follows you this far from home
 LAMPS = 4                             # rooms that open a region's way down; wardens that open the last
+SNAP = 3                              # turns the one left standing is open, when what it was bound to falls
+CHAIN = 2                             # how many more of its power the last to fall can give, one for each tie snapped in the same fight
+CALL, KNOWN = 3, 1                    # how many of your blows from falling a keeper is when it calls; rooms lit before any of them does
 CLOSET = 8                            # a room smaller than this has no space for a machine
 LAND = "land:"                        # a realm under the open sky, as the engine files it
 # what lies about in a world, by the system that put it there: it is left as it stands when you go
@@ -601,6 +608,9 @@ class Relit(Game):
         for a in self.actors:
             if getattr(a, "awake", False):
                 a.awake, a.wind, a.open, a.hp = False, None, 0, a.max_hp
+                self._unbind(a)
+                if getattr(a, "post", None):
+                    self._go_home(a)
         self.show("door", inside=self.indoors)
         self._arrive()
 
@@ -621,7 +631,7 @@ class Relit(Game):
             kinds.sort(key=lambda e: e in (FIRE, ACID))
             a.wide = sorted(WIDE, key=lambda w: zlib.crc32(f"{a.source}{w}".encode()))[:3]
         then = ("wall", "sweep") if seed // 30 % 2 else ("lance", "wall")
-        a.score = [*zip((a.shape, *then), kinds)][:beats]
+        a.score, a.kinds = [*zip((a.shape, *then), kinds)][:beats], kinds
         a.quality, a.name = 0, re.sub(r"\b(Uncommon|Rare|Epic|Legendary) ", "", a.name)
         a._special_actions = []
 
@@ -757,7 +767,7 @@ class Relit(Game):
         if n["mirror"] and by in self.actors and was:
             self._sow("mirror", *(((by.x, by.y), e, p + n["mirror"]) for e, p in enumerate(was[0]) if p))
         foe = min((a for a in self.actors if self.hostile(self.player, a) and getattr(a, "awake", False)
-                   and gap((a.x, a.y), self.at) <= 6), default=None, key=lambda a: (gap((a.x, a.y), self.at), tag(a)))
+                   and gap((a.x, a.y), self.at) <= 6), default=None, key=lambda a: (gap((a.x, a.y), self.at), a.x, a.y))
         if n["rocket"] and foe:
             self._sow("rocket", ((foe.x, foe.y), FIRE, 4 * n["rocket"]))
 
@@ -836,6 +846,7 @@ class Relit(Game):
         if getattr(a, "_staggered", 0) > 0:
             a._staggered -= 1
             return None
+        self._call(a)
         here, me = (a.x, a.y), (self.player.x, self.player.y)
         if a.wind:
             a.commit -= 1
@@ -847,7 +858,7 @@ class Relit(Game):
         if a.open > 0:                             # and it stays open until its own waves have run out
             a.open -= not any(by is a for by in self.signed.values())
             return None
-        home = getattr(a, "_home", None)
+        home = getattr(a, "post", None) or getattr(a, "_home", None)
         if not self.hostile(a, self.player):       # nothing is afraid of what you are now, or it has not seen you
             return self._retire(a, home) if a.awake and home else None
         if a.awake and me in self.steam:           # it has lost you
@@ -891,6 +902,8 @@ class Relit(Game):
             power = max(1, power - self.boons["lectern"])
         for c, late in tiles.items():
             add(marks, c, element, power, fuse + late)
+            if (lent := self.lent(a, element)) is not None:
+                add(marks, c, lent, 1, fuse + late)
         if not self.fair(marks):
             return False
         self.marks, a.blow, a.goal = marks, shape, (self.player.x, self.player.y)
@@ -912,14 +925,84 @@ class Relit(Game):
             if land:
                 a.x, a.y = land
 
+    # ---------------------------------------------------------------- a note calls one it links to
+    def _friend(self, a):
+        """Who would come if this one called: the holder of a dark room its note links to, the weakest first."""
+        links = self.m["graph"]["nodes"].get(a.source, {}).get("neighbors") or ()
+        return min((b for n in links if (b := self.holders.get(n)) and b is not a and b in self.actors and not b.awake),
+                   key=lambda b: (b.danger, zlib.crc32(f"{a.source}{b.source}".encode())), default=None)
+
+    def _call(self, a):
+        """Nearly felled, a keeper calls a note it links to. You have as many turns as the blows it still takes; then somebody comes."""
+        blows = -(-a.hp // self.might())
+        if getattr(a, "calling", 0):
+            a.calling -= 1
+            if a.calling < 1 and not self._answer(a):
+                a.calling = 1                      # no room to stand yet, or none that leaves you a way through
+        elif (a.awake and a.hp < a.max_hp and blows <= CALL and self.relit >= KNOWN and not getattr(a, "called", False)
+              and self.holders.get(a.source) is a and not getattr(a, "bound", None) and self._friend(a)):
+            a.called, a.calling = self._friend(a), blows
+            self.fx.append(dict(t="call", b=tag(a), at=[a.x, a.y], what=self._title(a.called.source)))
+            self.log(f"{a.name} calls. {self._title(a.called.source)} hears it.")
+
+    def _title(self, note) -> str:
+        return self.m["graph"]["nodes"].get(note, {}).get("title", note).strip("_ ")
+
+    def _answer(self, a) -> bool:
+        b, me = a.called, (self.player.x, self.player.y)
+        if b not in self.actors or b.awake or self.holders.get(b.source) is not b:
+            return True                            # its room was lit in the meantime
+        was = b.x, b.y
+        # where you see it arrive, if there is such a place, and with a few steps between you
+        for c, far in sorted(self._reach((a.x, a.y)).items(), key=lambda c: (c[0] not in self._eyes, c[0] in self._town_tiles, abs(gap(c[0], me) - 4), c[1], c[0])):
+            if far > 12 or gap(c, me) < 2 or c in self.marks or c in self.steps or c in self._gates or self.actor_at(*c):
+                continue
+            b.x, b.y = c
+            if self.fair():
+                break
+            b.x, b.y = was
+        else:
+            return False
+        b.stood, b.post, b.kept = was, a._home, getattr(b, "guarded", False)
+        b.guarded, b._acted_turn = True, self.turn     # it comes alone
+        self._rouse(b)
+        a.bound, b.bound, a.hp = b, a, a.max_hp        # help is here, and it has its life back
+        self.fx.append(dict(t="answer", a=tag(a), b=tag(b), at=[b.x, b.y], what=self._title(b.source)))
+        return True
+
+    def _go_home(self, a):
+        """Back to its own room, asleep, as if nobody had called."""
+        x, y = a.stood
+        if self.actor_at(x, y) in (None, a) and (x, y) != (self.player.x, self.player.y):
+            a.x, a.y = x, y
+        a.awake, a.wind, a.open, a.commit, a.hp = False, None, 0, 0, a.max_hp
+        a.post, a.guarded = None, a.kept
+        self._unbind(a)
+
+    def lent(self, a, element):
+        """While two are tied, every mark either lays has a little of the other's element in it: two kinds, so it more than doubles."""
+        other = getattr(a, "bound", None)
+        return next((e for e in other.kinds if e != element), None) if other else None
+
+    def _unbind(self, a):
+        a.called, a.calling, a.chain = None, 0, 0
+        if other := getattr(a, "bound", None):
+            a.bound = other.bound = None
+        return other
+
     def _retire(self, a, home):
+        if getattr(a, "post", None):
+            return self._go_home(a)
+        self._unbind(a)
+        a.called = a                               # it has given up on help until it has slept
         if gap((a.x, a.y), home) > 1:
             self._walk(a, home)
         elif not getattr(a, "small", False):
-            a.awake, a.hp = False, a.max_hp
+            a.awake, a.hp, a.called = False, a.max_hp, None
 
     def _walk(self, a, goal) -> bool:
-        foes = {(o.x, o.y) for o in self.actors if o is not a and o.allegiance == "monster"} | self._town_tiles
+        lit = () if getattr(a, "post", None) else self._town_tiles     # one that was called walks in the light until that fight is over
+        foes = {(o.x, o.y) for o in self.actors if o is not a and o.allegiance == "monster"}.union(lit)
         d = bfs_step(self.level, (a.x, a.y), tuple(goal), foes)
         if not d or d == (0, 0):
             return False
@@ -928,7 +1011,7 @@ class Relit(Game):
         if other is not None and other.allegiance in ("npc", "wild"):
             other.x, other.y = a.x, a.y            # it shoulders past whoever is in the way
             a.x, a.y = to
-        elif other is None and to != (self.player.x, self.player.y) and to not in self._town_tiles \
+        elif other is None and to != (self.player.x, self.player.y) and to not in lit \
                 and (to not in self.marks or getattr(a, "small", False)):    # the loose ones do not look where they step
             a.x, a.y = to
         a._acted_turn = self.turn
@@ -1081,14 +1164,19 @@ class Relit(Game):
         if note in self.lit:
             return
         lord = self.holders.pop(note, None)
+        chain = getattr(lord, "chain", 0)
         self._settle(note)
+        if (other := lord and self._unbind(lord)) in self.actors:      # felled or talked round, the tie has snapped
+            other.wind, other.commit, other.open = None, 0, max(other.open, SNAP)
+            other.chain = min(CHAIN, max(chain, getattr(other, "chain", 0)) + 1)
+            self.fx.append(dict(t="snap", b=tag(other), at=[other.x, other.y]))
         for a in [a for a in self.actors if getattr(a, "lord", None) is lord and lord is not None or
                   note in self.hearts and a.allegiance == "monster" and a.hp > 0 and not self._on_surface()]:
             if a in self.actors:                   # what it was holding falls apart with it
                 self.kill(a, "scattered")
         kind, node = self.subject(note), self.m["graph"]["nodes"].get(note, {})
         self._mend(MEND)
-        copies = 2 if note in self.hearts else 1
+        copies = (2 if note in self.hearts else 1) + chain
         got = self.last_boon or "sword" if kind == "bench" else kind
         self._grant(got, copies)
         self.last_boon = got
@@ -1099,7 +1187,7 @@ class Relit(Game):
                 self.fx.append(dict(t="learn", what=name, line=line))
         self.log(f"{node.get('title', note).strip('_ ')} is lit.")
         self.fx.append(dict(t="relit", note=note, at=list(at), what=kind, got=got, name=BOONS[got][0],
-                            line=boon_line(got, self.boons[got]), copies=self.boons[got], heart=note in self.hearts))
+                            line=boon_line(got, self.boons[got]), copies=self.boons[got], heart=note in self.hearts, chain=chain))
         for rid, (have, need) in self.lamps().items():
             if have == need and rid not in getattr(self, "opened", set()):
                 self.opened = getattr(self, "opened", set()) | {rid}
@@ -1188,7 +1276,7 @@ class Relit(Game):
             if self.hostile(p, a) and max(abs(dx), abs(dy)) <= ARTS["Phase"][0] + self.boons["globe"] and (a.x, a.y) in self._eyes and (
                     way is None or way == octant(dx, dy)):
                 out.append(a)
-        return sorted(out, key=lambda a: (gap((a.x, a.y), (p.x, p.y)), tag(a)))
+        return sorted(out, key=lambda a: (gap((a.x, a.y), (p.x, p.y)), a.x, a.y))
 
     def turned(self, name, way=None) -> dict | None:
         """The marks as this art would leave them, or None if it has nothing to work on."""

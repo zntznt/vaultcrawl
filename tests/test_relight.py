@@ -2,12 +2,13 @@
 import random
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from runtime.play import bfs_step
 from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, ORTH, PLAIN, Law, add, forecast, survivable
-from web.relight import BOONS, LAND, boon_line, gap
+from web.relight import BOONS, CALL, CHAIN, LAND, SNAP, boon_line, gap
 from web.serve import Session
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
@@ -309,3 +310,116 @@ def test_no_stack_of_powers_breaks_the_promise(play, seed):
             assert not (f["t"] == "hit" and f["b"] == g.player._tag)
         g.fx = []
     assert g.alive and g.relit
+
+
+def called(g):
+    """A room's worth of light, then a keeper whose note links to another dark one, half dead and you beside it."""
+    g.relit = 1
+    a = next(a for _, a in sorted(g.holders.items()) if g._friend(a))
+    g.actors[:] = [a, *(b for b in g.holders.values() if b is not a)]
+    g.player.x, g.player.y = next((x, y) for (x, y), n in sorted(g._reach((a.x, a.y)).items(), key=lambda c: c[1])
+                                  if n > 1 and (x, y) not in g._gates and (x, y) not in g.steps
+                                  and (a.x, a.y) in g.system("knowledge")._visible(g, x, y, 12))
+    g._arrive()
+    a.awake, a._staggered, a.hp, a.max_hp, a.atk, g.player.max_hp = True, 0, 3 * g.might(), 400, 2, 9999
+    g.player.hp = 9999
+    return a, g._friend(a)
+
+
+def until(g, kind, most=12):
+    for _ in range(most):
+        g.fx = []
+        g.wait()
+        if found := [f for f in g.fx if f["t"] == kind]:
+            return found[0]
+    return None
+
+
+def test_a_keeper_calls_a_linked_note_and_the_tie_snaps(play):
+    s = play()
+    g = s.game
+    a, b = called(g)
+    was = b.x, b.y
+    assert b.source in g.m["graph"]["nodes"][a.source]["neighbors"]
+    assert until(g, "call", 2) and a.calling == CALL and not b.awake
+    assert until(g, "answer") and b.awake and a.bound is b and b.bound is a and a.hp == a.max_hp
+    assert (b.x, b.y) != was and (b.x, b.y) in s.visible() and gap((b.x, b.y), (g.player.x, g.player.y)) > 2 and g.fair()
+    g.fx = []
+    g._fell(a)
+    assert [f["t"] for f in g.fx].count("snap") == 1 and b.open >= SNAP and not b.wind and not b.bound
+    b.open = 0
+    g._retire(b, b.post)                           # and one you walk away from is back in its own room, whole
+    assert (b.x, b.y) == was and not b.awake and b.hp == b.max_hp and g.holders[b.source] is b
+
+
+def test_talking_one_round_snaps_the_tie_too(play):
+    g = play().game
+    a, b = called(g)
+    assert until(g, "answer")
+    a.allegiance, g.fx = "companion", []
+    g.wait()
+    assert a.source in g.lit and not a.bound and not b.bound and [f["t"] for f in g.fx].count("snap") == 1
+
+
+def test_a_call_is_answered_however_tight_the_place(play):
+    g = play().game
+    a, b = called(g)
+    assert until(g, "call", 2)
+    g._eyes, g.marks = frozenset(), {}
+    assert g._answer(a) and b.awake and gap((b.x, b.y), (g.player.x, g.player.y)) > 1
+
+
+def test_two_that_are_tied_lend_each_other_an_element(play):
+    g = play().game
+    a, b = called(g)
+    assert until(g, "answer")
+    for foe, other in ((a, b), (b, a)):
+        g.marks, g.signed, foe.wind = {}, {}, None
+        foe.x, foe.y = next(c for c in sorted(g._reach((g.player.x, g.player.y))) if gap(c, (g.player.x, g.player.y)) == 2
+                            and g._sees(c, (g.player.x, g.player.y)) and not g.actor_at(*c))
+        foe.score = [("wall", foe.kinds[0])]
+        assert g._lay(foe, 0, 6) and all(sum(map(bool, v)) == 2 and v[g.lent(foe, foe.kinds[0])] for v, *_ in g.marks.values())
+    g._unbind(a)
+    assert g.lent(a, a.kinds[0]) is None
+
+
+def test_the_last_to_fall_gives_more_for_every_tie_you_snapped(play):
+    g = play().game
+    a, b = called(g)
+    assert until(g, "answer")
+    for chain, foe, other in ((0, a, b), (1, b, None)):
+        g.fx = []
+        g._fell(foe)
+        lit = next(f for f in g.fx if f["t"] == "relit")
+        assert lit["chain"] == chain and (other is None or other.chain == 1)
+    c = SimpleNamespace(chain=CHAIN, called=None, calling=0, bound=None)
+    g._unbind(c)                                   # walk away, and the chain is gone
+    assert c.chain == 0
+
+
+def test_nobody_comes_if_you_fell_it_in_time(play):
+    g = play().game
+    a, b = called(g)
+    was = b.x, b.y
+    assert until(g, "call", 2)
+    g._fell(a)
+    assert not until(g, "answer") and (b.x, b.y) == was and not b.awake
+
+
+def test_a_keeper_that_gives_up_the_chase_does_not_call_all_the_way_home(play):
+    g = play().game
+    a, _ = called(g)
+    g._call(a)
+    assert a.calling
+    a.x, a.y = next(c for c in sorted(g._reach((a.x, a.y))) if gap(c, a._home) > 4 and not g.actor_at(*c))
+    a.awake = True
+    g._retire(a, a._home)
+    g._call(a)
+    assert not a.calling
+
+
+def test_nobody_calls_before_you_know_the_ground(play):
+    g = play().game
+    a, _ = called(g)
+    g.relit = 0
+    assert not until(g, "call", 4)

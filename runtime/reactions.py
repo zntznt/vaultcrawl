@@ -468,7 +468,7 @@ class ReactionSystem(System):
     def _evolve_fire(self, game, fire_tiles, ice_tiles):
         remove = set()
         spread = {}
-        for pos in fire_tiles:
+        for pos in sorted(fire_tiles):
             x, y = pos
             # ice quenches any flame it touches
             if any((x + dx, y + dy) in ice_tiles for dx, dy in _ORTH):

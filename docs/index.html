@@ -65,13 +65,16 @@
   <h1>vaultcrawl</h1>
   <div class="tag">your notes, explored as a roguelike</div>
   <div class="cta">
-    <a class="btn pri" href="https://github.com/zntznt/vaultcrawl">source on GitHub</a>
-    <a class="btn" href="#run">run it</a>
+    <a class="btn pri" href="play/">play it now</a>
+    <a class="btn" href="https://github.com/zntznt/vaultcrawl">source on GitHub</a>
+    <a class="btn" href="#run">run it on your notes</a>
     <a class="btn" href="#how">how it works</a>
   </div>
 </header>
 
 <div class="wrap">
+  <p class="lede" style="margin:24px auto 0; text-align:center">Play the drawn version here, in a small invented notebook about an island.
+    Nothing to install: about 7 MB the first time, and your run stays in your browser.</p>
   <div class="demo">
     <!-- This SVG is captured from the ACTUAL game by CI on every push, so it never
          drifts from the real build. A wanderer crossing the grown world of a vault. -->
@@ -128,7 +131,10 @@ python -m vaultcrawl.bake sample_vault -o world.json
 python -m runtime.play world.json
 
 <span class="p"># or watch the headless AI demo</span>
-python -m runtime.play world.json --auto</pre>
+python -m runtime.play world.json --auto
+
+<span class="p"># or play the drawn version in your browser, on your own notes</span>
+python -m web.serve world.json --vault sample_vault</pre>
     <p class="lede" style="margin-top:16px">
       Tag any note <code>#private</code> or <code>#nogame</code> and it never enters the
       world. Not its words, not its title, not even a trace.
