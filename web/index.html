@@ -40,7 +40,7 @@
   kbd{display:inline-block;min-width:10px;padding:0 5px;margin-right:6px;font:20px/20px Vault,Georgia,serif;text-align:center;color:#ffd978;background:#1a1016;box-shadow:0 -2px #1a1016,0 2px #6b421d} .chip.safe kbd{margin:0}
   #bar{width:100%;height:112px;box-sizing:border-box;display:flex;justify-content:center;gap:18px;background:var(--desk) 0 0/2800px 112px repeat-x} .group{display:flex;gap:2px}
   .slot{position:relative;width:70px;height:104px;margin-top:-8px;pointer-events:auto;display:block;text-align:center} .slot>i{position:absolute;left:3px;top:0;width:64px;height:66px;background:var(--koff) 0 0/64px 66px;display:block} .slot>i canvas{position:absolute;left:32px;top:36px;transform:translate(-50%,-50%);opacity:.3}
-  .slot span{position:absolute;left:-6px;right:-6px;top:76px;color:#a8947f} .slot span canvas{position:static;display:inline-block;transform:none;vertical-align:-6px;margin-right:6px;opacity:1} .slot kbd{position:absolute;left:35px;top:50px;transform:translateX(-50%);z-index:1;margin:0;box-shadow:0 0 0 2px #0a0d16,0 4px #0a0d16;background:#442821;line-height:18px;opacity:.6;white-space:nowrap} .slot b{position:absolute;right:-8px;top:-14px;z-index:1;padding:0 6px;line-height:24px;color:#17492a;background:#f3e4b6;box-shadow:0 0 0 2px #1a1016} .slot b:empty{display:none}
+  .slot span{position:absolute;left:-6px;right:-6px;top:76px;color:#cbb79d} .slot span canvas{position:static;display:inline-block;transform:none;vertical-align:-6px;margin-right:6px;opacity:1} .slot kbd{position:absolute;left:35px;top:50px;transform:translateX(-50%);z-index:1;margin:0;box-shadow:0 0 0 2px #0a0d16,0 4px #0a0d16;background:#442821;line-height:18px;opacity:.6;white-space:nowrap} .slot b{position:absolute;right:-8px;top:-14px;z-index:1;padding:0 6px;line-height:24px;color:#17492a;background:#f3e4b6;box-shadow:0 0 0 2px #1a1016} .slot b:empty{display:none}
   .slot[hidden]{display:none} .slot.on>i{background-image:var(--kup)} .slot.on>i canvas{top:26px;opacity:1} .slot.on span{color:#f6ebc8} .slot.on kbd{opacity:1} .slot.on:hover>i{filter:brightness(1.25)}
   .slot.hot>i{background-image:var(--klit);filter:drop-shadow(0 0 8px var(--c))} .slot.on:active>i{background-image:var(--kdown)} .slot.on:active>i canvas{top:34px} .slot.no{animation:no .3s steps(4)} @keyframes no{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
   .sparks{pointer-events:auto;display:flex;flex-direction:column;align-items:center;height:104px;margin:0 10px 0 0;cursor:help} .sparks canvas{margin-top:2px} .sparks span{margin-top:6px;color:#dcc99c} .sparks.hit canvas,#boons .hit canvas{animation:hit .5s steps(5)} @keyframes hit{0%{filter:brightness(2.4);transform:translateY(-10px)}}
@@ -53,6 +53,8 @@
   #tip{z-index:3;width:max-content;max-width:390px;opacity:0;transition:opacity .15s;line-height:24px} #tip b{display:block;color:#8a3a14}
   #lesson{left:28px;top:27vh;width:350px;opacity:0;transition:opacity .35s} #lesson.on{opacity:1;pointer-events:auto} #lesson strong{display:block;font-size:30px;line-height:32px;color:#8a3a14} #lesson p{margin:8px 0 12px} #lesson button,#menu>button{padding:3px 12px;background:#1a1016;color:#ffd978;box-shadow:0 4px #6b421d} #lesson button:active{transform:translateY(4px);box-shadow:none}
 
+  #say{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
   /* nothing is up, and you are walking: the desk slides away */
   #bar{transition:margin .7s ease-in-out} #life,#boons,#goal{transition:transform .7s ease-in-out,opacity .45s} #kit{transition:opacity .7s}
   .quiet #bar{margin-bottom:-124px} .quiet :is(#life,#boons){transform:translateY(200px)} .quiet #goal{transform:translateY(-120px)} .quiet #kit{opacity:0} .quiet .chip.far{display:none}
@@ -62,10 +64,19 @@
   body:has(#menu:not([hidden])) :is(#lesson,#foes,#goal,#kit,#log,#can,#hint,#tip,#place){opacity:0!important}
   #menu h2{margin:0 0 10px;font-size:40px;line-height:44px;color:#5a2414} #menu h3{margin:14px 0 6px;font-size:30px;line-height:32px;color:#5a2414} #menu p{margin:0 0 6px;white-space:pre-wrap} #menu .mine{color:#643c29} #menu strong{color:#8a3a14}
   #menu>button{display:block;width:100%;margin:8px 0 0;text-align:left} #menu>button:hover,#menu>button:focus{background:#442821;outline:2px solid #dca03a} #menu>button::before{content:attr(data-n);display:inline-block;width:22px;color:#dca03a} #menu .quiet{color:#dcc99c} #menu p.quiet{color:#643c29}
-  #menu.wide{width:min(1180px,96vw);max-height:96vh} #menu .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 40px} #menu .els p{margin:0;line-height:24px} #menu .near .keys{flex-basis:26px} #menu .row{display:flex;gap:12px;margin:0 0 6px;line-height:24px} #menu .keys{flex:0 0 116px;white-space:nowrap;text-align:right} #menu .keys kbd{margin:0 0 0 4px} #menu .els i{display:inline-block;width:14px;height:14px;margin-right:10px;box-shadow:0 0 0 2px #1a1016} #menu .more{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+  #menu.wide{width:min(1180px,96vw);max-height:96vh} #menu .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 40px} #menu .els p{margin:0;line-height:24px} #menu .near .keys{flex-basis:26px} #menu .row{display:flex;gap:12px;margin:0 0 6px;line-height:24px} #menu .keys{flex:0 0 116px;white-space:nowrap;text-align:right} #menu .keys kbd{margin:0 0 0 4px} #menu .els i{display:inline-block;width:18px;height:18px;margin:1px 10px 1px 2px;vertical-align:-4px;box-shadow:0 0 0 2px #1a1016} #menu .more{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
   @media(max-width:1320px){#bar{justify-content:flex-start;padding-left:176px;gap:8px} .slot{width:62px} .slot span{left:-10px;right:-10px} .sparks{margin:0} #boons{left:950px;right:12px;width:auto;justify-content:flex-start} #hp{position:absolute;left:0;bottom:-10px;width:96px;text-align:center;font-size:20px} #kit{display:none} #place b{font-size:40px;line-height:46px} #can{margin-left:100px} #goal{right:320px;left:20px} #lesson{top:136px}}
   @media(max-height:800px){.foe:nth-child(n+2) .how,.foe:nth-child(n+3){display:none}}
-  @media(max-width:760px){#menu .cols{grid-template-columns:1fr}}
+  /* a small window, a phone, or a page made much larger: every key in reach, and the words apart from each other */
+  @media(max-width:930px){#wax{display:none} #life{left:0;bottom:20px} #hp{position:static;width:70px;margin:0} #bar{position:relative;height:auto;flex-wrap:wrap;gap:0;padding:0 0 4px 70px;background-repeat:repeat} .quiet #bar{margin-bottom:-350px}
+    .group{display:contents} .slot{margin-top:0} .sparks{position:absolute;left:0;top:4px;width:70px} .sparks span{position:absolute;clip-path:inset(50%)} #can{margin:0 8px 10px;max-width:none} #foes{right:8px} #lesson{z-index:1} body:has(#lesson.on) :is(#log,#foes,.way){opacity:0} #log{overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}}
+  @media(max-width:600px){#menu .cols{grid-template-columns:1fr} #menu{padding-left:46px} #goal,#lesson,#log{left:8px;right:8px;width:auto} #foes{left:8px;width:auto;top:122px} body:has(.foe) .way,body:has(#lesson.on) .way{opacity:0} .how,.foe:nth-child(n+2){display:none} #lesson{top:112px} #log{bottom:auto;top:250px;max-height:78px;max-width:none}}
+  @media(max-width:380px){.slot{width:57px;left:-5px}}
+  @media(max-width:600px) and (max-height:700px){#log{opacity:0}}
+  @media(max-width:600px) and (max-height:760px),(max-height:500px){body:has(#can .warn) :is(#log,#foes){opacity:0} body:has(#can .warn) #lesson p{height:0;margin:0 0 6px;overflow:hidden}}
+  @media(max-width:350px){body:has(#can .warn) #lesson{opacity:0;pointer-events:none}}
+  @media(max-height:500px) and (max-width:930px){.slot{width:58px}}
+  @media(max-height:500px){#lesson{z-index:1;top:8px;left:8px;right:8px;width:auto} body:has(.foe) .way{opacity:0} .how,.foe:nth-child(n+2){display:none} #log{bottom:auto;top:104px;max-height:78px}}
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <body class="dark">
@@ -80,6 +91,7 @@
 <div id="life" class="ui" data-name="Your life" data-tip="The candle burns down as you are hurt. Red wax is what you lose if you stay where you are."><div id="wax"></div><b id="hp"></b></div>
 <div id="boons" class="ui"></div>
 <div id="log" class="ui" aria-live="polite"></div>
+<div id="say" role="status"></div>
 <div id="menu" role="dialog" aria-modal="true" hidden></div>
 <script src="art.js"></script>
 <script src="lands.js"></script>
