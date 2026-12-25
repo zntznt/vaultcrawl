@@ -1140,7 +1140,10 @@ class Game:
         return adj
 
     def _snapshot(self) -> dict:
-        return {"levels": dict(self._levels), "current_z": self.current_z,
+        # The surface is never registered in `_levels`, so the level underfoot is written in
+        # here. Leaving it out restored `level = None` for everyone who climbed home.
+        return {"levels": {**self._levels, self.current_z: self.level},
+                "current_z": self.current_z,
                 "actors": self.actors, "items": self.items,
                 "room_notes": getattr(self, "room_notes", {}),
                 "places": getattr(self, "_places", []),
@@ -1218,6 +1221,7 @@ class Game:
         self._wild_structs, self._region_of, self._overlay = {}, {}, {}
         self.actors, self.items = [], []
         self._gates = {}
+        self._levels = {}      # a new z-stack: the realm being left has its own snapshot
         boss_spec = next((b for b in self.m["bosses"]
                           if b["regionId"] == region_id), None)
         cap = max(2, boss_spec["tier"] if boss_spec else 3)
@@ -1307,6 +1311,10 @@ class Game:
 
         # set current level to z=-1 (shallowest entry)
         self._set_level(self._levels.get(-1, deepest), z=-1)
+        # The depths need their own note map before any system asks which room a note owns.
+        # Without this they kept the SURFACE's, whose indices run past the depths' rooms, and
+        # the first stair down raised IndexError. Same fault `descend()` documents above.
+        self._assign_rooms(region)
         self._build_felt()
 
         if nz > 1:

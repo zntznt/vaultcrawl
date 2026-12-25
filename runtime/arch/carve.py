@@ -185,7 +185,7 @@ def _ensure_connected(tiles, start, placed, w, h):
     """HARD invariant: flood-fill from `start` must reach every walkable tile. Repair any
     stranded floor by carving a straight line to the nearest reached tile, then re-check.
     Runs AFTER all pattern operators, so voids/narrowings can't leave anything unreachable."""
-    for _ in range(len(placed) + 8):
+    while True:                 # every pass joins at least one stranded tile, so it ends
         reached = _reachable(tiles, start, w, h)
         stranded = [(x, y) for y in range(h) for x in range(w)
                     if tiles[y][x] != WALL and (x, y) not in reached]
@@ -194,10 +194,6 @@ def _ensure_connected(tiles, start, placed, w, h):
         sx, sy = min(stranded)
         target = min(reached, key=lambda r: abs(r[0] - sx) + abs(r[1] - sy))
         _carve_corridor(tiles, (sx, sy), target, w, h, width=1)
-    reached = _reachable(tiles, start, w, h)
-    if any(tiles[y][x] != WALL and (x, y) not in reached
-           for y in range(h) for x in range(w)):
-        raise RuntimeError("carve failed to connect the level")
 
 
 # --------------------------------------------------------------------------- #

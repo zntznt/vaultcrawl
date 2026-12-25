@@ -1,0 +1,1360 @@
+"""The rules of the browser game: the vault went dark, and you light it again.
+
+Every note has a room, and something is holding that room's words. Fell it and the words go home:
+the room lights up, becomes safe ground, and what stands in it becomes a power you keep. Light
+enough rooms of a region and the way down opens; fell enough of the wardens below and the last
+door does. The rest of the engine (sigils, weather, fire, keepers) carries on around this.
+
+Nothing here strikes without showing it first. A foe lays marks on the ground, and the ground goes
+off by the arithmetic in `web/marks.py`: whoever is standing there is hurt, whoever laid them. A foe
+never does anything that leaves you no way through, so every wound is one you could have avoided.
+"""
+from __future__ import annotations
+
+import random
+import re
+import zlib
+from collections import Counter, deque
+
+from runtime.entities import Actor
+from runtime.game import Game
+from runtime.play import bfs_step
+from runtime.systems import System
+from web.ground import disc, hall, lap, lay
+from web.figures import CLOCK, LEAPS, OWN, REACH, SMALL, WIDE
+from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, ORTH, PLAIN, Law, add, forecast, moved, pair, pile, step, survivable
+from web.places import COOL, KIND, PLACES, blown, printed, reach, spare
+from web.worlds import HALL
+
+HP, ATK = 30, 4                       # the player, before any room is lit
+#        danger: 0  1  2   3   4   5   6
+LIFE = (0, 12, 18, 26, 38, 52, 70)
+BLOW = (0, 4, 6, 8, 10, 13, 15)
+WAKE, LEASH = 4, 9                    # it notices you this close, and follows you this far from home
+LAMPS = 4                             # rooms that open a region's way down; wardens that open the last
+CLOSET = 8                            # a room smaller than this has no space for a machine
+LAND = "land:"                        # a realm under the open sky, as the engine files it
+# what lies about in a world, by the system that put it there: it is left as it stands when you go
+LYING = {"caches": ("caches",), "salvage": ("ground", "heaps", "_heap_timers", "_scrapped"), "machines": ("fabricators", "terminals"),
+         "sacrifice": ("shrines",), "loci": ("loci", "depleted"), "flora": ("plants",), "structures": ("traps", "crystals"),
+         "portals": ("portals",), "history": ("ground",), "marginalia": ("ground",), "decay": ("corpses",), "sigils": ("ground",),
+         "reactions": ("props", "fire_life"), "dialogue": ("npcs",)}
+# what you can do to the marks: how far it reaches, how many rooms must be lit before it comes to you
+ARTS = {"Phase": (6, 0, "change places with a foe; the marks stay where they are"),
+        "Rally": (3, 1, "every mark near you goes off now"),
+        "Ward": (4, 3, "the mark under you is gone, and the rest near you turn about you, to the far side"),
+        "Recall": (4, 5, "every mark near you slides one step, whichever way you point"),
+        "Echo": (99, 8, "the last blast is laid again, where it was")}
+MEND = 4                              # what a lit room gives back at once
+SPARKS = 3                            # what the arts below run on: slip a blow on foot, or land a reaction, to earn one
+ROOM = 6                              # how far a warden's own figures spread
+STEAM = 3                             # turns a cloud hides you
+
+HOME = {"charged": 2, "wet": 1, "flammable": 0, "frozen": 3, "corrosive": 4, "sacred": 5}   # a region's element, as the first one its creatures use
+ROLE = {"hub": "orrery", "bridge": "arch", "leaf": "mirror", "orphan": "hourglass", "cluster": "lectern"}
+
+# what each centerpiece gives you: a name, and what it does. {n} grows with each copy held.
+# Whatever a power lays is seen on the ground for a turn before it goes off, and never closes your last way out.
+BOONS = {
+    # when you strike
+    "sword": ("Edge", "every blow does {n} more", 1),
+    "jar": ("Spark", "your blows leave charge {n} under what they hit", 2),
+    "gramophone": ("Rhythm", "a blow straight after a step leaves light {n} under what it hits", 2),
+    "drawers": ("Right tool", "a blow on an open foe lays {n} of an element its tile is missing", 3),
+    "paints": ("First coat", "your first blow on each foe leaves acid {n} under it, and acid splashes {k} further", 3),
+    "railway": ("Momentum", "three steps in a straight line, and the next blow lays a road of fire {n} through the foe", 3),
+    "mast": ("Reception", "a blow on a foe that has not noticed you lays charge {n} all round it", 3),
+    "wartable": ("Flanking", "a blow on a foe that is winding up drags {n} of its own marks under it", 1),
+    # when you slip a blow, or do not
+    "mirror": ("Reflection", "slip a blow, and what was on your tile is laid under whoever threw it, {n} stronger", 1),
+    "rocket": ("Lift-off", "slip a blow, and fire {n} lands on the nearest foe", 4),
+    "mannequin": ("Good fit", "slipping a blow mends you {n}", 1),
+    "scales": ("Balance", "whoever wounds you finds acid {n} under it", 5),
+    "mech": ("Plating", "every blast does {n} less to you", 1),
+    "figure": ("Stand-in", "in each fight, {n} blast lands on a painted copy of you", 1),
+    "rack": ("Redundancy", "you get back up from {n} killing blow, and the marks near you are swept away", 1),
+    # what the ground does
+    "stove": ("Warm meal", "felling a foe mends you {n}, and fire reaches {k} further", 2),
+    "hourglass": ("Sand", "a foe that has struck stays open {n} turn longer, and ice holds a mix as long again", 1),
+    "assembler": ("Throughput", "three kinds on one tile count as {n} more", 1),
+    "desk": ("Loop", "every third blast goes off {m} times", 1),
+    "shatter": ("Shatter", "what you fell bursts, and lays ice {n} all round it", 2),
+    "orrery": ("Orbit", "light {n} circles you two steps out, and moves on each turn", 2),
+    "signal": ("Red signal", "every foe lays its first mark {n} turn slower", 1),
+    "lectern": ("Well read", "a foe of a kind you have felled before lays its marks {n} weaker", 1),
+    # what you are
+    "board": ("Checked off", "every mark you lay is 1 stronger for each 6 rooms lit", 1),
+    "globe": ("Far sight", "you see {n} further, and your arts reach {k} further", 2),
+    "arch": ("Keystone", "you can hold {n} more spark, and every wound is closed", 1),
+    "groceries": ("Provisions", "{n} more life", 6),
+    "bench": ("Prototype", "it copies the last power you took", 1),
+}
+
+
+_tags = iter(range(1, 1 << 60))
+
+
+def tag(actor) -> int:
+    """A name for an actor that survives the turn, so the page can follow it."""
+    if not hasattr(actor, "_tag"):
+        actor._tag = next(_tags)
+    return actor._tag
+
+
+def boon_line(kind: str, copies: int = 1) -> str:
+    line = BOONS[kind][1].format(n=BOONS[kind][2] * copies, m=copies + 1, k=copies)
+    return line.replace(" 2 times", " twice")
+
+
+def gap(a, b) -> int:
+    return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
+
+
+def octant(dx, dy) -> tuple:
+    """Which of the eight ways something lies. Every tile has exactly one."""
+    if 2 * abs(dx) <= abs(dy):
+        dx = 0
+    elif 2 * abs(dy) <= abs(dx):
+        dy = 0
+    return (dx > 0) - (dx < 0), (dy > 0) - (dy < 0)
+
+
+class Round(System):
+    """The last word of every turn: whoever wandered onto the rim of a plain is on its far side."""
+    name = "round"
+
+    def on_player_act(self, game):
+        game._come_round()
+
+
+class Relit(Game):
+    fx: list = []
+    shown, at, phased, _eyes = (), None, False, frozenset()
+    dark_rules = False                # the engine builds the world first; then the lights go out
+
+    # ================================================================ the lights go out
+    def darken(self, subject):
+        """Turn a freshly built sandbox into the relighting game. `subject(note)` names a centerpiece."""
+        self.subject, self.dark_rules = subject, True
+        p = self.player
+        p.hp = p.max_hp = p._base_max_hp = HP
+        p.atk, p.defense, p.body = ATK, 0, None
+        self.systems = [s for s in self.systems if s.name != "body"] + [Round()]     # one life each, not three limbs
+        self.boons, self.beaten, self.lit, self.last_boon = Counter(), set(), set(), None
+        self.region_rooms = {}
+        self.relit = self.spare = self.standins = self.run = self.blows = self.blasts = self.loops = 0
+        self.stepped = False
+        self.heading, self.law, self.sown = None, PLAIN, []
+        self.marks, self.steam, self.signed, self.sparks, self.ground = {}, {}, {}, 2, None
+        self.last, self.looped, self.trail = {}, {}, deque(maxlen=6)
+        grade = self.system("quality")             # grades go to sigils only: a foe's strength is where it lives
+        if grade is not None:
+            grade.on_floor_enter = grade.on_player_act = lambda game: None
+        sky = self.system("weather")
+        if sky is not None:
+            soak = sky._affect_player
+            sky._affect_player = lambda g: None if sky._turn % 9 or g.is_weather_suppressed(p.x, p.y) else soak(g)
+            for name in ("_static_storm", "_rising_damp", "_ember_drift", "_cold_snap", "_acrid_haze"):
+                def fall(g, r, free, do=getattr(sky, name)):
+                    out = [c for c in free if not g.is_weather_suppressed(*c)]
+                    if out:
+                        do(g, r, out)
+                setattr(sky, name, fall)
+        know = self.system("knowledge")
+        blind = know._occludes                     # you see over a house. It is small, and there is nobody on the roof
+        know._occludes = lambda g, x, y: (c := g.lap((x, y))) not in getattr(g.level, "low", ()) and blind(g, *c)
+        look = know._visible                       # and a plain goes on past where it repeats
+        know._visible = lambda g, x, y, r: {*map(g.lap, look(g, x, y, r))}
+        for own in (sky, self.system("reactions")):  # the world holds its breath while anything is marked, so that
+            if own is not None:                      # what the marks say will happen is what happens
+                own.on_player_act = lambda g, go=own.on_player_act: None if self.marks else go(g)
+        for own in self.systems:                   # beasts wander and things arrive on their own time, too
+            own.on_player_act = lambda g, go=own.on_player_act: self._mind_the_way(go, g)
+        self._dim()
+        know = self.system("knowledge")
+        if know is not None:
+            sight = know._sight
+            know._sight = lambda g: sight(g) + 2 * self.boons["globe"]
+
+    # ================================================================ worlds, and the doors between them
+    def _load_site(self):
+        return self._site                          # `web/ground.py` lays every world out; the engine peoples it
+
+    def _apply_area_shapes(self):
+        pass
+
+    def _relocate_spawn(self):
+        pass
+
+    @property
+    def player(self):
+        return self._you
+
+    @player.setter
+    def player(self, new):
+        """The engine makes somebody new for every surface it builds. You are the same one everywhere."""
+        if new is not None and getattr(self, "_you", None) is not None:
+            self._you.x, self._you.y = new.x, new.y
+        else:
+            self._you = new
+
+    def _build_sandbox(self):
+        self.lands = {r["id"]: r for r in self.m["regions"]}
+        self.hearts = {r["sourceNoteId"]: i for i, r in self.lands.items() if not r["still"]}
+        self.last_region = next((r for n, r in self.hearts.items() if n == self.final_boss_source), None)
+        self.known, self._kept, self.gone, self.came = set(self.m["first"]), {}, 0, None
+        self._realm = LAND + HALL
+        self._build_land(HALL)
+
+    def _build_land(self, rid):
+        """Lay out one world and let the engine people it, as if its notes were the whole vault."""
+        m, rng = self.m, random.Random(f"{self.seed}:{rid}")
+        if rid == HALL:
+            level, spots = hall(sorted(self.lands, key=lambda r: (r not in m["first"], self.lands[r]["deep"], r)), rng)
+            rim = sorted((c for c in ((x, y) for y in range(level.h) for x in range(level.w)) if level.walkable(*c)),
+                         key=lambda c: (-round(gap(c, level.player_start)), c))[::7]
+            level.graves = dict(zip(rim, self._graves.values()))    # those who came before you lie about the hall
+            rooms, here = [], dict(id=HALL, name=m["bible"].get("worldName", "The hall"), biome=HALL, element="inert", sourceNoteId=None, factionId="")
+        else:
+            here = self.lands[rid]
+            level, rooms, exits = lay(here, m["graph"]["nodes"], self.seed)
+            spots = dict(zip([HALL, *here["to"]], exits))
+        self._site, self._places, self._dungeon, self._levels, self._graves = (level, rooms), [], None, {}, getattr(level, "graves", {})
+        self._set_level(level)
+        self.m = {**m, "regions": [here], "enemies": [e for e in m["enemies"] if e["regionId"] == rid],
+                  "graph": {**m["graph"], "nodes": {n: m["graph"]["nodes"][n] for n in here.get("notes", ())}}}
+        try:
+            super()._build_sandbox()
+        finally:
+            self.m = m
+        self.up.lost_floor = {}                    # what was lost haunts the first place it finds, not all of them
+        level.spots = spots
+        if rid == HALL:
+            self.actors[:] = []
+            for name, fields in LYING.items():
+                for f in fields:
+                    getattr(self.system(name), f, set()).clear()
+        elif here["still"]:                        # nothing waits below, and nothing here wants to hurt you
+            for at in self._gates:
+                level.tiles[at[1]][at[0]] = "."
+            self._gates = {}
+            self.actors[:] = [a for a in self.actors if a.allegiance != "monster"]
+            self.system("structures").traps.clear()
+        bare = {*self.steps, *(disc(self.gift, 5) if self.gift else ())}
+        for at in self.system("portals").portals:  # a gate that will not last leads somewhere you have not heard of
+            if at in bare:
+                self._gates.pop(at, None)          # it goes with everything else that landed there
+            else:
+                self._gates[at] = LAND + rng.choice(sorted(self.lands.keys() - self.known) or [HALL])
+        for name, fields in LYING.items():         # nothing is left lying on a threshold, where nobody can stop, or about a gift
+            for f in fields:
+                have = getattr(self.system(name), f, None)
+                for at in bare:
+                    if isinstance(have, dict):
+                        have.pop(at, None)
+                    elif isinstance(have, set):
+                        have.discard(at)
+        self.items = [i for i in self.items if (i.x, i.y) not in bare]
+        self._open_doors()
+        if self.dark_rules:
+            self._dim()
+
+    def _open_doors(self):
+        """Stand a door on every spot whose world you have heard of."""
+        for to, at in getattr(self.level, "spots", {}).items():
+            if to == HALL or self.land != HALL or to in self.known:
+                self._gates[at] = LAND + to
+
+    def is_weather_suppressed(self, x, y) -> bool:
+        """No weather gets into a house, or onto lit ground."""
+        return (x, y) in self._town_tiles or y >= getattr(self.level, "below", 1 << 30) or super().is_weather_suppressed(x, y)
+
+    # The engine keeps one list of sheltered ground for the whole game; every world has its own here
+    _weather_suppressed = property(lambda self: self.level.__dict__.setdefault("dry", {}), lambda self, v: self.level.__dict__.update(dry=v))
+
+    @property
+    def land(self) -> str:
+        """The world you are in, or under."""
+        return self._dungeon["region"]["id"] if self._dungeon else self._realm.removeprefix(LAND)
+
+    @property
+    def doors(self) -> dict:
+        """The way down from this world, if it has one: {world: tile}."""
+        return {to: at for at, to in self._gates.items() if to in self.lands and self._on_surface()}
+
+    @property
+    def gift(self):
+        """Where the one thing in an empty world lies, until you take it."""
+        r = self.lands.get(self.land, {})
+        if not self._on_surface() or r.get("gift") in (None, *self.system("effects").collected):
+            return None
+        return next((p.center for i, (p, _) in enumerate(self._places) if self.room_notes.get(i) == r["sourceNoteId"]), None)
+
+    @property
+    def ways(self) -> dict:
+        """The doors to other worlds: {tile: world}."""
+        return {at: to.removeprefix(LAND) for at, to in self._gates.items() if to.startswith(LAND) and self._on_surface()}
+
+    @property
+    def holders(self) -> dict:
+        """Who holds each dark room of this world."""
+        return self.level.__dict__.setdefault("holders", {})
+
+    def _go(self, to):
+        """Step through to another world, or up or down, leaving this one as it stands."""
+        here, know = self._realm, self.system("knowledge")
+        self._realms[here] = self._snapshot()
+        self._kept[here] = know.seen, {(n, f): getattr(self.system(n), f) for n, fields in LYING.items() for f in fields if hasattr(self.system(n), f)}
+        self._realm, know.seen = to, {}
+        again = to in self._realms
+        if again:
+            snap = self._realms[to]
+            self._restore(snap, arrive=next((p for p, d in sorted(snap["gates"].items()) if d == here), snap.get("spot")))
+            know.seen, kept = self._kept[to]
+            for (n, f), v in kept.items():
+                setattr(self.system(n), f, v)
+            self._open_doors()
+            self._graves = getattr(self.level, "graves", {})
+        elif to.startswith(LAND):
+            self.known.add(to.removeprefix(LAND))
+            self._build_land(to.removeprefix(LAND))
+            self.player.x, self.player.y = next((p for p, d in sorted(self._gates.items()) if d == here), self.level.player_start)
+        else:
+            self._graves = {}
+            self._generate_depths(to, from_realm=here)
+        for s in self.systems:                     # somewhere you have been is as you left it, only the sky has moved on
+            if again and s.name in ("weather", "narrator", "knowledge") or not again and not to.startswith(LAND):
+                s.on_floor_enter(self)
+        for a in [a for a in self.actors if (a.x, a.y) == (self.player.x, self.player.y)]:
+            self.actors.remove(a)
+        if self.lands.get(self.land, {}).get("form") == "maze":
+            self.system("weather").weather = "still air"             # there is no sky in there
+        self._haunt()
+        self._arrive()
+        self._legislate()
+        return True
+
+    def _haunt(self):
+        """Somebody is standing a long way off, in one of the worlds. Go near and nobody is; they are in some other world."""
+        here = self.m["haunts"][self.gone % len(self.m["haunts"])]
+        if self.land != here or not self._on_surface() or getattr(self.level, "watcher", None):
+            return
+        me = (self.player.x, self.player.y)
+        far = [c for c, n in sorted(self._reach(me).items()) if 9 < max(map(abs, self.off(me, c))) and c not in self.steps and c not in self._gates and c not in self.rigs
+               and c[1] < getattr(self.level, "below", 1 << 30) and not any(gap(c, (x, y)) < 5 for x, y in self._gates)]
+        if far:
+            self.level.watcher = random.Random(f"{self.seed}:{self.gone}:{here}").choice(far)
+
+    def _dim(self):
+        """The lights go out in a world: something holds each of its rooms, and none of it has seen you."""
+        rooms = {n: i for i, n in self.room_notes.items() if n}
+        self.level.room_of = rooms
+        self._town_tiles = set()
+        keep, wild = [], 0
+        for a in self.actors:
+            if a.allegiance == "monster":
+                if a.source in rooms and a.source not in self.hearts and a.source not in self.holders:
+                    self.holders[a.source] = a
+                    keep.append(a)
+            elif a.allegiance == "wild":           # a little life between the rooms, not a food chain
+                wild += 1
+                if (wild % 4 == 1 or not self.hearts.keys() & rooms) and "predator" not in a.name.lower():
+                    keep.append(a)
+            else:
+                keep.append(a)
+        self.actors[:] = keep
+        nodes = self.m["graph"]["nodes"]
+        for note, a in self.holders.items():       # called by the note's name, not its file's
+            a.name = re.sub(r"'[^']*'$", lambda _: nodes.get(note, {}).get("title", note).strip("_ "), a.name)
+        for note, a in self.holders.items():       # it waits well inside, not on the doormat
+            mat = next((to for to in self.steps.values() if to in self._room(note)), None)
+            if mat and gap((a.x, a.y), mat) < 3:
+                far = self._reach(mat)
+                a.x, a.y = max((c for c in self._room(note) if c in far), key=lambda c: (min(far[c], 7), c))
+        far = self._reach((self.player.x, self.player.y))
+        order = sorted(self.holders, key=lambda n: (min((far.get(c, 9999) for c in self._room(n)), default=9999), n))
+        for i, n in enumerate(order):              # whichever world you try first is the gentle one
+            self._arm(self.holders[n], min(5, 1 + self.relit // 7 + (i + 1) // max(3, len(order) // 2 + 1)))
+        self.region_rooms[self.land] = sorted(self.holders)
+        for n in rooms:
+            if n not in self.holders and n not in self.hearts:
+                self._settle(n)
+        if self.land == HALL:
+            self._town_tiles = {(x, y) for y in range(self.level.h) for x in range(self.level.w) if self.level.walkable(x, y)}
+        self.furnish({n: set(self._room(n)) for n in self.holders})
+        self._legislate()
+
+    # ================================================================ the places, and what stands in them
+    def country(self) -> str:
+        """Which of the eight kinds of country this is."""
+        return self.lands.get(self.land, {}).get("biome", HALL)
+
+    @property
+    def rigs(self) -> dict:
+        """The machines on this ground: {tile: [kind, turns until it can be worked again]}."""
+        return getattr(self.level, "rigs", {})
+
+    def furnish(self, rooms, most=3):
+        """Stand machines in these rooms, never where one would close a way through, and lay the marsh's pools."""
+        level = self.level
+        rigs = level.rigs = {}
+        level.pools = set()
+        solid = level.walkable
+        level.walkable = lambda x, y: (x, y) not in rigs and solid(x, y)
+        busy = {(a.x, a.y) for a in [self.player, *self.actors]} | set(self._gates) | set(self._graves)
+        busy |= {(i.x, i.y) for i in self.items}
+        for name, field in (("caches", "caches"), ("salvage", "heaps"), ("machines", "fabricators"), ("machines", "terminals"),
+                            ("sacrifice", "shrines"), ("structures", "crystals"), ("structures", "traps"), ("loci", "loci"),
+                            ("sigils", "ground"), ("portals", "portals")):
+            busy |= set(getattr(self.system(name), field, ()))
+        for name, room in sorted(rooms.items(), key=lambda r: str(r[0])):
+            rng, cells = random.Random(f"{self.seed}:rigs:{name}"), sorted(room)
+            what = PLACES.get(self.country())
+            if not what or not cells:
+                continue
+            if what[1] == "cask":                  # two pools to a room, each a blot of water
+                for _ in range(2):
+                    pool = [rng.choice(cells)]
+                    for _ in range(3 + len(cells) // 12):
+                        x, y = rng.choice(pool)
+                        i, j = rng.choice(ORTH)
+                        if (x + i, y + j) in room and level.walkable(x + i, y + j):
+                            pool.append((x + i, y + j))
+                    level.pools.update(pool)
+            want = 0 if len(cells) < CLOSET else min(most, 1 + len(cells) // 18)
+            rng.shuffle(cells)
+            for c in cells:
+                if want and c not in busy and all(gap(c, r) > 2 for r in rigs) and gap(c, (self.player.x, self.player.y)) > 1 \
+                        and spare(c, level.walkable):
+                    want -= 1
+                    rigs[c] = [what[2] if want == 1 else what[1], 0]
+
+    def tipped(self, c, way) -> dict | None:
+        """What working this machine would do: the marks it leaves, and where everyone ends up."""
+        kind, me = self.rigs[c][0], (self.player.x, self.player.y)
+        free = lambda t: self.level.walkable(*t)
+        marks, stand = dict(self.marks), {id(a): (a.x, a.y) for a in self.actors}
+        if kind == "press":
+            marks = printed(marks, c, way, free) if way else marks
+        elif kind == "bellows":
+            if way:
+                marks = moved(marks, lambda t: blown(t, c, way, free))
+                full = {me, *stand.values()}
+                for a in sorted(self.actors, key=lambda a: -(a.x * way[0] + a.y * way[1])):    # the furthest along goes first
+                    if a.allegiance == "monster":
+                        full.discard((a.x, a.y))
+                        stand[id(a)] = blown((a.x, a.y), c, way, lambda t: free(t) and t not in full)
+                        full.add(stand[id(a)])
+        else:
+            for t in reach(kind, c, way, free):
+                if t != me:
+                    add(marks, t, KIND[kind], 5 + self.relit // 3, 1)
+        if marks == self.marks and all(stand[id(a)] == (a.x, a.y) for a in self.actors):
+            return None
+        ahead, foes = forecast(marks, self.wet(), self.law), [a for a in self.actors if a.allegiance == "monster"]
+        now, full = ahead[0] if ahead else {}, set(stand.values())
+        return dict(put=marks, stand=stand, ahead=ahead, at=me, hurt=sum(min(a.hp, now.get(stand[id(a)], (0,))[0]) for a in foes),
+                    me=now.get(me, (0,))[0], way=survivable(me, ahead[1:], lambda t: free(t) and t not in full))
+
+    def work(self, c, way) -> bool:
+        """Work a machine by walking into it. It takes the turn, and what it lays goes off with everything else."""
+        self._arrive()
+        kind, cool = self.rigs[c]
+        would = None if cool else self.tipped(c, way)
+        if would is None:
+            self.log(f"The {kind} needs {cool} more turn{'' if cool == 1 else 's'}." if cool else f"The {kind} has nothing to work on.")
+            return False
+        self.marks = would["put"]
+        for a in list(self.actors):                # waking one can bring more
+            if (a.x, a.y) != would["stand"].get(id(a), (a.x, a.y)):
+                a.x, a.y = would["stand"][id(a)]
+                self._rouse(a)
+        self.rigs[c][1] = COOL + 1
+        self.phased = True                         # a machine moved the ground: that is not a dodge
+        self.fx.append(dict(t="rig", what=kind, at=list(c), way=list(way)))
+        super().wait(allow_heal=False)
+        return True
+
+    def thrown(self, foe, dx, dy):
+        """Where a shove would leave this creature: one tile along, or two in the wastes. None if it cannot move."""
+        c, me = (foe.x, foe.y), (self.player.x, self.player.y)
+        for _ in range(2 if self.country() == "wastes" else 1):
+            n = (c[0] + dx, c[1] + dy)
+            if not self.level.walkable(*n) or n == me or self.actor_at(*n) is not None:
+                break
+            c = n
+        return c if c != (foe.x, foe.y) else None
+
+    def shove(self, dx, dy):
+        foe = self.actor_at(self.player.x + dx, self.player.y + dy)
+        if self.dark_rules and foe is not None and self.hostile(self.player, foe) and gap(self.thrown(foe, dx, dy) or (foe.x, foe.y), (foe.x, foe.y)) == 2:
+            foe.x, foe.y = self.thrown(foe, dx, dy)
+            self.log(f"You throw {foe.name}.")
+            super().wait(allow_heal=False)
+            return None
+        return super().shove(dx, dy)
+
+    def _room(self, note):
+        i = getattr(self.level, "room_of", {}).get(note)
+        return self._places[i][0].cells if i is not None and i < len(self._places) else ()
+
+    def _settle(self, note):
+        self.lit.add(note)
+        if self._on_surface():
+            room = set(self._room(note))
+            self._town_tiles |= room
+            for c in room & self.marks.keys():
+                del self.marks[c]
+
+    def _reach(self, start) -> dict:
+        far, q = {tuple(start): 0}, deque([tuple(start)])
+        while q:
+            x, y = q.popleft()
+            for dx, dy in ORTH:
+                n = (x + dx, y + dy)
+                if n not in far and self.level.walkable(*n):
+                    far[n] = far[x, y] + 1
+                    if n in self.steps:            # nobody stops on a threshold
+                        n = self.steps[n]
+                        if n in far:
+                            continue
+                        far[n] = far[x, y] + 1
+                    q.append(n)
+        return far
+
+    @property
+    def loop(self):
+        """(wide, high) if this world has no edge and you come round again, else None."""
+        return getattr(self.level, "loop", None)
+
+    def lap(self, c) -> tuple:
+        return lap(c, self.loop)
+
+    def off(self, a, b) -> tuple:
+        """How far, and which way, from one tile to another: the short way round, if there is one."""
+        return tuple(d if not self.loop else (d + n // 2) % n - n // 2 for d, n in zip((b[0] - a[0], b[1] - a[1]), self.loop or (0, 0)))
+
+    def actor_at(self, x, y):
+        return super().actor_at(*self.lap((x, y)))
+
+    def _come_round(self):
+        """Nobody stays on the rim of a plain. It is the same place as the far side, and that is where they are."""
+        if not self.loop:
+            return
+        p = self.player
+        p.x, p.y = self.lap((p.x, p.y))
+        for a in self.actors:
+            if (a.x, a.y) in self.steps or (a.x, a.y) == (p.x, p.y):
+                x, y = self.lap((a.x, a.y))
+                a.x, a.y = next((c for i, j in ((0, 0), *CLOCK) for c in [self.lap((x + i, y + j))] if self.level.walkable(*c)
+                                 and c != (p.x, p.y) and self.actor_at(*c) in (None, a)), (x, y))
+
+    def _keep_up(self, a) -> bool:
+        """Whoever walks with you, when the short way to you is across the seam."""
+        me = (self.player.x, self.player.y)
+        far = lambda c: (max(map(abs, self.off(c, me))), sum(map(abs, self.off(c, me))))
+        if not self.loop or far((a.x, a.y))[0] == gap((a.x, a.y), me):
+            return False
+        a.x, a.y = min((c for i, j in ((0, 0), *CLOCK) for c in [self.lap((a.x + i, a.y + j))] if c == (a.x, a.y) or c != me
+                        and self.level.walkable(*c) and self.actor_at(*c) is None and c not in self.marks), key=far)
+        return True
+
+    @property
+    def steps(self) -> dict:
+        """The doors of houses, and the rim of a plain: {threshold: where crossing it puts you}."""
+        return getattr(self.level, "steps", {})
+
+    def route(self, goal, avoid=()):
+        """The first step of the shortest walk to `goal`, through houses' doors if need be; None if there is none."""
+        me = (self.player.x, self.player.y)
+        if goal == me:
+            return 0, 0
+        first, q = {me: None}, deque([me])
+        while q:
+            c = q.popleft()
+            for d in ORTH:
+                n = (c[0] + d[0], c[1] + d[1])
+                to = self.steps.get(n, n)
+                if n in first or not self.level.walkable(*n) or (n in avoid or to in avoid) and goal not in (n, to):
+                    continue
+                first[n] = first[c] or d
+                if goal in (n, to):
+                    return first[n]
+                if to not in first or to == n:
+                    first[to] = first[n]
+                    q.append(to)
+        return None
+
+    @property
+    def indoors(self) -> bool:
+        return self.player.y >= getattr(self.level, "below", 1 << 30)
+
+    def _cross(self, to):
+        """Through a door. It shuts on whatever was going on: the marks go out, and nothing follows."""
+        p = self.player
+        near = sorted(self._reach(to).items(), key=lambda c: (c[1], c[0]))
+        side = to[1] >= self.level.below
+        p.x, p.y = next(c for c, _ in near if (c[1] >= self.level.below) == side and c not in self.steps and c not in self.ways and (c == (p.x, p.y) or self.actor_at(*c) is None))
+        self.marks.clear()
+        self.sown.clear()
+        self.run = 0
+        for a in self.actors:
+            if getattr(a, "awake", False):
+                a.awake, a.wind, a.open, a.hp = False, None, 0, a.max_hp
+        self.show("door", inside=self.indoors)
+        self._arrive()
+
+    def _arm(self, a, danger, boss=False):
+        a.danger = danger = min(danger, len(LIFE) - 1)
+        a.hp = a.max_hp = LIFE[danger] * (2 if boss else 1)
+        a.atk, a.defense, a.speed, a.body = BLOW[danger], 0, 1.0, None
+        a.shape = OWN.get(self.creature_look(a)[0], "jab")
+        a.awake, a.wind, a.open, a.commit = False, None, 0, 0
+        seed = zlib.crc32(str(a.source).encode())
+        home = self.lands.get(self.land, {}).get("element")
+        first = HOME.get(home, seed % 6)
+        rest = [e for e in range(6) if e != first]
+        second = rest[seed // 6 % 5]
+        beats = 1 if danger < 2 else 3 if boss or danger > 4 else 2
+        kinds = [first, second, next(e for e in rest if e != second)]
+        if boss:                                   # fire and acid would set a whole room off at once: they come second
+            kinds.sort(key=lambda e: e in (FIRE, ACID))
+            a.wide = sorted(WIDE, key=lambda w: zlib.crc32(f"{a.source}{w}".encode()))[:3]
+        then = ("wall", "sweep") if seed // 30 % 2 else ("lance", "wall")
+        a.score = [*zip((a.shape, *then), kinds)][:beats]
+        a.quality, a.name = 0, re.sub(r"\b(Uncommon|Rare|Epic|Legendary) ", "", a.name)
+        a._special_actions = []
+
+    def _guard(self, lord, n):
+        """Higher rooms do not hold alone: loose lines of the notes this one links to."""
+        links = self.m["graph"]["nodes"].get(lord.source, {}).get("neighbors") or [lord.source]
+        spots = [c for c in sorted(self._reach((lord.x, lord.y)), key=lambda c: (gap(c, (lord.x, lord.y)), c))[1:40]
+                 if self.actor_at(*c) is None and c != (self.player.x, self.player.y) and c not in self._town_tiles]
+        for i, (x, y) in enumerate(spots[1:n * 2:2]):
+            a = Actor(x=x, y=y, glyph="w", name="a loose line", hp=1, max_hp=1, atk=1,
+                      source=links[i % len(links)], faction=lord.faction)
+            self._arm(a, 1)
+            a.hp = a.max_hp = 4
+            a.atk, a.shape, a.awake, a.lord, a.small = max(2, lord.atk // 2), "jab", True, lord, True
+            a.score = [("jab", a.score[0][1])]
+            a._home = lord._home
+            self.actors.append(a)
+            if not self.fair():
+                self.actors.remove(a)
+
+    # ================================================================ how they fight
+    def _drawn(self, a, shape) -> dict:
+        """The tiles this figure would mark from here and how late each is, or nothing if it cannot reach you."""
+        foe, me = (a.x, a.y), (self.player.x, self.player.y)
+        if shape in WIDE:
+            room, edge = {foe}, [foe]
+            while edge:
+                edge = [n for c in edge for n in ((c[0] + i, c[1] + j) for i, j in ORTH)
+                        if n not in room and gap(n, foe) <= ROOM and self.level.walkable(*n) and not room.add(n)]
+            return WIDE[shape](foe, room - {foe}, a.beat) if me in room else {}
+        if gap(foe, me) > REACH or not self._sees(foe, me):
+            return {}
+        out = SMALL[shape](foe, me, self.trail)
+        return {c: n for c, n in out.items() if c != foe and self.level.walkable(*c) and not (self.loop and c in self.steps)
+                and (self._sees(foe, c) or self._sees(me, c))} if me in out else {}
+
+    def _sees(self, a, b) -> bool:
+        """Nothing solid stands between two tiles."""
+        n = gap(a, b)
+        return all(self.level.walkable(round(a[0] + (b[0] - a[0]) * i / n), round(a[1] + (b[1] - a[1]) * i / n))
+                   for i in range(1, n))
+
+    def wet(self) -> set:
+        return {c for c, v in self.system("reactions").props.items() if "wet" in v} | getattr(self.level, "pools", set())
+
+    def ahead(self) -> list:
+        """What the marked ground will do on each coming turn."""
+        return forecast(self.marks, self.wet(), self.law) if self.marks else []
+
+    def threat(self) -> set:
+        """Where not to be standing when this turn ends."""
+        return {c for c, gone in (self.ahead() or [{}])[0].items() if gone[0]}
+
+    def fair(self, marks=None) -> bool:
+        """Is there still a way for you to come through all of it untouched?"""
+        marks, p = self.marks if marks is None else marks, self.player
+        if not marks:
+            return True
+        full = {(a.x, a.y) for a in self.actors}
+        return survivable((p.x, p.y), forecast(marks, self.wet(), self.law),
+                          lambda c: self.level.walkable(*c) and c not in full)
+
+    def _arrive(self):
+        if self.ground is not self.level:          # marks do not follow you down a stair
+            self.ground, self.marks, self.steam, self.signed, self.last = self.level, {}, {}, {}, {}
+            self.sown, self.loops = [], 0
+            self.trail.clear()
+            self._come_round()
+
+    def _tick(self):
+        """The ground moves on one turn, and whatever is due goes off."""
+        self._arrive()
+        self.steam = {c: n - 1 for c, n in self.steam.items() if n > 1}
+        if not self.marks:
+            return
+        p, was = self.player, self.wet()
+        due = self.shown and self.shown[0]
+        before = self.marks
+        self.marks, now, gone = step(before, was, self.law)
+        fire = self.system("reactions")
+        for c in now - was:
+            fire.add_prop(*c, "wet")
+        for c in was - now:
+            fire.clear_prop(*c, "wet")
+        if not gone:
+            return
+        self.last = {c: (before[c][0], 1, 99) for c in gone if c in before}
+        self.steam.update({c: STEAM for c, g in gone.items() if g[3]})
+        self.fx.append(dict(t="boom", tiles=[[*c, *g] for c, g in sorted(gone.items())]))
+        if self.boons["desk"]:
+            if not self.loops:                     # a blast that is itself a loop does not count toward the next
+                self.blasts += 1
+                self.loops = self.boons["desk"] + 1 if self.blasts % 3 == 0 else 0
+                self.looped = self.last            # always this one: repeating a repeat would double it with light
+            if self.loops:
+                self.loops -= 1
+            if self.loops:
+                self.sown.append(("desk", lambda marks: [pile(marks, c, m) for c, m in self.looped.items()]))
+        me, landed, slipped = (p.x, p.y), False, False
+        for a in [a for a in self.actors if (a.x, a.y) in gone and a.allegiance != "npc"]:
+            n, has, link, _ = gone[a.x, a.y]
+            if not n or a not in self.actors:
+                continue
+            landed = landed or a.allegiance == "monster" and bin(has).count("1") > 1
+            if has >> 3 & 1:
+                a._staggered = 1
+            by = self.signed.get((a.x, a.y))
+            self.fx.append(dict(t="hit", a=0, b=tag(a), at=[a.x, a.y], n=min(n, a.hp), link=link))
+            if hasattr(a, "awake"):
+                self._rouse(a)
+            self._ping(a, n, by)
+        by = self.signed.get(me)
+        if gone.get(me, (0,))[0]:
+            self._wound(by, gone[me][0], gone[me][2])
+        elif due and self.at in due and due[self.at][0] and me != self.at and not self.phased:
+            landed = slipped = True                # slipped, on foot
+            self._slip(self.signed.get(self.at), before.get(self.at))
+        for c, rig in self.rigs.items():           # a blast beside a machine sets it off, every way at once
+            if not rig[1] and rig[0] in KIND and any(gone.get((c[0] + i, c[1] + j), (0,))[0] for i, j in ORTH):
+                rig[1] = COOL
+                tiles = reach(rig[0], c, None, lambda t: self.level.walkable(*t))
+                self._sow("rig", *((t, KIND[rig[0]], 5 + self.relit // 3) for t in tiles))
+        if landed and self.sparks < self.most():
+            self.sparks = min(self.most(), self.sparks + (2 if slipped and self.country() == "archive" else 1))
+            self.fx.append(dict(t="spark", b=tag(p)))
+        self.signed = {c: a for c, a in self.signed.items() if c in self.marks}
+
+    def _slip(self, by, was):
+        n = self.boons
+        if n["mannequin"]:
+            self._pop("mannequin")
+            self._mend(n["mannequin"])
+        if n["mirror"] and by in self.actors and was:
+            self._sow("mirror", *(((by.x, by.y), e, p + n["mirror"]) for e, p in enumerate(was[0]) if p))
+        foe = min((a for a in self.actors if self.hostile(self.player, a) and getattr(a, "awake", False)
+                   and gap((a.x, a.y), self.at) <= 6), default=None, key=lambda a: (gap((a.x, a.y), self.at), tag(a)))
+        if n["rocket"] and foe:
+            self._sow("rocket", ((foe.x, foe.y), FIRE, 4 * n["rocket"]))
+
+    # ---------------------------------------------------------------- what your powers lay
+    def _more(self) -> int:
+        return len(self.lit) // 6 + self.boons["board"] - 1 if self.boons["board"] else 0
+
+    def _sow(self, kind, *seeds):
+        """Marks of yours, to be laid once this turn's have gone off: so they are always seen first."""
+        more = self._more()
+
+        def lay(marks):
+            for c, element, power in seeds:
+                if self.level.walkable(*c):
+                    add(marks, c, element, power + more, 1)
+        self.sown.append((kind, lay))
+
+    def _reap(self):
+        """Lay what was sown, but nothing that would go off where you stand, or that would trap you.
+        Walking into it is another matter."""
+        sown, self.sown, me = self.sown, [], (self.player.x, self.player.y)
+
+        def burns(marks):
+            return sum(gone.get(me, (0,))[0] for gone in forecast(marks, self.wet(), self.law))
+        for kind, change in sown:
+            marks = dict(self.marks)
+            change(marks)
+            marks.pop(me, None)
+            if me in self.marks:
+                marks[me] = self.marks[me]
+            new = [c for c in marks if marks[c] != self.marks.get(c)]
+            if new and burns(marks) <= burns(self.marks) and self.fair(marks):
+                self.marks = marks
+                self._pop(kind)
+                self.fx.append(dict(t="lay", a=0, what=max(range(6), key=lambda e: marks[new[0]][0][e]),
+                                    tiles=[[*c, 0] for c in new]))
+
+    def _legislate(self):
+        """The law of the ground follows what you hold, but only changes between turns, so no turn is misread."""
+        n = self.boons
+        here = self.country()                      # and the place you are in
+        law = Law(fire=n["stove"] + (here == "foundry"), cold=n["hourglass"] + (here == "spire"),
+                  splash=n["paints"] + (here == "garden"), kinds=n["assembler"] + (here == "observatory"))
+        if law != self.law:
+            self.law = law
+            if not self.fair():
+                self.marks = {}
+
+    def most(self) -> int:
+        return SPARKS + self.boons["arch"]
+
+    def _act_once(self, a):
+        """Everything that is not you moves through here, and none of it may close your last way through."""
+        if not self.dark_rules:
+            return super()._act_once(a)
+        self._mind_the_way(lambda a: (self._act(a), self._come_round()), a)
+
+    def _mind_the_way(self, go, what):
+        """Let something happen, and take back any step or arrival that left you no way through."""
+        if not self.marks and what is self:
+            return go(what)
+        sure, stood = self.fair(), {id(o): (o, o.x, o.y) for o in self.actors}
+        go(what)
+        if sure and not self.fair():
+            for o, x, y in stood.values():
+                o.x, o.y = x, y
+            if not self.fair():
+                self.actors[:] = [o for o in self.actors if id(o) in stood]
+
+    def _act(self, a):
+        if a.allegiance != "monster":
+            return None if a.allegiance == "companion" and self._keep_up(a) else super()._act_once(a)
+        if not hasattr(a, "awake"):                # a hunter the engine sent: here, every foe holds a room
+            self.actors.remove(a)
+            return None
+        if getattr(a, "_staggered", 0) > 0:
+            a._staggered -= 1
+            return None
+        here, me = (a.x, a.y), (self.player.x, self.player.y)
+        if a.wind:
+            a.commit -= 1
+            if a.commit < 1 or not any(c in self.marks for c in a.wind):
+                return self._spent(a)
+            if a.commit < len(a.score):
+                self._lay(a, len(a.score) - a.commit, a.commit)
+            return None
+        if a.open > 0:                             # and it stays open until its own waves have run out
+            a.open -= not any(by is a for by in self.signed.values())
+            return None
+        home = getattr(a, "_home", None)
+        if not self.hostile(a, self.player):       # nothing is afraid of what you are now, or it has not seen you
+            return self._retire(a, home) if a.awake and home else None
+        if a.awake and me in self.steam:           # it has lost you
+            return None
+        if not a.awake:
+            # one room at a time: while another is fighting you, it stirs only if you walk right up to it
+            busy = any(getattr(o, "awake", False) and self.holders.get(o.source) is o for o in self.actors)
+            if gap(here, me) <= (2 if busy else WAKE) and here in self._eyes:
+                self._rouse(a)
+            return None
+        # it lets you go that far from its room. On a plain it stops there even beside you, well short of the seam
+        if home and gap(me, home) > LEASH and (gap(here, me) > 2 or self.loop):
+            return self._retire(a, home)
+        fuse = len(a.score)
+        slow = self.boons["signal"] if not getattr(a, "signalled", False) else 0
+        if a.is_boss:                              # the room first, then you. Half dead, it takes the room twice
+            a.beat = getattr(a, "beat", -1) + 1
+            big = [a.wide[(a.beat + i) % 3] for i in range(3)]
+            shapes = (big[0], big[1], a.shape) if a.hp * 2 <= a.max_hp else (big[0], a.shape, "wall")
+            a.score = [(w, e) for w, (_, e) in zip(shapes, a.score)]
+        # an attack too wide to walk out of in time is called out earlier, not kept back for ever
+        if due := next((n for n in range(fuse + slow, max(7, fuse + slow + 1)) if self._lay(a, 0, n)), 0):
+            a.commit = due
+            if slow:
+                a.signalled = True
+                self._pop("signal")
+            return None
+        if gap(here, me) > 1 and not self._walk(a, me) and home:
+            self._retire(a, home)                  # no way to you: it gives up and goes back to its room
+        return None
+
+    def _lay(self, a, beat, fuse) -> bool:
+        """Mark the ground for one beat of its attack, if that leaves you a way through."""
+        shape, element = a.score[beat]
+        tiles = {} if (self.player.x, self.player.y) in self.steam else self._drawn(a, shape)
+        if not tiles:
+            return False
+        k = len(a.score)                           # a whole attack landing on one tile is worth about one blow and a half
+        marks, power = dict(self.marks), max(2, -(-a.atk * 2 // (k * k + k)))
+        if self.boons["lectern"] and self.creature_look(a)[0] in self.beaten:
+            power = max(1, power - self.boons["lectern"])
+        for c, late in tiles.items():
+            add(marks, c, element, power, fuse + late)
+        if not self.fair(marks):
+            return False
+        self.marks, a.blow, a.goal = marks, shape, (self.player.x, self.player.y)
+        self.signed.update(dict.fromkeys(tiles, a))
+        a.wind = [*(a.wind or ()), *tiles]
+        self.fx.append(dict(t="lay", a=tag(a), what=element, tiles=[[*c, late] for c, late in tiles.items()]))
+        return True
+
+    def _spent(self, a):
+        """Its marks have gone off. It is wide open, for as long as it takes you to reach it and strike."""
+        near = min(5, gap((a.x, a.y), (self.player.x, self.player.y)))
+        a.wind, a.commit, a.open = None, 0, near + self.boons["hourglass"]
+        if a.blow in LEAPS:
+            x, y = a.goal
+            land = min((c for c in ((x + i, y + j) for i in (-1, 0, 1) for j in (-1, 0, 1))
+                        if self.level.walkable(*c) and c not in self._town_tiles and c != (self.player.x, self.player.y)
+                        and c not in self.marks and self.actor_at(*c) in (None, a)),
+                       key=lambda c: (gap(c, (x, y)), gap(c, (a.x, a.y)), c), default=None)
+            if land:
+                a.x, a.y = land
+
+    def _retire(self, a, home):
+        if gap((a.x, a.y), home) > 1:
+            self._walk(a, home)
+        elif not getattr(a, "small", False):
+            a.awake, a.hp = False, a.max_hp
+
+    def _walk(self, a, goal) -> bool:
+        foes = {(o.x, o.y) for o in self.actors if o is not a and o.allegiance == "monster"} | self._town_tiles
+        d = bfs_step(self.level, (a.x, a.y), tuple(goal), foes)
+        if not d or d == (0, 0):
+            return False
+        to = (a.x + d[0], a.y + d[1])
+        other = self.actor_at(*to)
+        if other is not None and other.allegiance in ("npc", "wild"):
+            other.x, other.y = a.x, a.y            # it shoulders past whoever is in the way
+            a.x, a.y = to
+        elif other is None and to != (self.player.x, self.player.y) and to not in self._town_tiles \
+                and (to not in self.marks or getattr(a, "small", False)):    # the loose ones do not look where they step
+            a.x, a.y = to
+        a._acted_turn = self.turn
+        return True
+
+    def _rouse(self, a):
+        if a.awake:
+            return
+        a.awake = True
+        if a.source in self.holders:
+            # the dark thickens as you go: nothing stays easy because you left it for later
+            danger = max(a.danger, min(5, 1 + self.relit // 4))
+            if danger > a.danger and a.hp == a.max_hp:
+                self._arm(a, danger)
+                a.awake = True
+            self.standins = self.boons["figure"]
+            if a.danger >= 3 and not getattr(a, "guarded", False):
+                a.guarded = True
+                self._guard(a, min(3, a.danger - 2))
+        self.fx.append(dict(t="wake", b=tag(a), at=[a.x, a.y]))
+
+    # ================================================================ how you fight
+    def attack(self, att, dfn):
+        if not self.dark_rules:
+            return super().attack(att, dfn)
+        if att.is_player and dfn.allegiance == "monster":
+            return self._blow(dfn)
+        if dfn.is_player:
+            return self._wound(att, att.atk)
+        if att.allegiance == "monster":
+            return self._ping(dfn, att.atk, att)
+        return super().attack(att, dfn)
+
+    def _blow(self, foe):
+        n, d = self.boons, self.might()
+        if not hasattr(foe, "awake"):
+            self._arm(foe, 1)
+        self.blows += 1
+        at, me = (foe.x, foe.y), (self.player.x, self.player.y)
+        if n["sword"]:
+            self._pop("sword")
+        if n["jar"]:
+            self._sow("jar", (at, CHARGE, 2 * n["jar"]))
+        if n["gramophone"] and self.stepped:
+            self._sow("gramophone", (at, LIGHT, 2 * n["gramophone"]))
+        if n["paints"] and not getattr(foe, "coated", False):
+            self._sow("paints", (at, ACID, 3 * n["paints"]))
+        if n["railway"] and self.run >= 3:
+            dx, dy = self.off(me, at)
+            self._sow("railway", *(((at[0] + dx * k, at[1] + dy * k), FIRE, 3 * n["railway"]) for k in range(4)))
+        if n["mast"] and not foe.awake:
+            self._sow("mast", *((c, CHARGE, 3 * n["mast"]) for c in [at, *((at[0] + i, at[1] + j) for i, j in CLOCK)] if c != me))
+        if n["drawers"] and foe.open > 0:
+            def missing(marks, power=3 * n["drawers"] + self._more()):
+                has = marks[at][0] if at in marks else (0,) * 6
+                e = next((e for e in range(6) if not has[e] and (pair(e) < 0 or not has[pair(e)])), None)
+                if e is not None:
+                    add(marks, at, e, power, 1)
+            self.sown.append(("drawers", missing))
+        if n["wartable"] and foe.wind:
+            def drag(marks, wind=tuple(dict.fromkeys(foe.wind))):
+                own = sorted((c for c in wind if c in marks and c != at), key=lambda c: (gap(c, at), c))
+                for c in own[:n["wartable"]]:
+                    pile(marks, at, marks.pop(c))
+            self.sown.append(("wartable", drag))
+        foe.coated, self.stepped, self.run = True, False, 0
+        self._rouse(foe)
+        foe.hp -= d
+        self.log(f"You strike {foe.name} for {d}.", ambient=True)
+        if foe.hp <= 0:
+            self._fell(foe)
+
+    def _ping(self, a, n, by=None):
+        """A wound that is not a blow of yours: sparks, stars, one foe standing in another's way."""
+        if a.hp <= 0 or a not in self.actors:
+            return
+        a.hp -= n
+        if a.hp <= 0:
+            self._fell(a) if a.allegiance == "monster" else self.kill(a, "struck down", killer=by)
+
+    def _fell(self, foe):
+        self.kills += 1
+        self.beaten.add(self.creature_look(foe)[0])
+        for s in self.systems:
+            s.on_enemy_killed(self, foe)
+        self.emit("enemy_killed", enemy=foe, cause="melee")
+        if self.boons["stove"]:
+            self._pop("stove")
+            self._mend(2 * self.boons["stove"])
+        if self.country() == "catacomb":
+            self._sow("cold", *(((foe.x + i, foe.y + j), ICE, 3) for i, j in CLOCK
+                                if (foe.x + i, foe.y + j) != (self.player.x, self.player.y)))
+        if self.boons["shatter"]:
+            self._sow("shatter", *(((foe.x + i, foe.y + j), ICE, 2 * self.boons["shatter"]) for i, j in CLOCK
+                                   if (foe.x + i, foe.y + j) != (self.player.x, self.player.y)))
+        self.kill(foe, "melee", killer=self.player)
+
+    def _wound(self, att, n, link=0):
+        p = self.player
+        if self.standins > 0:
+            self.standins -= 1
+            return self._pop("figure")
+        n = max(1, min(n, p.max_hp // 3) - self.boons["mech"])      # three mistakes, not one
+        self.fx.append(dict(t="hit", a=0, b=tag(p), at=[p.x, p.y], n=n, link=link))
+        if self.boons["mech"]:
+            self._pop("mech")
+        p.hp -= n
+        name = att.name if att is not None else "The ground"
+        self.log(f"{name} hits you for {n}.", ambient=True)
+        if self.boons["scales"] and att is not None:
+            self._sow("scales", ((att.x, att.y), ACID, 5 * self.boons["scales"]))
+        if p.hp <= 0 and self.spare > 0:
+            self.spare -= 1
+            p.hp = 10
+            self._pop("rack")
+            self.marks = {c: m for c, m in self.marks.items() if gap(c, (p.x, p.y)) > 3}
+        if p.hp <= 0:
+            self.alive = False
+            self._save_death(cause=name)
+            self.log(f"{name} strikes you down.")
+
+    def _mend(self, n):
+        p = self.player
+        p.hp = min(p.max_hp, p.hp + n)
+
+    def _pop(self, kind):
+        """A power did something: the page shows which."""
+        self.fx.append(dict(t="boon", what=kind, b=tag(self.player)))
+
+    # ================================================================ the lights come back
+    def kill(self, actor, cause="other", killer=None):
+        super().kill(actor, cause, killer)
+        if self.dark_rules:
+            if actor.is_boss:
+                self._unseat(actor)
+            elif self.holders.get(actor.source) is actor:
+                self._relight(actor.source, (actor.x, actor.y))
+
+    def _unseat(self, boss):
+        """A warden is gone, felled or talked round: its region's heart lights, and it was standing on the way out."""
+        rid = self._dungeon and self._dungeon["region"]["id"]
+        note = next((n for n, r in self.hearts.items() if r == rid), None)
+        if note and note not in self.lit:
+            self._relight(note, (boss.x, boss.y))
+            if (boss.x, boss.y) not in self._gates:
+                self.level.tiles[boss.y][boss.x] = "<"
+                self._gates[boss.x, boss.y] = LAND + rid
+
+    def _relight(self, note, at):
+        if note in self.lit:
+            return
+        lord = self.holders.pop(note, None)
+        self._settle(note)
+        for a in [a for a in self.actors if getattr(a, "lord", None) is lord and lord is not None or
+                  note in self.hearts and a.allegiance == "monster" and a.hp > 0 and not self._on_surface()]:
+            if a in self.actors:                   # what it was holding falls apart with it
+                self.kill(a, "scattered")
+        kind, node = self.subject(note), self.m["graph"]["nodes"].get(note, {})
+        self._mend(MEND)
+        copies = 2 if note in self.hearts else 1
+        got = self.last_boon or "sword" if kind == "bench" else kind
+        self._grant(got, copies)
+        self.last_boon = got
+        self.relit += 1
+        for name, (_, need, line) in ARTS.items():
+            if need == self.relit:
+                self.sparks = self.most()
+                self.fx.append(dict(t="learn", what=name, line=line))
+        self.log(f"{node.get('title', note).strip('_ ')} is lit.")
+        self.fx.append(dict(t="relit", note=note, at=list(at), what=kind, got=got, name=BOONS[got][0],
+                            line=boon_line(got, self.boons[got]), copies=self.boons[got], heart=note in self.hearts))
+        for rid, (have, need) in self.lamps().items():
+            if have == need and rid not in getattr(self, "opened", set()):
+                self.opened = getattr(self, "opened", set()) | {rid}
+                self.fx.append(dict(t="open", at=list(self.doors[rid]), last=rid == self.last_region, name=self.lands[rid]["name"]))
+                self.log("Somewhere, a way down opens.")
+        if self.came is None and self.hearts.get(note) not in (None, self.last_region) and self.last_open():
+            self.came = self.last_region not in self.known      # is its door new to the hall, or one you knew
+            self.known.add(self.last_region)       # however many worlds there are, the last is never more than a door from the hall
+            self.fx.append(dict(t="hall", new=self.came))
+            self.log("The last way down is open. " + ("A door has come to stand in the hall. It was not there before." if self.came else "It is behind a door in the hall."))
+        if self.hearts.get(note) is not None and self.hearts[note] == self.last_region:
+            self._win("boss_killed")
+
+    def _grant(self, kind, copies):
+        p = self.player
+        self.boons[kind] += copies
+        life = 6 * copies if kind == "groceries" else 0
+        p.max_hp += life
+        p._base_max_hp += life
+        self._mend(life if kind != "arch" else p.max_hp)
+        if kind == "arch":
+            self.sparks = self.most()
+        if kind == "rack":
+            self.spare += copies
+
+    def lamps(self) -> dict:
+        """Each region's way down: how many lamps burn around it, and how many it needs."""
+        out = {}
+        for rid in self.doors:
+            if rid == self.last_region:
+                rest = [n for n, r in self.hearts.items() if r != rid]
+                need, have = min(LAMPS, len(rest)), sum(n in self.lit for n in rest)
+            else:
+                rooms = self.region_rooms.get(rid, [])
+                need, have = min(LAMPS, len(rooms)), sum(n in self.lit for n in rooms)
+            out[rid] = (min(have, need), need)
+        return out
+
+    def last_open(self) -> bool:
+        """Enough wardens have fallen for the last way down, wherever it is."""
+        return sum(n in self.lit for n in self.hearts) >= min(LAMPS, len(self.hearts) - 1)
+
+    def next_dark(self) -> list:
+        """Dark rooms a lit one links to: where the light wants to go."""
+        nodes = self.m["graph"]["nodes"]
+        return sorted({b for a in self.lit for b in nodes.get(a, {}).get("neighbors", []) if b in self.holders})
+
+    # ================================================================ what you do to the marks
+    def might(self) -> int:
+        """What a plain blow of yours does."""
+        return self.player.atk + self.boons["sword"]
+
+    def haven(self, at) -> bool:
+        """Would ending this turn here leave you untouched, with a way through whatever comes after?"""
+        full, ahead = {(a.x, a.y) for a in self.actors}, self.ahead()
+        return self.level.walkable(*at) and at not in full and not (ahead and ahead[0].get(at, (0,))[0]) and survivable(
+            at, ahead[1:], lambda c: self.level.walkable(*c) and c not in full)
+
+    def foresee(self, name, way=None) -> dict | None:
+        """What this art would do if you used it now: the ground ahead, where you would stand, what it does to
+        your foes when the turn ends, what it does to you, and whether it leaves you a way through."""
+        me = at = (self.player.x, self.player.y)
+        stand = {(a.x, a.y): a for a in self.actors if a.allegiance == "monster"}
+        ahead = self.ahead()
+        if name == "Phase":
+            foe = next(iter(self.in_reach(way)), None)
+            if foe is None:
+                return None
+            at = (foe.x, foe.y)
+            del stand[at]
+            stand[me] = foe
+        else:
+            marks = self.turned(name, way)
+            if marks is None:
+                return None
+            ahead = forecast(marks, self.wet(), self.law)
+        now, full = ahead[0] if ahead else {}, {(a.x, a.y) for a in self.actors} - {at} | ({me} if at != me else set())
+        return dict(ahead=ahead, at=at, hurt=sum(min(a.hp, now.get(c, (0,))[0]) for c, a in stand.items()),
+                    me=now.get(at, (0,))[0], way=survivable(at, ahead[1:], lambda c: self.level.walkable(*c) and c not in full))
+
+    def in_reach(self, way=None) -> list:
+        """Foes you could change places with, nearest first; `way` keeps those lying that way."""
+        p, out = self.player, []
+        for a in self.actors:
+            dx, dy = a.x - p.x, a.y - p.y
+            if self.hostile(p, a) and max(abs(dx), abs(dy)) <= ARTS["Phase"][0] + self.boons["globe"] and (a.x, a.y) in self._eyes and (
+                    way is None or way == octant(dx, dy)):
+                out.append(a)
+        return sorted(out, key=lambda a: (gap((a.x, a.y), (p.x, p.y)), tag(a)))
+
+    def turned(self, name, way=None) -> dict | None:
+        """The marks as this art would leave them, or None if it has nothing to work on."""
+        x, y = self.player.x, self.player.y
+        near = {c for c in self.marks if gap(c, (x, y)) <= ARTS[name][0] + self.boons["globe"]}
+        if name == "Rally":
+            out = {c: (m[0], 1, 99) if c in near else m for c, m in self.marks.items()}
+        elif name == "Echo":
+            out = dict(self.marks)
+            for c, m in self.last.items():
+                pile(out, c, m)
+            near = self.last
+        else:
+            def to(c):
+                if c not in near:
+                    return c
+                n = (2 * x - c[0], 2 * y - c[1]) if name == "Ward" else (c[0] + way[0], c[1] + way[1])
+                return n if self.level.walkable(*n) else c     # stone keeps a mark where it is
+            out = moved({c: m for c, m in self.marks.items() if name != "Ward" or c != (x, y)}, to)
+            self._to = to
+        return out if near else None
+
+    def art(self, name, way=None, free=False) -> bool:
+        """Do something to the marks around you. Costs a spark and the turn."""
+        p = self.player
+        if not free and (self.sparks < 1 or self.relit < ARTS[name][1]) or name == "Recall" and not way:
+            return False
+        was = [p.x, p.y]
+        if name == "Phase":
+            foe = next(iter(self.in_reach(way)), None)
+            if foe is None:
+                return False
+            p.x, p.y, foe.x, foe.y = foe.x, foe.y, p.x, p.y
+            self._rouse(foe)
+        else:
+            marks = self.turned(name, way)
+            if marks is None:
+                return False
+            if name in ("Ward", "Recall"):
+                self.signed = {self._to(c): a for c, a in self.signed.items() if c in self.marks}
+            self.marks = marks
+        self.sparks -= not free
+        self.fx.append(dict(t="art", what=name, b=tag(p), was=was, at=[p.x, p.y], way=way))
+        self.phased = True                         # only your own two feet earn a spark for getting clear
+        super().wait(allow_heal=False)
+        return True
+
+    # ================================================================ the turn
+    def try_move(self, dx, dy):
+        if not self.dark_rules:
+            return super().try_move(dx, dy)
+        was, blows = (self.player.x, self.player.y), self.blows
+        if (to := (was[0] + dx, was[1] + dy)) in self.rigs:
+            return self.work(to, (dx, dy))
+        if self.loop and to in self.steps and not ((met := self.actor_at(*to)) and self.hostile(self.player, met)):
+            x, y = self.steps[to]                  # the step is taken on the far side, where whatever lies there is
+            self.player.x, self.player.y = x - dx, y - dy
+        out = super().try_move(dx, dy)
+        if (self.player.x, self.player.y) != was:
+            self.run = self.run + 1 if self.heading == (dx, dy) else 1
+            self.heading, self.stepped = (dx, dy), True
+            if self.alive and (self.player.x, self.player.y) in self.ways:
+                self._go(self._gates[self.player.x, self.player.y])
+            elif self.alive and (to := self.steps.get((self.player.x, self.player.y))):
+                self._cross(to)
+            me, own = (self.player.x, self.player.y), self.system("effects")
+            if getattr(self.level, "watcher", None) and max(map(abs, self.off(me, self.level.watcher))) < 6:
+                self.level.watcher, self.gone = None, self.gone + 1
+            if me == self.gift:
+                own.collected[self.lands[self.land]["gift"]] = self.lands[self.land]["sourceNoteId"]
+                own.worn = self.lands[self.land]["gift"]
+                self.show("become", what=own.worn)
+        elif self.blows == blows:
+            self.run, self.stepped = 0, False
+        return out
+
+    def enemies_act(self):
+        if not self.dark_rules:
+            return super().enemies_act()
+        self._come_round()
+        know, p, burn = self.system("knowledge"), self.player, self.system("reactions")
+        for c in () if self.marks else burn.props.keys() & self._town_tiles:      # lit ground is safe: nothing lies on it for long
+            burn.props.pop(c)
+            burn.fire_life.pop(c, None)
+        self._eyes = know._visible(self, p.x, p.y, know._sight(self))
+        if not self.trail or self.trail[-1] != (p.x, p.y):
+            self.trail.append((p.x, p.y))
+        self._tick()
+        for rig in self.rigs.values():
+            rig[1] = max(0, rig[1] - 1)
+        if not self.alive:
+            return None
+        self._legislate()
+        stars = min(4, self.boons["orrery"])
+        if stars and any(getattr(a, "awake", False) and gap((a.x, a.y), (p.x, p.y)) <= 5 for a in self.actors):
+            self._sow("orrery", *(((p.x + 2 * i, p.y + 2 * j), LIGHT, 2 * self.boons["orrery"]) for i, j in
+                                  (CLOCK[(self.turn + 8 * k // stars) % 8] for k in range(stars))))
+        self._reap()
+        super().enemies_act()
+        self._come_round()
+        # one that was talked round, or burned, has let go of its room all the same
+        if self._on_surface():
+            for note, a in list(self.holders.items()):
+                if a.allegiance != "monster" or a not in self.actors:
+                    self._relight(note, (a.x, a.y))
+        else:
+            for a in [a for a in self.actors if a.is_boss and a.allegiance != "monster"]:
+                self._unseat(a)
+        self.shown, self.at, self.phased = self.ahead(), (p.x, p.y), False
+        return None
+
+    def hostile(self, a, b):
+        if self.dark_rules and "monster" in (a.allegiance, b.allegiance):
+            eff = self.system("effects")
+            if a.allegiance == b.allegiance or "npc" in (a.allegiance, b.allegiance):
+                return False                       # they never fight each other, and no house's favour opens a room
+            return not ("player" in (a.allegiance, b.allegiance) and eff and (eff.unseen(self) or eff.calms(self)))
+        return super().hostile(a, b)
+
+    def wait(self, allow_heal=True):
+        if not self.dark_rules:
+            return super().wait(allow_heal)
+        p = self.player
+        calm = not any(getattr(a, "awake", False) and gap((a.x, a.y), (p.x, p.y)) <= LEASH for a in self.actors)
+        self.stepped, self.run = False, 0
+        if calm and allow_heal and (p.x, p.y) in self._town_tiles:
+            self._mend(3)                          # lit rooms are where you get your breath back
+        super().wait(allow_heal=False)
+
+    def encounter_resolve(self, *a, **k):
+        """The engine settles meetings for you: it buys, talks or slips past whoever you walk up to.
+        That suits an agent. Here the meeting is the game."""
+        return None if self.dark_rules else super().encounter_resolve(*a, **k)
+
+    def _tick_tension(self, resting=False):
+        if not self.dark_rules:
+            super()._tick_tension(resting)
+
+    def traverse(self):
+        to = self._gates.get((self.player.x, self.player.y))
+        if to is None:
+            return False
+        have, need = self.lamps().get(to, (0, 0))
+        if have < need:
+            self.log("The way down is sealed. The lamps around it are waiting.")
+            self.fx.append(dict(t="sealed", at=[self.player.x, self.player.y]))
+            return False
+        return self._go(to)
+
+    def _generate_depths(self, region_id, from_realm):
+        super()._generate_depths(region_id, from_realm)
+        for pos, to in list(self._gates.items()):  # each world is its own way down, and up
+            if to != "surface":
+                del self._gates[pos]
+                self.level.tiles[pos[1]][pos[0]] = "."
+            else:
+                self._gates[pos] = LAND + region_id
+        felled = sum(n in self.lit for n in self.hearts)
+        for a in self.actors:
+            if a.is_boss:
+                at = self.level.rooms[-1].center
+                if self.actor_at(*at) is None and at != (self.player.x, self.player.y):
+                    a.x, a.y = at
+                self._arm(a, 6 if region_id == self.last_region else min(5, 2 + felled), boss=True)
+            elif a.allegiance == "monster":
+                self._arm(a, min(5, 1 + felled + self.relit // 8))
+                a._home = (a.x, a.y)
+        self.furnish({i: {(x, y) for x in range(r.x, r.x + r.w) for y in range(r.y, r.y + r.h) if self.level.walkable(x, y)}
+                      for i, r in enumerate(self.level.rooms)})

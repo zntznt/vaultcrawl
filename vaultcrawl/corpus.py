@@ -19,6 +19,7 @@ _STRIP = (
     (re.compile(r"\[\[([^\]|#^]+)(?:[#^][^\]|]*)?\]\]"), r"\1"),  # [[x]]
     (re.compile(r"\[([^\]]*)\]\([^)]*\)"), r"\1"),            # [text](url)
     (re.compile(r"https?://\S+"), " "),
+    (re.compile(r"\S{60,}"), " "),                           # encoded blobs are not words
     (re.compile(r"^\s*#{1,6}\s+", re.M), ""),                 # heading markers
     (re.compile(r"^\s*[-*]\s+\[[ xX]\]\s*", re.M), ""),       # checkbox markers
     (re.compile(r"^\s*[-*>]\s+", re.M), ""),                  # list/quote markers
