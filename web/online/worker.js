@@ -1,18 +1,21 @@
 // The rules of the game, in Python, off to one side so that a long thought never stops the candle flickering.
 import { loadPyodide } from "./py/pyodide.mjs";
 const tell = (step, more) => postMessage({ step, ...more });
-let turn;
-const ready = (async () => {
-  const game = fetch("game.zip").then(r => { if (!r.ok) throw Error(`game.zip: ${r.status}`); return r.arrayBuffer(); });
+let game;
+async function begin({ kept, made }) {
+  const zip = fetch(`game.zip?${made}`).then(r => { if (!r.ok) throw Error(`game.zip: ${r.status}`); return r.arrayBuffer(); });
   const py = await loadPyodide({ indexURL: new URL("py/", import.meta.url).href }); tell(1);
-  py.FS.mkdirTree("/game"); py.unpackArchive(await game, "zip", { extractDir: "/game" }); tell(2);
-  turn = py.runPython(`
-import json, os, sys
+  py.FS.mkdirTree("/game"); py.unpackArchive(await zip, "zip", { extractDir: "/game" }); tell(2);
+  const start = py.runPython(`
+import os, sys
 os.chdir("/game"); sys.path.insert(0, "/game")
-from web.serve import Session
-session = Session("examples/world.json", "sample_vault", "exploiter", False)
-lambda body: json.dumps(session.reply(json.loads(body)))`);
+from web.keep import Kept
+lambda kept, told: Kept("world.json", "notes", kept, told)`);
+  try { game = start(kept, (done, of) => tell(2, { done, of })); }
+  catch (e) { if (!kept) throw e; console.warn("The kept run could not be played back.", e); game = start("", () => {}); }
   tell(3);
-})();
-ready.catch(e => tell(-1, { why: String(e) }));
-onmessage = async ({ data: { id, body } }) => { await ready; const t = performance.now(); try { const text = turn(body); postMessage({ id, text, ms: performance.now() - t }); } catch (e) { postMessage({ id, why: String(e) }); } };
+}
+onmessage = ({ data: d }) => {
+  if (d.made) return void begin(d).catch(e => tell(-1, { why: String(e) }));
+  const t = performance.now(); try { const text = game.reply(d.body); postMessage({ id: d.id, text, kept: game.kept(), ms: performance.now() - t }); } catch (e) { postMessage({ id: d.id, why: String(e) }); }
+};

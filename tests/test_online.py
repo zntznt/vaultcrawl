@@ -1,4 +1,5 @@
 """The game as plain files: what goes into them, and nothing of yours among it."""
+import json
 import random
 import zipfile
 from pathlib import Path
@@ -6,7 +7,8 @@ from pathlib import Path
 from runtime.arch import carve
 from runtime.reactions import ReactionSystem
 from web import ground
-from web.online import ASK, ROOT, RUNS, build
+from web.keep import Kept
+from web.online import ASK, NOTES, ROOT, RUNS, build
 
 
 def test_the_site_holds_the_game_and_only_the_invented_notes(tmp_path):
@@ -17,12 +19,30 @@ def test_the_site_holds_the_game_and_only_the_invented_notes(tmp_path):
         build(tmp_path / out, py)
     names = zipfile.ZipFile(tmp_path / "a" / "game.zip").namelist()
     assert (tmp_path / "a" / "game.zip").read_bytes() == (tmp_path / "b" / "game.zip").read_bytes()
-    assert "web/serve.py" in names and "examples/world.json" in names
+    assert "web/serve.py" in names and "world.json" in names
     notes = {Path(n).name for n in names if n.endswith(".md")}
-    assert notes == {p.name for p in (ROOT / "sample_vault").rglob("*.md")}
-    assert all(n.startswith(("runtime/", "vaultcrawl/", "web/", "sample_vault/")) or n == "examples/world.json" for n in names)
+    assert notes == {p.name for p in NOTES.rglob("*.md")}
+    assert all(n.startswith(("runtime/", "vaultcrawl/", "web/", "notes/")) or n == "world.json" for n in names)
     room = (tmp_path / "a" / "room" / "index.html").read_text()
     assert room.index(ASK) < room.index("game.js") and str(ROOT) not in room
+
+
+def test_a_run_is_kept_as_its_moves_and_comes_back_whole(tmp_path, monkeypatch):
+    def seen(k):
+        s = json.loads(k.reply('{"hello": 1}'))["state"]
+        return {x: s[x] for x in ("realm", "turn", "me", "lit", "marks", "boons", "vis", "alive")}
+    world = str(ROOT / "examples" / "world.json"), str(ROOT / "sample_vault")
+    monkeypatch.setenv("HOME", str(tmp_path / "a"))
+    k, state = Kept(*world), None
+    for i in range(220):
+        do = "new" if state and not state["alive"] else "explore" if i % 3 else "wait"
+        state = json.loads(k.reply(json.dumps({"do": do})))["state"]
+    was, kept = seen(k), k.kept()
+    monkeypatch.setenv("HOME", str(tmp_path / "b"))
+    again = seen(Kept(*world, kept))
+    for s in (was, again):
+        s["me"].pop("id")
+    assert was == again and was["turn"] > 20
 
 
 class Backwards(set):
