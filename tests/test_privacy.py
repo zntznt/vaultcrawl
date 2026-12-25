@@ -129,10 +129,16 @@ def test_a_hidden_title_is_taken_out_whatever_it_looks_like():
 
 SAID = {                                           # a hidden title, and the ways a kept note may say it
     "Zq Secret": ("_Zq Secret_", "__Zq Secret__", "Zq  Secret", "Zq\u00a0Secret", "Zq\nSecret", "zq-secret", "[here](Zq%20Secret.md)",
-                  "[Zq Secret](notes/Zq%20Secret.md#top)", "#ZqSecret", "(#ZqSecret)", "#food,#ZqSecret", "**Zq** Secret", "[[Zq]] Secret", "#people/zq-secret", "[[Zq Secret.md|zq secret]]"),
+                  "[Zq Secret](notes/Zq%20Secret.md#top)", "#ZqSecret", "(#ZqSecret)", "#food,#ZqSecret", "**Zq** Secret", "[[Zq]] Secret", "#people/zq-secret", "[[Zq Secret.md|zq secret]]",
+                  "ZqSecret", "#lunchWithZqSecret", "MeetZqSecretNotes", "@zqsecret", "zq.secret@example.org", "zq.secret", "Zq\u200b Secret", "Z\u00adq Secret",
+                  "Zq Secret\u200bRose", "Zq&nbsp;Secret", "<b>Zq</b> Secret", "Zq\\_Secret", "\uff3a\uff51 Secret",
+                  "obsidian://open?vault=v&file=People%2FZq%20Secret", '[so](Zq%20Secret.md "Zq Secret")'),
     "\u79d8\u5bc6\u8a08\u753b": ("\u4eca\u65e5\u306f\u79d8\u5bc6\u8a08\u753b\u306e\u8a71", "#\u79d8\u5bc6\u8a08\u753b"),
     "Caf\u00e9 Zq": ("Cafe\u0301 Zq", "[[Cafe\u0301 Zq|a place]]"),
     "Ann's Zq": ("Ann\u2019s Zq",),
+    "Ren\u00e9e Zqar": ("Renee Zqar", "RENEE ZQAR"),       # accents get dropped from full names
+    "Dr. Zq & Co": ("Dr Zq &amp; Co",),
+    "\u7530\u4e2d \u592a\u90ce": ("\u7530\u4e2d\u592a\u90ce\u3055\u3093", "\u7530\u4e2d\u3000\u592a\u90ce"),
 }
 
 
@@ -153,23 +159,110 @@ def test_a_hidden_title_is_taken_out_however_it_is_typed_and_wherever():
                     assert _squash(title) not in _squash(text), (title, text)
 
 
+ALSO = ("aliases: [Zed Marrow, zm]", "aliases:\n  - Zed Marrow\n  - 'Other, Zq'", "aliases: Zed Marrow", "Alias: 'Zed Marrow'", 'title: "Zed Marrow"',
+        "aliases: [\n  Zed Marrow,\n]", "title: Zed\n  Marrow", "title: >-\n  Zed Marrow", "aliases: ['Zed Marrow'] # so called",
+        '"title": "Zed Marrow"', "title:\n  Zed Marrow", "aliases: # so called\n\n  - Zed Marrow", "aliases:\n  # so called\n  - Zed Marrow",
+        "aliases: [\"Foo [old] Bar\", Zed Marrow]", 'aliases: ["[[Zed Marrow]]"]', 'title: "Zed\\u0020Marrow"', "aliases: [[Zed Marrow]]",
+        "aliases:\n  - Zed\n    Marrow\n  - x", "aliases:\n  - >-\n    Zed Marrow", 'aliases: [Zq 6", Zed Marrow]', "aliases: [\n  Zq,\n\n  # old]\n  Zed Marrow\n]",
+        'aliases: ["[[Zed Marrow|Z]]"]', "aliases: [" + "Zq1's lamp, " * 45 + "Zed Marrow]")
+
+
+def test_the_other_names_a_hidden_note_goes_by_are_taken_out_too():
+    from vaultcrawl.ingest import _also_called, load_vault
+    for also in ALSO:
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "Zq Secret.md").write_text(f"---\n{also}\ntags: private\ndescription: a lamp\n---\nx\n")
+            (Path(d) / "LunchZedMarrow.md").write_text("The lamp is private. Met Zed Marrow and #ZedMarrow. [[Zed Marrow|so]] [[Zq Secret|Zed Marrow]].\n- [ ] ask Zed Marrow\n")
+            (nid, n), = load_vault(d).notes.items()
+            for text in (nid, n.title, n.body, *n.tags, *n.todos):
+                assert "marrow" not in text.lower(), (also, text)
+            assert "The lamp is private. Met  and" in n.body and nid == "lunch", (also, n.body)
+    assert _also_called("---\naliases:\ntags: private\ntitle:\n---\n") == _also_called('---\n{"aliases": [], "tags": ["private"]}\n---\n') == set()
+    assert _also_called('---\n{"aliases": ["Zed Marrow"], "tags": ["private"]}\n---\n') == {"Zed Marrow"}
+    assert _also_called('---\n{\n  "title": "Zed, Marrow", "aliases": ["Zq"]\n}\n---\n') == {"Zed, Marrow", "Zq"}
+    assert _also_called('---\n{\n"aliases": [\n"Zed Marrow"\n]\n}\n---\n') == _also_called("---\n  title: Zed Marrow\n  tags: private\n---\n") == {"Zed Marrow"}
+    assert _also_called('---\ntitle: "Zed \\ud83d Marrow"\n---\n') == {"Zed Marrow"}
+    assert _also_called('---\n{"tags": ["private"],\n  "title":\n    "Zed, Marrow"\n}\n---\n') == {"Zed, Marrow"}
+    for line, names in {"title: # fill in later": set(), "book:\n  title: Home": set(), "about: |\n  title: Home": set(), "aliases: [": set(),
+                        'title: "Work #3"': {"Work #3"}, "aliases: ['Team #2', \"Marrow, Zed\"]": {"Team #2", "Marrow, Zed"}, "aliases:\n- Marrow, Zed": {"Marrow, Zed"},
+                        "title: 'Zed''s, Marrow'": {"Zed's, Marrow"}, "aliases: ['Zed''s, Marrow', Zq]": {"Zed's, Marrow", "Zq"},
+                        "title: [Book] Zq Quill": {"[Book] Zq Quill"}, 'title: "Dune" by Zq # old': {'"Dune" by Zq'}, "title: [it's " + "it's " * 900: {("[it's " + "it's " * 900).strip()}, "aliases: O'Zed, Zq": {"O'Zed", "Zq"}, "aliases: [O'Zed, Zq]": {"O'Zed", "Zq"}}.items():
+        assert _also_called(f"---\n{line}\ntags: private\n---\nx\n") == names, line
+
+
+def test_a_name_goes_whatever_stands_next_to_it_and_whichever_others_are_hidden():
+    from vaultcrawl.ingest import _Scrubber
+    for titles, text, left in (({"Zqa Falcon"}, "Zqa Falcon\u2122 and Zqa Falcon\u2120", "\u2122 and \u2120"), ({"Meals&notes"}, "my Meals&notes.", "my ."),
+                               ({"C%20Quux"}, "my C%20Quux.", "my ."), ({"Project Falcon", "ProjectFalcon Budget Cuts"}, "ProjectFalcon Budget Cuts.", "."),
+                               ({"Zara Falcon", "Zara Falcon Q3"}, "Zara Falcon Q3.", "."), ({"Ren\u00e9e's", "Renee"}, "Renee's.", "'s."),
+                               ({"\u0130stanbul"}, "in istanbul.", "in ."), ({"J (b)"}, "a [friend](J%20(b).md).", "a ."), ({"Falcon 2025"}, "Falcon2025.", "."),
+                               ({"\u0645\u062d\u0645\u062f"}, "\u0645\u062d\u0645\u062f\u064b", "\u064b"),
+                               ({"Zqa \u2764"}, "Zqa \u2764\ufe0f.", "\ufe0f."), ({"Zara", "Zara Falcon"}, "[met Zara](a.md) Falcon", "[met ](a.md) Falcon"),
+                               ({"\u0130zmir"}, "in i\u0307zmir.", "in ."), ({"Zorblax"}, "Zorblax\u20a8", "\u20a8")):
+        assert _Scrubber(titles)(text) == left, (titles, text)
+
+
+UNRELATED = {                                      # a hidden title, and text that only happens to look like it
+    "Art": "The party started smartly.",
+    "The Rapist": "The therapist spoke.",
+    "No Where": "It is nowhere to be seen, NOWHERE.",
+    "Milk Eggs": "- Milk\n- Eggs\n\n1. Milk\n2. Eggs",
+    "Red Door": "It was red.\n\nDoor two was open. It was red. Door two too, red, door | red | door.",
+    "Zq Quill": "See [[Zq Quillfeather]] and ZqQuillfeather.",
+    "R\u00e9sum\u00e9": "They resume the walk.",
+    "\u0e01\u0e32": "\u0e01\u0e35",
+    "Issue #3": "See [[Issue]] and [[#Plan]] and [top](#top) and [site](https://example.org/).",
+    "C#": "See [[C]].",
+    "Input/Output": "See [[Output]].",
+    "\uc774\ud558\ub298": "\ub192\uc774 \ud558\ub298\uc744 \ub09c\ub2e4",
+    "Qu\u00e9 es": "que es",
+    "\u0930\u093e\u092e": "\u0930\u093e\u092e\u093e\u092f\u0923",
+    "It Red Door": "[paint it red](other.md) door",
+    "Core": "@angular/core2 and @angular/kernel",
+    "Gross": "gro\u00df",
+    "Get A": "getABTest",
+    "20-21": "In 2021.",
+    "102": "10\u00b2",
+}
+
+
+def test_text_that_only_looks_like_a_hidden_title_is_left_alone():
+    from vaultcrawl.ingest import _Scrubber
+    for title, text in UNRELATED.items():
+        assert _Scrubber({title})(text) == text, title
+    every = _Scrubber(set(UNRELATED) - {"Art"})
+    for name in ("Cafe\u0301 lamp", "a\u200bb"):       # nothing to take out: not a byte is touched
+        assert every(name) == name
+
+
+def test_what_a_blueprint_is_called_is_scrubbed_once_it_can_be_read():
+    import base64
+    import zlib
+    from web.serve import Session
+    code = "0" + base64.b64encode(zlib.compress(json.dumps({"blueprint": {"label": "Zq Secret yard", "entities": [{"name": "belt"}]}}).encode())).decode()
+    with tempfile.TemporaryDirectory() as d:
+        vault = Path(d) / "vault"
+        vault.mkdir()
+        (vault / "Zq Secret.md").write_text("#private\n")
+        (vault / "Open.md").write_text(f"{code}\n")
+        (vault / "Split.md").write_text("A lamp for [Zq](a.md) Secret and Zq [[Open|Secret]] hums here.\n")
+        bake(str(vault), str(Path(d) / "world.json"))
+        assert "hums" in (world := (Path(d) / "world.json").read_text()) and "Zq Secret" not in world      # nor once the markup in it is gone
+        said = Session(str(Path(d) / "world.json"), str(vault), "exploiter", False).text("open")
+        assert "yard" in said and "Secret" not in said, said
+
+
 def test_odd_notes_do_not_stall_the_scrub():
     import time
     from vaultcrawl.ingest import _Scrubber, opted_out
     scrub, t = _Scrubber({f"Name {i}" for i in range(50)} | {"Jo"}), time.time()
-    for text in ("[[a/" * 16000, "[[Jo|" * 16000, "[x](" * 16000, "- " * 30000, "---\n" + "tags: a\n" * 8000):
+    for text in ("[[a/" * 16000, "[[Jo|" * 16000, "[x](" * 16000, "- " * 30000, "Name 1 " * 9000, "Name" + " " * 60000, "a@" * 30000, "a.b" * 30000, "---\n" + "tags: a\n" * 8000):
         scrub(text), opted_out(text)
     assert time.time() - t < 20
 
 
 if __name__ == "__main__":
-    test_marked_notes_never_reach_the_manifest()
-    print("ok test_marked_notes_never_reach_the_manifest")
-    test_short_private_title_does_not_corrupt_other_bodies()
-    print("ok test_short_private_title_does_not_corrupt_other_bodies")
-    test_every_way_of_marking_a_note_keeps_it_out_of_everything()
-    print("ok test_every_way_of_marking_a_note_keeps_it_out_of_everything")
-    test_a_hidden_title_is_taken_out_whatever_it_looks_like()
-    print("ok test_a_hidden_title_is_taken_out_whatever_it_looks_like")
-    test_a_hidden_title_is_taken_out_however_it_is_typed_and_wherever()
-    print("ok test_a_hidden_title_is_taken_out_however_it_is_typed_and_wherever")
+    for name, check in list(globals().items()):
+        if name.startswith("test_"):
+            check()
+            print("ok", name)

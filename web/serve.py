@@ -152,12 +152,12 @@ class Session:
         self.talk = self.parley = None
         self.heard, self.last, self.verb = 0, "", ""
         root = vault or (m.get("generatedFrom") or {}).get("vaultPath") or ""
-        self.notes = {}
+        self.notes, self.scrub = {}, str
         if root and Path(root).is_dir():
             self.root = Path(root)
             vault = load_vault(root)
-            self.notes = {nid: Path(n.path) for nid, n in vault.notes.items()}
-        self.raw = {nid: vault.scrub(p.read_text(encoding="utf-8-sig", errors="ignore")) for nid, p in sorted(self.notes.items())}
+            self.notes, self.scrub = {nid: Path(n.path) for nid, n in vault.notes.items()}, vault.scrub
+        self.raw = {nid: self.scrub(p.read_text(encoding="utf-8-sig", errors="ignore")) for nid, p in sorted(self.notes.items())}
         self.written = written({nid: (m["graph"]["nodes"].get(nid, {}).get("title", ""), text) for nid, text in self.raw.items()})
         weave = g._weave_note                      # what a place murmurs: the engine's phrase for it, or a line of the note itself
         g._weave_note = lambda nid, salt="": weave(nid, salt) or self.line(nid, salt)
@@ -174,11 +174,11 @@ class Session:
     # ---------------------------------------------------------------- what there is to draw
     def text(self, nid: str) -> str:
         raw = self.raw.get(nid, "")
-        said = prose(blueprint(raw) or raw)[:900]
+        said = self.scrub(prose(blueprint(raw) or raw))[:900]
         return said or self.game._weave_note(nid, salt="floor") or ""
 
     def line(self, nid: str, salt: str) -> str:
-        said = [s.strip() for s in re.split(r"(?<=[.!?。！？])\s*|\n", prose(self.raw.get(nid, ""))) if len(s.strip()) > 3]
+        said = [s.strip() for s in re.split(r"(?<=[.!?。！？])\s*|\n", self.scrub(prose(self.raw.get(nid, "")))) if len(s.strip()) > 3]
         return said[crc32(f"{nid}:{salt}".encode()) % len(said)][:110] if said else ""
 
     def about(self, nid: str, text: str) -> str:
