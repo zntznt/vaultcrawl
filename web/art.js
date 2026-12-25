@@ -456,6 +456,9 @@ function buildAtlas(bloom) {
   // glyphs
   FONT.forEach((bits, i) => make("ch" + i, 5, 8, g => bits.forEach((b, x) => { for (let y = 0; y < 8; y++) if (b >> y & 1) g.p(x, y, [255, 255, 255], 1); })));
   make("corners", 34, 34, g => { for (const x of [2, 22]) for (const y of [2, 29]) g.r(x, y, 10, 3, [255, 255, 255], 1); for (const x of [2, 29]) for (const y of [2, 22]) g.r(x, y, 3, 10, [255, 255, 255], 1); g.outline([8, 6, 10]); });
+  // a sign for each element, for eyes that cannot go by the color
+  Object.entries({ fire: "#..#..#|#..#..#|##.#.##|#######|#######|.#####.|..###..", water: "...#...|..###..|..###..|.#####.|.#.###.|.#..##.|..###..", charge: "....##.|...##..|..##...|.#####.|...##..|..##...|.##....", ice: "#..#..#|.#.#.#.|..###..|#######|..###..|.#.#.#.|#..#..#", acid: ".##....|#..#...|#..#.#.|.##....|....##.|.#.#..#|....##.", light: "...#...|..###..|.##.##.|##...##|.##.##.|..###..|...#..." })
+    .forEach(([e, rows]) => make("sign" + e, 9, 9, g => { rows.split("|").forEach((r, y) => [...r].forEach((d, x) => d === "#" && g.r(1 + x, 1 + y, 1, 1, [255, 255, 255], 1))); g.outline([8, 6, 10]); }));
   for (let d = 0; d < 10; d++) make("n" + d, 12, 18, g => { FONT[16 + d].forEach((b, x) => { for (let y = 0; y < 8; y++) if (b >> y & 1) g.r(1 + x * 2, 1 + y * 2, 2, 2, [255, 255, 255], 1); }); g.outline([8, 6, 10]); });
   make("dot", 1, 1, g => g.p(0, 0, [255, 255, 255], 1));
   furnishAtlas(make, tri);

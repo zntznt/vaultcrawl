@@ -1,6 +1,7 @@
 """The browser view: every verb answers, the page can follow, and nobody else can read the notes."""
 import re
 import http.client
+import itertools
 import json
 import random
 import shutil
@@ -224,6 +225,16 @@ def test_every_figure_can_be_sketched_and_every_letter_is_drawn():
     face = (Path(__file__).parent.parent / "web" / "desk.js").read_text()
     for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789":
         assert re.search(rf"[ {{]{ch}: \"", face), ch
+
+
+def test_no_element_is_told_by_its_color_alone():
+    """Each has a sign of its own on the ground and in the help, and no two signs are nearly the same."""
+    web = Path(__file__).parent.parent / "web"
+    names = re.findall(r'"(\w+)"', re.search(r"const ELEMENTS = \[(.*?)\]", (web / "hud.js").read_text())[1])
+    signs = dict(re.findall(r'(\w+): "([.#|]+)"', re.search(r"Object\.entries\(\{(.*?)\}\)", (web / "art.js").read_text())[1]))
+    assert len(names) == 6 and set(names) == set(signs)
+    for a, b in itertools.combinations(names, 2):
+        assert len(signs[a]) == 55 and sum(x != y for x, y in zip(signs[a], signs[b])) >= 12, (a, b)
 
 
 @pytest.mark.parametrize("seed", range(4))

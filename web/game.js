@@ -188,7 +188,7 @@ const sealed = t => t[0] === "gate" && !t[3][0] && st.lamps.find(l => l[0] === t
 const NAMED = k => THING[k][1] || k === "sigil" || k === "corpse";
 const menu = $("menu"); let ask = null;
 function panel(m) { ask = m; menu.hidden = !m; menu.className = ""; $("c").classList.toggle("back", !!m); if (!m) return; held.clear(); run = null; menu.innerHTML = ""; const add = (t, c, k) => { const e = document.createElement(t); e.textContent = c; if (k) e.className = k; menu.append(e); return e; };
-  add("h2", m.title); m.lines.forEach(l => l && add("p", l, /^> \w/.test(l) ? "mine" : "")); m.options.forEach((o, i) => { const b = add("button", o); b.dataset.n = "123456789"[i] || ""; b.onclick = () => choose(i); });
+  menu.setAttribute("aria-label", m.title); add("h2", m.title); m.lines.forEach(l => l && add("p", l, /^> \w/.test(l) ? "mine" : "")); m.options.forEach((o, i) => { const b = add("button", o); b.dataset.n = "123456789"[i] || ""; b.onclick = () => choose(i); });
   if (m.do !== "new") { const b = add("button", m.options.length ? "Leave it" : "Close", "quiet"); b.onclick = () => choose(-1); } menu.scrollTop = m.do === "talk" || m.title === "What has happened" ? 1e6 : 0; menu.querySelector("button").focus({ preventScroll: true }); }
 function choose(i) { const m = ask; panel(null); if (m.pick) return i >= 0 && m.pick(i); if (i >= 0 || m.do === "talk" || m.do === "act") send(m.do, i); }
 
@@ -281,9 +281,10 @@ const SHAPED = { jab: "jab", sweep: "all round it", lance: "in a line", wall: "i
 // marked ground. What you see is `forecast` from marks.py: the number is what it will do, the dots are how many turns
 const EL = { fire: [1.15, .36, .10], water: [.20, .62, 1.2], charge: [1.1, 1.0, .30], ice: [.66, 1.0, 1.15], acid: [.52, 1.15, .16], light: [1.2, .50, 1.05] }, ELS = Object.values(EL), mixOf = m => { const c = ELS.filter((_, i) => m >> i & 1); return c.length ? c : [[.8, .82, .86]]; };
 function threats(light) { const here = st.me.x + "," + st.me.y; let lit1 = 0; const step1 = Math.max(1, Math.ceil(st.marks.length / 9));
-  (peek || st.marks).forEach(([x, y, turns, n, mask, link, steam], k) => { const [X, Y] = px2([x, y]), c = mixOf(mask), near = turns === 1, dusk = [1.15, .85, .5, .36, .27][Math.min(turns, 5) - 1], beat = near ? .85 + .4 * Math.sin(time * 11 - link * .9) : (.62 + .1 * Math.sin(time * 4 - turns)) / Math.sqrt(turns), under = x + "," + y === here && near && n;
-    for (let q = 0; q < 4; q++) { const e = c[(q + (time * (near ? 5 : 1.4) | 0)) % c.length]; spr("threat" + q, X + (q & 1 ? 8 : -8), Y + (q > 1 ? 16 : 0), { m: 5, c: e.map(v => v * dusk), k: beat * (steam && !n ? .5 : 1) }); }
-    if (n && turns < 3) { const d = String(n); [...d].forEach((v, i) => spr("n" + v, X + (i - (d.length - 1) / 2) * 11, Y + 33, { m: 6, z: under ? 9 + 3 * Math.abs(Math.sin(time * 9)) : 26, c: near ? [1.3, 1.24, 1.1] : [.66, .64, .62], k: near ? 1.3 : .7 })); }
+  (peek || st.marks).forEach(([x, y, turns, n, mask, link, steam], k) => { const [X, Y] = px2([x, y]), c = mixOf(mask), near = turns === 1, dusk = [1.15, .85, .5, .36, .27][Math.min(turns, 5) - 1], beat = near ? .85 + (calm ? 0 : .4 * Math.sin(time * 11 - link * .9)) : (.62 + (calm ? 0 : .1 * Math.sin(time * 4 - turns))) / Math.sqrt(turns), under = x + "," + y === here && near && n;
+    for (let q = 0; q < 4; q++) { const e = c[(q + (calm ? 0 : time * (near ? 5 : 1.4) | 0)) % c.length]; spr("threat" + q, X + (q & 1 ? 8 : -8), Y + (q > 1 ? 16 : 0), { m: 5, c: e.map(v => v * dusk), k: beat * (steam && !n ? .5 : 1) }); }
+    if (n && turns < 3) { const d = String(n); [...d].forEach((v, i) => spr("n" + v, X + (i - (d.length - 1) / 2) * 11, Y + 33, { m: 6, z: under ? 9 + (calm ? 0 : 3 * Math.abs(Math.sin(time * 9))) : 26, c: near ? [1.3, 1.24, 1.1] : [.66, .64, .62], k: near ? 1.3 : .7 })); }
+    if (n) { const es = ELEMENTS.filter((_, i) => mask >> i & 1), gap = Math.min(9, 24 / (es.length - 1 || 1)); es.forEach((e, i) => spr("sign" + e, X + (i - (es.length - 1) / 2) * gap, Y + 34, { m: 6, z: 19, c: near ? [1.3, 1.24, 1.1] : [.8, .78, .74], k: near ? 1.2 : .7 })); }
     if (!near) if (turns > 2) [...String(turns)].forEach((d, i, a) => glyph(d.charCodeAt(0), X + (i - (a.length - 1) / 2) * 6, Y + 34, { m: 6, z: 36, c: mixOf(mask)[0].map(v => v * (.5 + 1.2 / turns)), k: .9 })); else for (let i = 0; i < turns; i++) spr({ w: 5, h: 5 }, X + (i - (turns - 1) / 2) * 8, Y + 37, { m: 3, z: 46, c: [1.2, 1.1, .8], k: 1.8 });
     if (n) for (let i = 0; i < Math.min(5, c.length + 1); i++) { const u = (time * (near ? 1.7 : .6) + hash(i, x, y)) % 1; spr({ w: 2, h: 3 }, X + (hash(i, x, 2) - .5) * 26, Y + (hash(i, y, 3) - .5) * 22 + 4, { m: 3, z: 26 * u, c: c[i % c.length], k: (1 - u) * (near ? 1.5 : .7) }); }
     if (near && k % step1 === 0 && lit1++ < 9) light(X, Y, 12, 84, c[k % c.length], .5 * beat); });
@@ -318,7 +319,7 @@ const met = new Set();
 // what you are standing on, and where you are
 function footing() { const p = S.places[st.room ?? -1]; if ((st.room ?? -1) !== room) { room = st.room ?? -1; if (p?.title) announce(p.title, st.region); } else if (!p && st.region !== region) announce(st.region, st.place[1] || S.world); region = st.region;
   const { x, y } = st.me, t = st.things.find(t => t[1] === x && t[2] === y && NAMED(t[0])), n = st.actors.find(a => !a.foe && Math.max(Math.abs(nigh(a.x - x, LX / T / 2)), Math.abs(nigh(a.y - y, LY / T / 2))) === 1);
-  $("hint").textContent = t ? named(t) + (todo(t) ? `: ${todo(t)}` : "") : n ? n.name : "";
+  const under = t ? named(t) + (todo(t) ? `: ${todo(t)}` : "") : n ? n.name : ""; if ($("hint").textContent !== under) $("hint").textContent = under;   // the same words set again are read out again
   $("kit").textContent = [[st.matter ? `${st.matter} matter` : "", st.weather].filter(Boolean).join("   "), st.place[1]].filter(Boolean).join("\n"); }
 function read() { ring(); const [x, y] = at(me), p = S.places[room]; burst(x, y, (p?.text || st.region).replace(/\s+/g, "").slice(0, 60), 34, [1, .8, .4], .8); send("examine"); }
 
