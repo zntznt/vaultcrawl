@@ -50,7 +50,7 @@ function bar() { const box = $("bar"); if (!box.firstChild) { const gold = "rgb(
   const sp = box.querySelector(".sparks"); sp.replaceChildren(matches(Math.min(6, st.sparks), Math.min(6, st.most)), make("span", "", some(st.sparks, "spark"))); sp.dataset.name = `Sparks: ${st.sparks} of ${st.most}`; sp.dataset.tip = "A match for each. Every ability burns one. Step off a tile just before it goes off to earn one, or catch a foe in a blast of two elements.";
   for (const a of st.arts) { const no = lacks(a), w = worth(a), known = a.known || a.charges, e = slots[a.name], uses = a.charges ? ` You also carry a sigil that pays for it ${a.charges === 1 ? "once" : a.charges + " times"}.` : "";
     paint(e, !no, w && (w.saves || w.more), !known ? "" : w?.saves ? "safe" : w?.more ? w.w.hurt : "", `${LINE[a.name]} ${no || (w?.saves ? "It would get you clear of what is about to go off." : w?.more ? `Used now it does ${w.w.hurt} to what is standing there.` : "Point at it and the ground shows where the marks would go.")}${known ? uses : ""}`);
-    e.classList.toggle("locked", !known); if (known) e.children[2].textContent = a.name; else e.children[2].replaceChildren(pip(false), String(a.need)); e.dataset.name = a.name; e.setAttribute("aria-label", known ? a.name : `${a.name}, comes at ${some(a.need, "room")} lit`); } }
+    e.classList.toggle("locked", !known); if (known) e.children[2].textContent = a.name; else e.children[2].replaceChildren(pip(false), String(a.need)); e.dataset.name = a.name; if (known) e.removeAttribute("aria-label"); else e.setAttribute("aria-label", `${ORDER.indexOf(a.name) + 1} ${a.name}, comes at ${some(a.need, "room")} lit`); } }
 // hovering an ability redraws the ground as it would be
 function preview() { const a = hover && !aim && art(hover), w = a && !lacks(a) ? best(a)?.[1] : null; peek = w ? w.marks : null; peekAt = w && hover === "Phase" ? w.at : null; }
 
@@ -80,7 +80,7 @@ function offers() { const box = $("can"); box.replaceChildren(); if (!st.alive |
 function foes() { const near = st.actors.filter(a => a.foe && !a.asleep).map(a => [Math.max(Math.abs(nigh(a.x - st.me.x, LX / T / 2)), Math.abs(nigh(a.y - st.me.y, LY / T / 2))), a]).filter(([d]) => d < 12).sort((p, q) => q[1].boss - p[1].boss || (q[1].wind || q[1].open > 0) - (p[1].wind || p[1].open > 0) || p[0] - q[0]).slice(0, 3);
   plans.length = 0; $("foes").replaceChildren(...near.map(([d, a]) => { const life = make("div", "hp", make("s", "")); life.firstChild.style.width = a.hp / a.max * 100 + "%";
     const state = a.open > 0 ? ["open", d < 2 ? "Open. Strike it now" : "Open. Get to it and strike"] : a.wind ? ["wind", a.due ? `Next blast ${a.due === 1 ? "this turn" : `in ${a.due} turns`}` : "Attacking"] : ["", "Coming for you"];
-    const how = a.score.map(([s, e]) => { const f = make("figure", "", plan(s, e), make("figcaption", "", e)); f.lastChild.style.color = css(DIPS[e].map(v => v / 385)); f.dataset.name = `${short(e)} ${SHAPED[s]}`; f.dataset.tip = HABIT[e]; return f; });
+    const how = a.score.map(([s, e]) => { const f = make("figure", "", plan(s, e), make("figcaption", "", e)); f.lastChild.style.color = css(DIPS[e].map(v => v / 420)); f.dataset.name = `${short(e)} ${SHAPED[s]}`; f.dataset.tip = HABIT[e]; return f; });
     const card = make("div", "foe " + state[0], photo(a.id), make("div", "who", make("strong", "", short(a.name)), make("small", "", `${a.hp} of ${a.max} life`), life), make("p", "", state[1]), ...(how.length ? [make("div", "how", ...how)] : [])); card.dataset.id = a.id; return card; })); }
 
 // ---- what all this is for
@@ -107,7 +107,7 @@ const SAID = { k: "up", j: "down", h: "left", l: "right", y: "up and left", u: "
 function tell() { const now = [], due = $("can").querySelector(".warn"); if (due && toldAt !== st.turn) now.push(due.textContent + st.safe.map(([x, y]) => " " + SAID[toDir(x - st.me.x, y - st.me.y)]).join(",") + (st.safe.length ? "." : "")); toldAt = st.turn;
   for (const id in told) if (!st.actors.some(a => a.id == id && a.foe && !a.asleep)) delete told[id];
   for (const f of $("foes").children) { const [name, life, does] = ["strong", "small", "p"].map(t => f.querySelector(t).textContent), was = told[f.dataset.id] || []; if (was[0] !== life) now.push(`${name}, ${life}: ${does}.`); else if (was[1] !== does) now.push(`${name}: ${does}.`); told[f.dataset.id] = [life, does]; }
-  if (now.length) $("say").textContent = now.join(" "); else if (!due && !$("foes").firstChild) $("say").textContent = ""; }
+  if (now.length) $("say").textContent = now.join(" "); else if (!due) $("say").textContent = ""; }
 function hud() { if (aiming) unaim(); bar(); preview(); offers(); foes(); aimline(); teach(); tell(); }
 
 // ---- on the ground itself: where you can step, what you can hit, who is open
