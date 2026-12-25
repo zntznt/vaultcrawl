@@ -5,11 +5,12 @@
 <title>Vaultcrawl</title>
 <style>
   /* Everything here lies on your desk. Paper is for reading, brass is for pressing. Two screen pixels to one drawn pixel. */
+  html{cursor:var(--arrow,auto)}
   html,body{margin:0;height:100%;background:#05080c;overflow:hidden}
   body{font:20px/26px Vault,Georgia,serif;-webkit-font-smoothing:none;color:#1a1016}
-  #c{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;cursor:none;clip-path:circle(75%);transition:clip-path .45s ease-in-out} #c.back{cursor:auto}
+  #c{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;clip-path:circle(75%);transition:clip-path .45s ease-in-out}
   .ui{position:fixed;pointer-events:none;transition:opacity .45s} .dark .ui{opacity:0!important} .dark #c{clip-path:circle(0)}
-  .ui *,#menu *,.ui,#menu{image-rendering:pixelated} button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-font-smoothing:none} strong,b,h2,h3{font-weight:400} i,em{font-style:normal}
+  .ui *,#menu *,.ui,#menu{image-rendering:pixelated} button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:var(--press,pointer);-webkit-font-smoothing:none} strong,b,h2,h3{font-weight:400} i,em{font-style:normal}
   /* words said over the world, outlined like the sprites are */
   #place,#log,#hint,#kit,.way span,.slot span,.sparks span,#hp{color:#f6ebc8;text-shadow:2px 0 #0a0d16,-2px 0 #0a0d16,0 2px #0a0d16,0 -2px #0a0d16,2px 2px #0a0d16,-2px 2px #0a0d16,2px -2px #0a0d16,-2px -2px #0a0d16}
   /* paper */
@@ -31,7 +32,7 @@
   .foe::before{content:"";position:absolute;left:50%;top:-16px;width:12px;height:12px;background:#4d5b6c;box-shadow:0 0 0 2px #1a1016,inset 4px 4px #7f8f9a} .foe.wind::before{background:#a94432;box-shadow:0 0 0 2px #1a1016,inset 4px 4px #de7543} .foe.open::before{background:#36694a;box-shadow:0 0 0 2px #1a1016,inset 4px 4px #7dbb6a}
   .photo{box-shadow:0 0 0 2px #f6ebc8,0 0 0 4px #84705f} .foe p{grid-column:1/-1;margin:2px 0 0} .foe.wind p{color:#8a1f14} .foe.open p{color:#1f5a34}
   .hp{height:6px;margin-top:6px;border:2px solid #1a1016;background:#b59e79} .hp s{display:block;height:100%;background:#a94432}
-  .how{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 14px;border-top:2px solid #a9443288;padding-top:8px} .how figure{margin:0;pointer-events:auto;cursor:help} .how canvas{display:block} .how figcaption{text-align:center;line-height:22px}
+  .how{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 14px;border-top:2px solid #a9443288;padding-top:8px} .how figure{margin:0;pointer-events:auto;cursor:var(--press,help)} .how canvas{display:block} .how figcaption{text-align:center;line-height:22px}
 
   /* the desk */
   #deck{left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center} #hint{min-height:26px;margin-bottom:4px;text-align:center}
@@ -43,9 +44,9 @@
   .slot span{position:absolute;left:-6px;right:-6px;top:76px;color:#cbb79d} .slot span canvas{position:static;display:inline-block;transform:none;vertical-align:-6px;margin-right:6px;opacity:1} .slot kbd{position:absolute;left:35px;top:50px;transform:translateX(-50%);z-index:1;margin:0;box-shadow:0 0 0 2px #0a0d16,0 4px #0a0d16;background:#442821;line-height:18px;opacity:.6;white-space:nowrap} .slot b{position:absolute;right:-8px;top:-14px;z-index:1;padding:0 6px;line-height:24px;color:#17492a;background:#f3e4b6;box-shadow:0 0 0 2px #1a1016} .slot b:empty{display:none}
   .slot[hidden]{display:none} .slot.on>i{background-image:var(--kup)} .slot.on>i canvas{top:26px;opacity:1} .slot.on span{color:#f6ebc8} .slot.on kbd{opacity:1} .slot.on:hover>i{filter:brightness(1.25)}
   .slot.hot>i{background-image:var(--klit);filter:drop-shadow(0 0 8px var(--c))} .slot.on:active>i{background-image:var(--kdown)} .slot.on:active>i canvas{top:34px} .slot.no{animation:no .3s steps(4)} @keyframes no{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-  .sparks{pointer-events:auto;display:flex;flex-direction:column;align-items:center;height:104px;margin:0 10px 0 0;cursor:help} .sparks canvas{margin-top:2px} .sparks span{margin-top:6px;color:#dcc99c} .sparks.hit canvas,#boons .hit canvas{animation:hit .5s steps(5)} @keyframes hit{0%{filter:brightness(2.4);transform:translateY(-10px)}}
-  #life{left:18px;bottom:6px;z-index:1;display:flex;align-items:flex-end;pointer-events:auto;cursor:help} #wax canvas{display:block} #wax{filter:drop-shadow(0 0 18px #ff9a3a66)} #hp{margin:0 0 14px 2px;font-size:30px;line-height:32px;white-space:nowrap} #life.low #hp{color:#ff8a5a}
-  #boons{right:22px;bottom:34px;z-index:1;width:calc(50vw - 480px);display:flex;justify-content:flex-end;align-items:flex-end;gap:6px} #boons div{position:relative;flex:0 1 auto;min-width:0;display:flex;align-items:flex-end;pointer-events:auto;cursor:help} #boons div:hover{z-index:2;transform:translateY(-4px)} #boons canvas{display:block;flex:none;filter:drop-shadow(0 4px 0 #1a101699)}
+  .sparks{pointer-events:auto;display:flex;flex-direction:column;align-items:center;height:104px;margin:0 10px 0 0;cursor:var(--press,help)} .sparks canvas{margin-top:2px} .sparks span{margin-top:6px;color:#dcc99c} .sparks.hit canvas,#boons .hit canvas{animation:hit .5s steps(5)} @keyframes hit{0%{filter:brightness(2.4);transform:translateY(-10px)}}
+  #life{left:18px;bottom:6px;z-index:1;display:flex;align-items:flex-end;pointer-events:auto;cursor:var(--press,help)} #wax canvas{display:block} #wax{filter:drop-shadow(0 0 18px #ff9a3a66)} #hp{margin:0 0 14px 2px;font-size:30px;line-height:32px;white-space:nowrap} #life.low #hp{color:#ff8a5a}
+  #boons{right:22px;bottom:34px;z-index:1;width:calc(50vw - 480px);display:flex;justify-content:flex-end;align-items:flex-end;gap:6px} #boons div{position:relative;flex:0 1 auto;min-width:0;display:flex;align-items:flex-end;pointer-events:auto;cursor:var(--press,help)} #boons div:hover{z-index:2;transform:translateY(-4px)} #boons canvas{display:block;flex:none;filter:drop-shadow(0 4px 0 #1a101699)}
   #boons b{position:absolute;left:0;bottom:-26px;padding:0 5px;line-height:20px;background:#d5c194;box-shadow:0 0 0 2px #1a1016} #boons b:empty{display:none}
   #boons .got{animation:got 1.3s cubic-bezier(.2,.8,.2,1);z-index:3} @keyframes got{0%{filter:brightness(2.4) drop-shadow(0 0 6px #ffd978);transform:translate(-36vw,-44vh) scale(3)}45%{filter:brightness(1.15) drop-shadow(0 0 4px #ffb347);transform:translate(-36vw,-44vh) scale(3)}}
   #log{left:32px;bottom:222px;max-width:min(400px,26vw)} #log p{margin:0 0 2px;transition:opacity 1.5s} #log .soft{color:#b59e79}
