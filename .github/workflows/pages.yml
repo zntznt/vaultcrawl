@@ -34,9 +34,19 @@ jobs:
       - name: Capture the real game as an animated SVG
         run: python -m tools.capture_demo --world examples/world.json --out docs/demo.svg --frames 30 --width 50 --height 20 --fps 6
 
+      # Pyodide is Python compiled for the browser. Pinned by version and checksum, and served from
+      # this site, so playing the game contacts nobody else.
+      - name: Fetch Python for the browser
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/pyodide.tgz" https://registry.npmjs.org/pyodide/-/pyodide-314.0.8.tgz
+          echo "9a52704e0ae5b07aaacb8e4fed9f1658e8024694a078695ea45ac79dee4cefcb  $RUNNER_TEMP/pyodide.tgz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/pyodide" && tar -xzf "$RUNNER_TEMP/pyodide.tgz" -C "$RUNNER_TEMP/pyodide"
+
+      - name: Build the playable game
+        run: python -m web.online _site/play --pyodide "$RUNNER_TEMP/pyodide/package"
+
       - name: Assemble the site
         run: |
-          mkdir -p _site
           cp docs/index.html _site/index.html
           cp docs/demo.svg _site/demo.svg
 

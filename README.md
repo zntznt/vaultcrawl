@@ -219,6 +219,11 @@ python -m runtime.play examples/world.json --debug             # + backtick debu
 python -m web.serve examples/world.json                        # the same game, drawn, in a browser
 ```
 
+**Play it without installing anything** at <https://zntznt.com/vaultcrawl/play/>. That is this same code, run by
+[Pyodide](https://pyodide.org) inside the page, in an invented notebook (`web/online/notes`). `web/online.py`
+builds it into a folder of plain files and `web/keep.py` keeps your run, as the list of your moves, in your own browser.
+Never publish a build made from private notes: whoever can open the page can download what it was made from.
+
 **In the browser your vault is several worlds** (`web/worlds.py`, `web/ground.py`). You begin in a quiet
 hall where the doors are a book, a hedge, a furnace hatch, and each leads somewhere else entirely. The game
 knows only what every vault has: which notes link, how many, and how. Notes that hang together become one
