@@ -9,6 +9,10 @@ const short = name => { const n = name.split(" of ")[0]; return n[0].toUpperCase
 const HABIT = { fire: "Fire sets off the marks beside it.", water: "Water stays behind as a puddle.", charge: "Charge runs through all the wet ground it touches.", ice: "Ice makes a mixed tile wait a turn.", acid: "Acid splashes the four corners.", light: "Light makes the rest go off again a turn later." };
 const LINE = { Phase: "Change places with a foe. The marks stay where they are, so it can end up on yours.", Rally: "Every mark near you goes off now.", Ward: "The mark under you vanishes, and the others near you swing round to your far side.", Recall: "Every mark near you slides one step, whichever way you point.", Echo: "The last blast is laid again, right where it was." };
 
+// ---- your hand on the desk: paper to point with, brass over what can be pressed
+{ const A = ["#", "##", "#o#", "#oo#", "#ooo#", "#oooo#", "#ooooo#", "#oooooo#", "#ooooooo#", "#oooo#####", "#oo#oo#", "#o# #oo#", "##  #oo#", "#    #oo#", "     #oo#", "      ##"];
+  for (const [k, fill] of [["arrow", "#f6ebc8"], ["press", "#ffc24a"]]) { const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = 20; c.height = 32; A.forEach((r, y) => [...r].forEach((d, x) => { if (d !== " ") { g.fillStyle = d === "#" ? "#0a0d16" : fill; g.fillRect(x * 2, y * 2, 2, 2); } })); document.documentElement.style.setProperty("--" + k, `url(${c.toDataURL()}) 1 1, ${k === "arrow" ? "default" : "pointer"}`); } }
+
 // ---- small pictures, a letter to a dot
 const PICT = {
   change: ["...######...", "..#......#..", ".#..#..#..#.", ".#........#.", ".#.#....#.#.", ".#..####..#.", "..#......#..", "...######...", "....#..#....", "...#....#...", "..#......#..", "............"],

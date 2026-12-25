@@ -301,3 +301,8 @@ def test_each_kind_of_country_bends_the_law_its_own_way(tmp_path, monkeypatch):
         laws[biome] = tuple(g.law)
     assert laws["foundry"] == (1, 0, 0, 0) and laws["spire"] == (0, 1, 0, 0)
     assert laws["garden"] == (0, 0, 1, 0) and laws["observatory"] == (0, 0, 0, 1) and laws["wastes"] == (0, 0, 0, 0)
+
+
+def test_the_pointer_is_never_hidden():
+    page = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text()
+    assert "cursor:none" not in page and "html{cursor:var(--arrow,auto)}" in page
