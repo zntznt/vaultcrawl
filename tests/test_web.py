@@ -5,6 +5,7 @@ import itertools
 import json
 import random
 import shutil
+import subprocess
 import threading
 from collections import Counter
 from http.server import ThreadingHTTPServer
@@ -235,6 +236,16 @@ def test_no_element_is_told_by_its_color_alone():
     assert len(names) == 6 and set(names) == set(signs)
     for a, b in itertools.combinations(names, 2):
         assert len(signs[a]) == 55 and sum(x != y for x, y in zip(signs[a], signs[b])) >= 12, (a, b)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="runs a line of the page's own code")
+def test_life_is_spoken_when_it_matters_and_not_at_every_breath():
+    line = re.search(r"^const lifeNews = .*$", (Path(__file__).parent.parent / "web" / "hud.js").read_text(), re.M)[0]
+    asked = [(None, 30, 30), (30, 30, 30), (30, 26, 30), (20, 23, 30), (27, 30, 30), (3, 11, 30), (2, 10, 30, True), (10, 10, 30, True), (None, 10, 30, True)]
+    said = json.loads(subprocess.run(["node", "-e", f"{line} console.log(JSON.stringify({json.dumps(asked)}.map(a => lifeNews(...a))))"],
+                                     capture_output=True, text=True, check=True).stdout)
+    assert said == ["", "", "You lose 4 life, 26 of 30 left.", "", "You have all your life back, 30.", "You get 8 life back, 11 of 30.",
+                    *["That blow would have killed you. You get back up, 10 of 30 life."] * 2, ""]
 
 
 @pytest.mark.parametrize("seed", range(4))
