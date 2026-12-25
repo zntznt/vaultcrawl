@@ -173,7 +173,7 @@ const THING = {
   gate: ["", ["a way down", "the way up"], ["> to go down", "< to climb"]], grave: ["grave", "a grave marker", "G to read it"], item: ["urn", "something someone dropped"], cache: ["chest", "a sealed cache", "", [1, .74, .34]],
   corpse: ["", ""], plant: ["", S.weed ? `a weed called ${S.weed}` : "a weed", "a to harvest"], lore: ["tome", "a page of older history", "", [1, .84, .50]], mark: ["page", "a note in the margin", "", [.9, .82, .6]],
   locus: ["", "a listening place", "", [.72, .60, 1]], bench: ["", "a fabricator", "stand here with matter to spend, and it forges you a sigil"], terminal: ["terminal", "a terminal", "it speaks to whoever stands on it", [.36, 1, .74]], portal: ["", "a flickering gate", "> to step through", [.70, .46, 1]],
-  shrine: ["shrine", "a shrine of renunciation", "a to give something up", [1, .80, .46]], salvage: ["urn", "salvage"], heap: ["heap", "a heap of scrap"], sigil: ["", ""], crystal: ["crystal", "an unstable crystal", "shove it or throw scrap at it", [.44, .78, 1]], trap: ["trap", "a trap", "a to disarm it", [1, .36, .18]], scar: ["", ""],
+  shrine: ["shrine", "a shrine of renunciation", "a to give something up", [1, .80, .46]], salvage: ["urn", "salvage"], heap: ["heap", "a heap of scrap"], sigil: ["", ""], crystal: ["", "an unstable crystal", "shove it or throw scrap at it"], trap: ["trap", "a trap", "a to disarm it", [1, .36, .18]], scar: ["", ""],
 };
 // the verbs you can carry: a colour, and what each one does
 const RUNE = { recall: [[.42, 1, .58], "it mends you"], phase: [[.68, .48, 1], "changes your place with a foe's"], rally: [[1, .70, .28], "sets off every mark near you"], ward: [[.36, .78, 1], "turns the marks about you"], echo: [[.86, .90, 1], "lays the last blast again"],
@@ -525,7 +525,7 @@ let shaft = [0, 0, 0];
 function houses(light) { for (const [cx, cy, id] of S.houses) { const X = (2 * cx + .5) * T, Y = (2 * cy + 1) * T, v = Math.abs(seedOf(id)) % 3, on = home.has(id); spr("house" + v, X, Y, { m: 1 }); if (on) { spr("houselit" + v, X, Y + .1, { m: 1, k: .9 }); light(X, Y + 12, 20, 150, [1, .72, .36], .9 + .08 * vnoise(time * 2, X)); }
   else for (let i = 0; i < 4; i++) { const u = (time * .1 + hash(i, X)) % 1; spr({ w: 2, h: 2 }, X - 9 + hash(i, 2) * 18, Y + 2, { m: 3, z: u * 26, c: [.36, .44, .80], k: Math.sin(u * 3.14) * .5 }); } } }
 // still loaded: its element turns over it, and it dims as the last of it goes
-function loaded(X, Y, e, light, left = 12) { const c = EL[e], k = Math.min(1, .35 + left / 9), up = 15 + (calm ? 0 : 2 * Math.sin(time * 3 + X)); spr("sign" + e, X, Y + 4, { m: 6, z: up, c, k: 1.25 * k }); light(X, Y + 5, 10, 70, c, .6 * k);
+function loaded(X, Y, e, light, left = 12, z = 15) { const c = EL[e], k = Math.min(1, .35 + left / 9), up = z + (calm ? 0 : 2 * Math.sin(time * 3 + X)); spr("sign" + e, X, Y + 4, { m: 6, z: up, c, k: 1.25 * k }); light(X, Y + 5, 10, 70, c, .6 * k);
   for (let i = 0; i < 6; i++) { const a = i * 1.047 + (calm ? 0 : time * 2.2); spr({ w: 3, h: 3 }, X + Math.cos(a) * 12, Y + 4 + Math.sin(a) * 7, { m: 3, z: 3, c, k: 1.3 * k }); } }
 const LIE = {
   watcher(X, Y) { spr("watcher", X, Y + 6, { flip: nigh(me.x * T - X, LX) > 0 ? 1 : -1, k: 0 }); },
@@ -545,7 +545,7 @@ const LIE = {
   plant(X, Y, v, light, cx, cy) { const age = st.turn - (garden.get(cy * CW + cx) ?? 0), h = n => hash(cx, cy, n), g = clamp(age / (7 + h(1) * 5) | 0, 0, 3), push = (x, y) => { const [a, b] = at(me), dx = nigh(x - a, LX), d = Math.max(0, 1 - Math.hypot(dx, nigh(y - b, LY)) / 18); return Math.sign(dx) * d * 5; };
     for (let i = 0; i < 1 + (h(5) > .5); i++) { const x = X + (h(i * 2 + 6) - .5) * 24, y = Y + 5 + (h(i * 2 + 7) - .5) * 20; spr("weed" + Math.max(0, g - (i && h(9) > .4)) + (i & 1), x + push(x, y), y, { sway: 1.6 }); }
     if (g > 1 && h(3) > .35) { light(X, Y + 5, 12, 60, BLOOM, .34); if (S.weed && h(4) > .4) { const u = (time * .12 + h(8)) % 1, w = S.weed; glyph(w.charCodeAt(Math.floor(time * .12 + h(8)) % w.length), X + Math.sin(u * 5 + h(2) * 6) * 9, Y + 4, { z: 20 + u * 34, c: BLOOM.map(q => q * Math.sin(u * 3.14)), k: .9 }); } } },
-  crystal(X, Y, v, light) { loaded(X, Y, v.holds, light); },
+  crystal(X, Y, v, light) { spr("crystal", X, Y + 7, { c: EL[v.holds].map(q => .3 + q * .85) }); loaded(X, Y + 4, v.holds, light, 12, 36); },
   corpse(X, Y, v, light, cx, cy) { if (v.holds) loaded(X, Y, v.holds, light, v.left); const q = clamp(v.left / 12), s = (cx + cy) % 3, h = n => hash(cx, cy, n), words = ((S.places.find(p => p.id === v.note)?.text || v.who || "") + "").replace(/\s+/g, ""), beast = (v.who || "").toLowerCase().split(" ").find(w => BEAST[w]), c = v.side === "wild" ? [.70, .78, .90] : TINT[v.dmg] || [1, .62, .34], fade = clamp(q * 1.6);
     if (beast || v.side === "wild") { spr("pool" + s, X, Y + 19, { m: 5, seed: .55 + (1 - q) * .45 }); spr("husk" + (beast === "predator" ? 2 : beast === "scavenger" ? 1 : 0), X, Y + 8); } else if (v.side === "npc") { spr("pool" + s, X, Y + 21, { m: 5, seed: .3 + (1 - q) * .7 }); spr("mask", X, Y + 7); }
     else { spr("pool" + s, X, Y + 21, { m: 5, seed: .001 + (1 - q) * .95 }); if (v.arch === "golem" || v.arch === "construct") { spr("scrap" + s, X - 8, Y + 8); spr("rock" + s, X + 10, Y + 4); } if (v.boss) spr("stack3", X + 13, Y + 9); }

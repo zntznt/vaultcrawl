@@ -572,7 +572,7 @@ class Session:
             if w := g.flung(*d):
                 n = w["gain"]
                 words = f"Throw scrap at {w['foe'].name.split(' of ')[0]} for {n}" if w["kind"] == "foe" else \
-                    f"Throw scrap at the {w['what']}: " + ((w["element"] or "it goes off") + f" for {n} next turn" if n else "it goes off")
+                    f"Throw scrap at the {w['what']}: " + (w["element"] or "it goes off") + (f" for {n} next turn" if n else ", nobody near it")
                 out.append([k, words, n, w["kind"] != "foe" and n > 0, w["at"]])
         return sorted(out, key=lambda t: -t[2])
 
