@@ -879,7 +879,7 @@ class Relit(Game):
 
     def _arrive(self):
         if self.ground is not self.level:          # marks do not follow you down a stair
-            self.ground, self.marks, self.steam, self.signed, self.last, self.sown = self.level, {}, {}, {}, {}, []
+            self.ground, self.marks, self.steam, self.signed, self.last = self.level, {}, {}, {}, {}
             self.sown, self.loops = [], 0
             self.trail.clear()
             self._come_round()
