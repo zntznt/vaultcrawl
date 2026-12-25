@@ -187,9 +187,9 @@ const beyond = v => v[0] === "hall" ? "the way back to the hall" : v[1] ? `${lea
 const sealed = t => t[0] === "gate" && !t[3][0] && st.lamps.find(l => l[0] === t[1] && l[1] === t[2] && l[2] < l[3]), todo = t => sealed(t) ? (l => `sealed. ${l[3] - l[2]} more of its lamps to light${l[5] ? ": one for each warden below" : ", one for each room here"}`)(sealed(t)) : t[0] === "sigil" ? RUNE[t[3].base.toLowerCase()]?.[1] || "" : t[0] === "door" ? beyond(t[3]) : t[0] === "gate" ? THING.gate[2][t[3][0]] : THING[t[0]][2] || "";
 const NAMED = k => THING[k][1] || k === "sigil" || k === "corpse";
 const menu = $("menu"); let ask = null;
-function panel(m) { ask = m; menu.hidden = !m; menu.className = ""; $("c").classList.toggle("back", !!m); if (!m) return; held.clear(); run = null; menu.innerHTML = ""; const add = (t, c, k) => { const e = document.createElement(t); e.textContent = c; if (k) e.className = k; menu.append(e); return e; };
+function panel(m) { ask = m; menu.hidden = !m; menu.className = ""; $("c").classList.toggle("back", !!m); if (!m) return reach(); held.clear(); run = null; menu.innerHTML = ""; const add = (t, c, k) => { const e = document.createElement(t); e.textContent = c; if (k) e.className = k; menu.append(e); return e; };
   menu.setAttribute("aria-label", m.title); add("h2", m.title); m.lines.forEach(l => l && add("p", l, /^> \w/.test(l) ? "mine" : "")); m.options.forEach((o, i) => { const b = add("button", o); b.dataset.n = "123456789"[i] || ""; b.onclick = () => choose(i); });
-  if (m.do !== "new") { const b = add("button", m.options.length ? "Leave it" : "Close", "quiet"); b.onclick = () => choose(-1); } menu.scrollTop = m.do === "talk" || m.title === "What has happened" ? 1e6 : 0; menu.querySelector("button").focus({ preventScroll: true }); }
+  if (m.do !== "new") { const b = add("button", m.options.length ? "Leave it" : "Close", "quiet"); b.onclick = () => choose(-1); } menu.scrollTop = m.do === "talk" || m.title === "What has happened" ? 1e6 : 0; menu.querySelector("button").focus({ preventScroll: true }); reach(); }
 function choose(i) { const m = ask; panel(null); if (m.pick) return i >= 0 && m.pick(i); if (i >= 0 || m.do === "talk" || m.do === "act") send(m.do, i); }
 
 // ================================================================ things in the air
@@ -331,6 +331,8 @@ const VERB = { ".": "wait", ">": "down", "<": "up", i: "inspect", t: "talk", e: 
 const held = new Set(); let run = null, wait = 0, aim = null, far = false; const mouse = { x: -1, y: -1, on: 0 };
 addEventListener("keydown", e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key;
   if (ask) { if (k === "Escape") choose(-1); else if (+k >= 1 && +k <= ask.options.length) choose(k - 1); else if (k === "ArrowDown" || k === "ArrowUp") { const b = [...menu.querySelectorAll("button")]; if (b.length < 2) menu.scrollTop += k === "ArrowDown" ? 66 : -66; else b[(b.indexOf(document.activeElement) + (k === "ArrowDown" ? 1 : b.length - 1)) % b.length].focus(); } else return; return e.preventDefault(); }
+  const got = $("lesson").querySelector("button:enabled"); if (got && document.activeElement === got && (k === "Tab" || k === " ")) return;      // pressed, or left, like any button
+  if (got && k === "Tab") { e.preventDefault(); run = null; return got.focus(); }
   if (KEYS[k]) { e.preventDefault(); run = null; if (aim) return aim(toDir(...KEYS[k])); if (e.shiftKey && k.startsWith("Arrow")) return void send("shove", toDir(...KEYS[k])); if (!held.has(k)) wait = Math.min(wait, .02); held.add(k); return; }
   if (e.repeat) return; if (aiming) unaim(); const was = run; run = null;
   if (k === " ") { e.preventDefault(); send("wait"); } else if (k === "x") read(); else if (k === "o") run = was?.do === "explore" ? null : { do: "explore" }; else if (k === "Z") run = was?.do === "dream" ? null : { do: "dream" };

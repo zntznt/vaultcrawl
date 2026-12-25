@@ -34,3 +34,14 @@ htmlcov/
 # baked personal worlds never belong in the repo
 notebook*
 *.site.json
+
+# pictures and recordings from checking the page by eye; one that does belong here goes in with git add -f
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.webm
+*.mp4
+*.mov
+*.log
