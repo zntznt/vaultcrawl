@@ -40,6 +40,7 @@ SNAP = 3                              # turns the one left standing is open, whe
 CHAIN = 2                             # how many more of its power the last to fall can give, one for each tie snapped in the same fight
 CALL, KNOWN = 3, 1                    # how many of your blows from falling a keeper is when it calls; rooms lit before any of them does
 SLIDE = 5                             # how far a body goes when you shove it, if nothing stops it
+BLAST = 2                             # how many steps a body or a crystal reaches when it goes off
 THROW, SCRAP = 6, 2                   # how far you can throw a piece of matter, and what it does to a creature
 BUILD = 4                             # what a machine costs to raise, in matter of any kind
 CLOSET = 8                            # a room smaller than this has no space for a machine
@@ -408,7 +409,8 @@ class Relit(Game):
         """Stand machines in these rooms, never where one would close a way through, and lay the marsh's pools."""
         level = self.level
         rigs = level.rigs = {}
-        level.pools = set()
+        level.pools, level.bodies, shards = set(), {}, self.system("structures").crystals
+        self.system("structures")._detonate = lambda game, reactions, c: self._burst(c)      # seen for a turn, like every blast
         solid = level.walkable
         level.walkable = lambda x, y: (x, y) not in rigs and solid(x, y)
         busy = self._busy()
@@ -433,6 +435,13 @@ class Relit(Game):
                         and spare(c, level.walkable):
                     want -= 1
                     rigs[c] = [what[2] if want == 1 else what[1], 0]
+            # and crystals, each with an element in it: there is something to use from the first turn of a fight
+            want = 0 if len(cells) < CLOSET else min(4, 1 + len(cells) // 12)
+            for c in cells:
+                if want and c not in busy and level.walkable(*c) and c not in self.steps and all(gap(c, o) > 1 for o in shards) and gap(c, (self.player.x, self.player.y)) > 1:
+                    want -= 1
+                    shards[c] = 0
+                    level.bodies[c] = rng.randrange(len(ELEMENTS))
 
     def _busy(self) -> set:
         """Tiles with something on them that a machine must not stand on."""
@@ -470,9 +479,9 @@ class Relit(Game):
     # ---------------------------------------------------------------- what lies about with power still in it
     @property
     def loads(self) -> dict:
-        """{tile: element}. A body keeps its creature's element until it rots, and a crystal is charge."""
-        rot = self.system("decay").corpses
-        return {**dict.fromkeys(self.system("structures").crystals, CHARGE), **{c: e for c, e in getattr(self.level, "bodies", {}).items() if c in rot}}
+        """{tile: element}. A body keeps its creature's element until it rots, and a crystal keeps its own for good."""
+        rot, shards = self.system("decay").corpses, self.system("structures").crystals
+        return {**dict.fromkeys(shards, CHARGE), **{c: e for c, e in getattr(self.level, "bodies", {}).items() if c in rot or c in shards}}
 
     def lying(self, c) -> str:
         return "crystal" if c in self.system("structures").crystals else "body"
@@ -482,11 +491,11 @@ class Relit(Game):
         return 5 + self.relit // 3
 
     def _burst(self, c, at=None):
-        """It goes off where it ends up: its element there and on the four tiles beside, seen for a turn like anything you lay."""
+        """It goes off where it ends up: its element on every tile within two steps, seen for a turn like anything you lay."""
         e, at = self.loads[c], at or c
         self.system("structures").crystals.pop(c, None)
         self.system("decay").corpses.pop(c, None)
-        self._sow("body", *((t, e, self.force()) for t in (at, *beside(at))))
+        self._sow("body", *((t, e, self.force()) for t in self.spread(at)))
         self.fx.append(dict(t="burst", at=list(at), what=e))
 
     def _set_off(self, c):
@@ -495,24 +504,31 @@ class Relit(Game):
         rig[1] = COOL
         self._sow("rig", *((t, KIND[rig[0]], self.force()) for t in reach(rig[0], c, None, lambda t: self.level.walkable(*t))))
 
+    def spread(self, c) -> list:
+        """The tiles a body or a crystal reaches when it goes off there."""
+        return [t for i in range(-BLAST, BLAST + 1) for j in range(-BLAST, BLAST + 1)
+                if abs(i) + abs(j) <= BLAST and self.level.walkable(*(t := (c[0] + i, c[1] + j))) and (t == c or self._sees(c, t))]
+
     def flung(self, dx, dy) -> dict | None:
-        """What a piece of matter thrown that way hits first, and what that does: a creature, a body, a crystal or a machine."""
-        c, foes = (self.player.x, self.player.y), {(a.x, a.y): a for a in self.actors if self.hostile(self.player, a)}
+        """The best thing to throw a piece of matter at, that way: anything in sight, a creature, a body, a crystal or a machine."""
+        me, best = (self.player.x, self.player.y), None
         if self.system("salvage").inventory(self).total() < 1:
             return None
-        for _ in range(THROW):
-            c = (c[0] + dx, c[1] + dy)
+        foes = {(a.x, a.y): a for a in self.actors if self.hostile(self.player, a)}
+        loads, n = self.loads, self.force() + self._more()
+        for c in sorted({*foes, *loads, *(c for c, r in self.rigs.items() if r[0] in KIND and not r[1])}, key=lambda c: (gap(c, me), c)):
+            i, j = c[0] - me[0], c[1] - me[1]
+            if not 0 < gap(c, me) <= THROW or octant(i, j) != (dx, dy) or not self._sees(me, c):
+                continue
             if c in foes:
-                return dict(kind="foe", at=c, foe=foes[c], gain=min(SCRAP, foes[c].hp))
-            rig = self.rigs.get(c)
-            if c in self.loads or rig and rig[0] in KIND and not rig[1]:
-                tiles = (c, *beside(c)) if c in self.loads else reach(rig[0], c, None, lambda t: self.level.walkable(*t))
-                n = self.force() + self._more()
-                return dict(kind="load" if c in self.loads else "rig", at=c, what=self.lying(c) if c in self.loads else rig[0], element=ELEMENTS[self.loads[c]] if c in self.loads else "",
-                            gain=sum(min(foes[t].hp, n) for t in tiles if t in foes))
-            if not self.level.walkable(*c) or self.actor_at(*c) is not None:
-                return None
-        return None
+                w = dict(kind="foe", at=c, foe=foes[c], gain=min(SCRAP, foes[c].hp))
+            else:
+                tiles = self.spread(c) if c in loads else reach(self.rigs[c][0], c, None, lambda t: self.level.walkable(*t))
+                w = dict(kind="load" if c in loads else "rig", at=c, what=self.lying(c) if c in loads else self.rigs[c][0],
+                         element=ELEMENTS[loads[c]] if c in loads else "", gain=sum(min(foes[t].hp, n) for t in tiles if t in foes))
+            if best is None or w["gain"] > best["gain"]:
+                best = w
+        return best
 
     def toss(self, dx, dy):
         if not self.dark_rules:
@@ -546,7 +562,7 @@ class Relit(Game):
             to, hit = c, None
             for _ in range(SLIDE):
                 n = (to[0] + dx, to[1] + dy)
-                if (hit := self.actor_at(*n)) or not self.level.walkable(*n) or n in self.loads or n in self._gates:
+                if (hit := self.actor_at(*n)) or not self.level.walkable(*n) or n in self.loads or n in self._gates or n in self.steps:
                     break
                 to = n
             on = hit is not None and self.hostile(p, hit)
@@ -670,8 +686,7 @@ class Relit(Game):
         if self._on_surface():
             room = set(self._room(note))
             self._town_tiles |= room
-            for c in room & self.marks.keys():
-                del self.marks[c]
+            self._sweep(room)
 
     def _reach(self, start) -> dict:
         far, q = {tuple(start): 0}, deque([tuple(start)])
@@ -840,6 +855,14 @@ class Relit(Game):
     def ahead(self) -> list:
         """What the marked ground will do on each coming turn."""
         return forecast(self.marks, self.wet(), self.law) if self.marks else []
+
+    def _sweep(self, tiles):
+        """Take the marks off these tiles, and any other that would now do something else than it said it would:
+        light beside acid shows nothing, and must not go off because the acid is gone."""
+        said = (self.ahead() or [{}])[0]
+        while tiles:
+            self.marks = {c: m for c, m in self.marks.items() if c not in tiles}
+            tiles = {c for c, gone in (self.ahead() or [{}])[0].items() if c in self.marks and gone[0] != said.get(c, (0,))[0]}
 
     def threat(self) -> set:
         """Where not to be standing when this turn ends."""
@@ -1317,7 +1340,7 @@ class Relit(Game):
             self.spare -= 1
             p.hp = 10
             self._pop("rack")
-            self.marks = {c: m for c, m in self.marks.items() if gap(c, (p.x, p.y)) > 3}
+            self._sweep({c for c in self.marks if gap(c, (p.x, p.y)) <= 3})
         if p.hp <= 0:
             self.alive = False
             self._save_death(cause=name)

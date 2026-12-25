@@ -255,6 +255,7 @@ class Session:
         add("cache", s("caches").caches)
         rot = s("decay").corpses
         loads = g.loads
+        add("crystal", s("structures").crystals, lambda c: dict(holds=ELEMENTS[loads[c]]))
         add("corpse", rot, lambda c: dict(g.fell.get(c, {}), left=rot[c], holds=ELEMENTS[loads[c]] if c in loads else ""))
         add("plant", s("flora").plants)
         add("lore", s("history").ground)
@@ -267,7 +268,6 @@ class Session:
         add("salvage", s("salvage").ground)
         add("heap", [c for c, h in s("salvage").heaps.items() if not h["depleted"]])
         add("sigil", s("sigils").ground, lambda c: self.sigil(s("sigils").ground[c]))
-        add("crystal", s("structures").crystals)
         add("trap", s("structures").traps, lambda c: s("structures").traps[c])
         add("scar", s("terrain")._scarred)
         add("gift", [g.gift] if g.gift else [], lambda c: g.lands[g.land]["gift"])
@@ -497,7 +497,7 @@ class Session:
         for k, a in foes[:2]:
             name, free = a.name.split(" of ")[0], getattr(a, "open", 0) > 0 or not getattr(a, "awake", True)
             out.append([k, "move", k, f"Strike {name} for {g.might()}" + (", enough to fell it" if g.might() >= a.hp else ", it is open" if free else ""), free])
-        for k, words, gain, hot in self.shoves():
+        for k, words, gain, hot, _ in self.shoves():
             if gain > 0:
                 out.append(["p " + k, "shove", k, words, hot])
         base = sum(min(a.hp, now.get((a.x, a.y), (0,))[0]) for a in g.actors if a.allegiance == "monster")
@@ -507,7 +507,7 @@ class Session:
                 out.append([k, "move", k, f"{w['say']}: does {w['hurt']}" + (f", but hits you for {w['me']}" if w["me"] else ""), not w["me"]])
             elif not awake and not ahead:
                 out.append([k, "move", k, f"{w['say']}: {RIGS[w['kind']][1]}", False])
-        for k, words, gain, hot in self.throws()[:1]:
+        for k, words, gain, hot, _ in self.throws()[:1]:
             if gain > 0 and awake and not (foes and not hot):
                 out.append(["z " + k, "toss", k, words, hot])
         if awake and not ahead and (plan := max((b for b in self.builds() if b[2]), key=lambda b: b[2], default=None)):
@@ -551,7 +551,7 @@ class Session:
         return out[:5]
 
     def shoves(self) -> list:
-        """Everything a shove could do from here, the most harmful first: [way, words, harm it adds, worth doing now]."""
+        """Everything a shove could do from here, the most harmful first: [way, words, harm it adds, worth doing now, where it ends]."""
         g, out = self.game, []
         for k, d in DIRS.items():
             if not (w := g.heft(*d)):
@@ -562,18 +562,18 @@ class Session:
                      "pair": lambda: f"Shove {name} into {w['other'].name.split(' of ')[0]}: {g.might()} to each",
                      "rig": lambda: f"Shove {name} into the {w['what']}: does {w['gain']}",
                      "body": lambda: f"Shove the {g.lying(w['at'])} into {name}: {ELEMENTS[w['element']]} for {w['gain']} next turn" if name else f"Slide the {g.lying(w['at'])} that way, {ELEMENTS[w['element']]} and all"}[w["kind"]]()
-            out.append([k, words, w["gain"], w["gain"] > 0 and w["kind"] != "wall"])
+            out.append([k, words, w["gain"], w["gain"] > 0 and w["kind"] != "wall", w.get("to") or w.get("at")])
         return sorted(out, key=lambda s: -s[2])
 
     def throws(self) -> list:
-        """What a piece of matter would hit from here, the most harmful first: [way, words, harm, worth doing now]."""
+        """What a piece of matter would hit from here, the most harmful first: [way, words, harm, worth doing now, where it hits]."""
         g, out = self.game, []
         for k, d in DIRS.items():
             if w := g.flung(*d):
                 n = w["gain"]
                 words = f"Throw scrap at {w['foe'].name.split(' of ')[0]} for {n}" if w["kind"] == "foe" else \
                     f"Throw scrap at the {w['what']}: " + ((w["element"] or "it goes off") + f" for {n} next turn" if n else "it goes off")
-                out.append([k, words, n, w["kind"] != "foe" and n > 0])
+                out.append([k, words, n, w["kind"] != "foe" and n > 0, w["at"]])
         return sorted(out, key=lambda t: -t[2])
 
     def builds(self) -> list:

@@ -315,6 +315,7 @@ def test_no_stack_of_powers_breaks_the_promise(play, seed):
 def called(g):
     """A room's worth of light, then a keeper whose note links to another dark one, half dead and you beside it."""
     g.relit = 1
+    g.system("structures").crystals.clear()        # what this keeper does with its own hands
     a = next(a for _, a in sorted(g.holders.items()) if g._friend(a))
     g.actors[:] = [a, *(b for b in g.holders.values() if b is not a)]
     g.player.x, g.player.y = next((x, y) for (x, y), n in sorted(g._reach((a.x, a.y)).items(), key=lambda c: c[1])
@@ -460,6 +461,15 @@ def test_what_falls_is_loaded_and_bursts_on_whoever_it_is_shoved_into(play):
     assert a.hp == 200 - g.force()
 
 
+def test_winning_a_room_wakes_nothing_that_was_shown_as_harmless(play):
+    g, a, (x, y) = arena(play)
+    add(g.marks, (x + 5, y), 5, 5, 1)
+    add(g.marks, (x + 6, y + 1), 4, 5, 1)
+    assert g.ahead()[0][x + 5, y][0] == 0          # light and acid undo each other
+    g._sweep({(x + 6, y + 1)})
+    assert not g.marks
+
+
 def test_a_body_with_nowhere_to_go_is_not_offered(play):
     g, a, (x, y) = arena(play)
     a.x, a.allegiance = x + 3, "npc"
@@ -504,6 +514,13 @@ def test_scrap_sets_things_off_from_afar_and_matter_builds_machines(play):
     inv(g.player).add({"scrap": BUILD})
     plan, had = g.planned(1, 0), g.system("salvage").inventory(g).total()
     assert plan and g.build(1, 0) and g.rigs[x + 2, y][0] == plan["kind"] and g.system("salvage").inventory(g).total() == had - BUILD
+
+
+def test_every_dark_room_worth_a_fight_has_something_loaded_in_it(play):
+    g = play().game
+    rooms = [set(g._room(n)) for n in g.holders]
+    big = [r for r in rooms if len(r) >= 40]
+    assert big and all(r & set(g.loads) for r in big) and len(set(g.loads.values())) > 2
 
 
 def test_a_foe_throws_a_body_at_you_and_leaves_you_a_way_out(play):

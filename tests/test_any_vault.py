@@ -178,6 +178,7 @@ def test_every_creature_can_attack_from_every_side(tmp_path, monkeypatch):
     """No attack is so wide that the game never lets it happen."""
     _, g, _ = _worlds(tmp_path, monkeypatch, "hub")
     g._go("land:" + next(r["id"] for r in g.lands.values() if not r["still"]))
+    g.system("structures").crystals.clear()        # what each does with its own hands
     for foe in [a for a in g.holders.values() if a.allegiance == "monster"][:25]:
         for a in g.holders.values():
             a.awake, a.wind, a.open, a.commit = False, None, 0, 0
