@@ -23,8 +23,8 @@
   const worker = new Worker("worker.js", { type: "module" }), waiting = new Map(); let n = 0, leaving = false;
   window.took = [];                                // how long each turn thought, for whoever is measuring
   window.ask = body => new Promise((yes, no) => { waiting.set(++n, [yes, no]); worker.postMessage({ id: n, body }); });
-  const sorry = why => { console.error(why); $("over").hidden = true; $("what").textContent = "The game could not start in this browser."; $("small").textContent = "It needs a recent version of Chrome, Edge, Firefox or Safari. Reloading sometimes helps."; };
-  $("over").onclick = () => { leaving = true; localStorage.removeItem(KEPT); location.reload(); };
+  const sorry = why => { console.error(why); $("over").hidden = !store.get(); $("what").textContent = "The game could not start in this browser."; $("small").textContent = "It needs a recent version of Chrome, Edge, Firefox or Safari. Reloading sometimes helps."; };
+  $("over").onclick = () => { leaving = true; try { localStorage.removeItem(KEPT); } catch {} location.reload(); };
   worker.onerror = e => sorry(e.message);
   worker.onmessage = ({ data: d }) => {
     if (d.id) { const [yes, no] = waiting.get(d.id); waiting.delete(d.id); if (d.why) { console.error(d.why); return no(Error(d.why)); } window.took.push(d.ms); if (!leaving) store.set(d.kept); return yes(d.text); }

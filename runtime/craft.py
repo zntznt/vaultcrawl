@@ -103,7 +103,7 @@ class CraftSystem(System):
             return
 
         # Sacrifice: forget 2 known notes (remove from known set)
-        sacrificed = list(known)[:2]
+        sacrificed = sorted(known)[:2]        # the same two on every machine, or a kept run would not play back
         for nid in sacrificed:
             known.discard(nid)
             if hasattr(know, "learned") and nid in know.learned:

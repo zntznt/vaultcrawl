@@ -1,5 +1,9 @@
 // The head-up display: what you can do from here, what each thing would do, and why the rest cannot be done yet.
 // It decides nothing. The game says what is possible (`can`, `arts`, `safe`, `goal` in serve.py) and this shows it.
+// a browser may refuse to remember anything (storage blocked, or full). The game is then only forgetful, never stuck
+const safely = f => { try { return f(); } catch { return null; } };
+const getKept = k => safely(() => localStorage.getItem(k)), setKept = (k, v) => safely(() => localStorage.setItem(k, v)), delKept = k => safely(() => localStorage.removeItem(k));
+const getHere = k => safely(() => sessionStorage.getItem(k)), setHere = (k, v) => safely(() => sessionStorage.setItem(k, v));
 const ARROW = { h: "\u2190", l: "\u2192", k: "\u2191", j: "\u2193", y: "\u2196", u: "\u2197", b: "\u2199", n: "\u2198" };
 const make = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 // a letter is shown as it is printed on the key; one that needs Shift says so
@@ -94,7 +98,7 @@ function aimline() { const g = st.goal, tag = make("div", "tag", ...Array.from({
   $("goal").replaceChildren(tag, ...(g.at && g.far ? [make("div", "way", needle(Math.atan2(nigh(g.at[1] - st.me.y, LY / T / 2), nigh(g.at[0] - st.me.x, LX / T / 2))), make("span", "", `${some(g.far, "step")} to ${g.what}`))] : [])); }
 
 // ---- lessons: each once, the first time it matters
-const TAUGHT = "vaultcrawl:taught", taught = new Set(JSON.parse(localStorage.getItem(TAUGHT) || "[]")); let lesson = null, lessonT = 0;
+const TAUGHT = "vaultcrawl:taught", taught = safely(() => new Set(JSON.parse(getKept(TAUGHT) || "[]"))) || new Set(); let lesson = null, lessonT = 0;
 const LESSONS = [
   ["mark", s => s.marks.length && dueHere(), "Get off the marked ground", "Striped tiles are about to go off. The big number is the damage, the dots are the turns left. Step to a tile with green corners. Leaving just in time earns a spark."],
   ["open", s => s.actors.some(a => a.foe && a.open > 0), "It is open", "It has spent its attack. Until it recovers it cannot hurt you: walk into it to strike, and strike again."],
@@ -108,7 +112,7 @@ const LESSONS = [
   ["awake", s => s.actors.some(a => a.foe && !a.asleep), "Something has woken", "Its card says what it is about to do. It will mark the ground first, so you always get to see the blow coming."],
   ["hall", s => s.realm.startsWith("land:hall"), "Pick a door", "Each one leads to a different part of your notes. Walk into it with the arrows, or click it. A plain white door always leads back here."],
   ["start", s => !s.score && s.left, "Win back the dark rooms", "Every dark room is one of your notes, and a creature holds it. In a town they are inside the houses. Strike the creature down and the room lights. Press O to walk to the nearest one."]];
-function teach() { if (lesson && (time > lessonT || (lesson === "mark" && !dueHere()) || (lesson === "start" && st.actors.some(a => a.foe && !a.asleep)))) lesson = null; if (!st.alive || ask) return; const next = LESSONS.find(([id, when]) => !taught.has(id) && when(st)); if (next && (!lesson || (lesson !== next[0] && ["mark", "open"].includes(next[0])))) { lesson = next[0]; lessonT = time + 18; taught.add(lesson); localStorage.setItem(TAUGHT, JSON.stringify([...taught])); const e = $("lesson"), b = make("button", "", "Got it"); b.onclick = () => { lesson = null; e.classList.remove("on"); reach(); }; const held = e.contains(document.activeElement); e.replaceChildren(make("strong", "", next[2]), make("p", "", next[3]), b); if (held) b.focus(); } $("lesson").classList.toggle("on", !!lesson); reach(); }
+function teach() { if (lesson && (time > lessonT || (lesson === "mark" && !dueHere()) || (lesson === "start" && st.actors.some(a => a.foe && !a.asleep)))) lesson = null; if (!st.alive || ask) return; const next = LESSONS.find(([id, when]) => !taught.has(id) && when(st)); if (next && (!lesson || (lesson !== next[0] && ["mark", "open"].includes(next[0])))) { lesson = next[0]; lessonT = time + 18; taught.add(lesson); setKept(TAUGHT, JSON.stringify([...taught])); const e = $("lesson"), b = make("button", "", "Got it"); b.onclick = () => { lesson = null; e.classList.remove("on"); reach(); }; const held = e.contains(document.activeElement); e.replaceChildren(make("strong", "", next[2]), make("p", "", next[3]), b); if (held) b.focus(); } $("lesson").classList.toggle("on", !!lesson); reach(); }
 // Tab goes to the lesson's button while you can see it, and never when you cannot
 function reach() { const b = $("lesson").querySelector("button"); if (b) { if (b.disabled = !!ask || getComputedStyle($("lesson")).pointerEvents === "none") b.blur(); } }
 
@@ -150,4 +154,4 @@ function help() { panel({ title: "What you can do", lines: [], options: [], do: 
     make("section", "near", make("h3", "", "For one spark"), ...st.arts.map((a, i) => row(String(i + 1), a.name, LINE[a.name] + (a.known ? "" : ` Comes at ${some(a.need, "room")} lit.`))), make("p", "quiet", "Leave a tile just before it goes off to earn one, or catch a foe in a blast of two elements."), make("h3", "", "Marked ground"), make("p", "", "A striped tile is about to go off on whoever stands there, them or you. The big number is the damage: all the power on the tile, times how many elements are in it. Dots or a small number are the turns left. No blast takes more than a third of your life, and there is always a way through."),
     make("div", "els", ...ELEMENTS.map(e => { const s = make("i", "", twice(icon("sign" + e))); s.style.background = css(DIPS[e].map(v => v / 255)); return make("p", "", s, HABIT[e]); }), make("p", "", "Fire and water make steam. Light and acid cancel.")))),
     make("button", "again", "Show me the lessons again"));
-  const more = [...menu.querySelectorAll(".chip,.again")]; more.forEach(b => { b.onclick = () => { const key = b.querySelector("kbd")?.dataset.k; choose(-1); if (!key) { taught.clear(); localStorage.removeItem(TAUGHT); teach(); } else if (key === "Z") run = { do: "dream" }; else send(VERB[key]); }; }); menu.scrollTop = 0; }
+  const more = [...menu.querySelectorAll(".chip,.again")]; more.forEach(b => { b.onclick = () => { const key = b.querySelector("kbd")?.dataset.k; choose(-1); if (!key) { taught.clear(); delKept(TAUGHT); teach(); } else if (key === "Z") run = { do: "dream" }; else send(VERB[key]); }; }); menu.scrollTop = 0; }

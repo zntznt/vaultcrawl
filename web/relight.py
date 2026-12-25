@@ -767,7 +767,7 @@ class Relit(Game):
         if n["mirror"] and by in self.actors and was:
             self._sow("mirror", *(((by.x, by.y), e, p + n["mirror"]) for e, p in enumerate(was[0]) if p))
         foe = min((a for a in self.actors if self.hostile(self.player, a) and getattr(a, "awake", False)
-                   and gap((a.x, a.y), self.at) <= 6), default=None, key=lambda a: (gap((a.x, a.y), self.at), tag(a)))
+                   and gap((a.x, a.y), self.at) <= 6), default=None, key=lambda a: (gap((a.x, a.y), self.at), a.x, a.y))
         if n["rocket"] and foe:
             self._sow("rocket", ((foe.x, foe.y), FIRE, 4 * n["rocket"]))
 
@@ -994,10 +994,11 @@ class Relit(Game):
         if getattr(a, "post", None):
             return self._go_home(a)
         self._unbind(a)
+        a.called = a                               # it has given up on help until it has slept
         if gap((a.x, a.y), home) > 1:
             self._walk(a, home)
         elif not getattr(a, "small", False):
-            a.awake, a.hp = False, a.max_hp
+            a.awake, a.hp, a.called = False, a.max_hp, None
 
     def _walk(self, a, goal) -> bool:
         lit = () if getattr(a, "post", None) else self._town_tiles     # one that was called walks in the light until that fight is over
@@ -1275,7 +1276,7 @@ class Relit(Game):
             if self.hostile(p, a) and max(abs(dx), abs(dy)) <= ARTS["Phase"][0] + self.boons["globe"] and (a.x, a.y) in self._eyes and (
                     way is None or way == octant(dx, dy)):
                 out.append(a)
-        return sorted(out, key=lambda a: (gap((a.x, a.y), (p.x, p.y)), tag(a)))
+        return sorted(out, key=lambda a: (gap((a.x, a.y), (p.x, p.y)), a.x, a.y))
 
     def turned(self, name, way=None) -> dict | None:
         """The marks as this art would leave them, or None if it has nothing to work on."""

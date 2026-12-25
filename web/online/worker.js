@@ -7,10 +7,14 @@ async function begin({ kept, made }) {
   const py = await loadPyodide({ indexURL: new URL("py/", import.meta.url).href }); tell(1);
   py.FS.mkdirTree("/game"); py.unpackArchive(await zip, "zip", { extractDir: "/game" }); tell(2);
   const start = py.runPython(`
-import os, sys
+import os, shutil, sys
+from pathlib import Path
 os.chdir("/game"); sys.path.insert(0, "/game")
 from web.keep import Kept
-lambda kept, told: Kept("world.json", "notes", kept, told)`);
+def start(kept, told):
+    shutil.rmtree(Path.home() / ".vaultcrawl", ignore_errors=True)     # this home is the page's own, and nothing in it outlives the page
+    return Kept("world.json", "notes", kept, told)
+start`);
   try { game = start(kept, (done, of) => tell(2, { done, of })); }
   catch (e) { if (!kept) throw e; console.warn("The kept run could not be played back.", e); game = start("", () => {}); }
   tell(3);

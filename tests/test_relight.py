@@ -406,6 +406,18 @@ def test_nobody_comes_if_you_fell_it_in_time(play):
     assert not until(g, "answer") and (b.x, b.y) == was and not b.awake
 
 
+def test_a_keeper_that_gives_up_the_chase_does_not_call_all_the_way_home(play):
+    g = play().game
+    a, _ = called(g)
+    g._call(a)
+    assert a.calling
+    a.x, a.y = next(c for c in sorted(g._reach((a.x, a.y))) if gap(c, a._home) > 4 and not g.actor_at(*c))
+    a.awake = True
+    g._retire(a, a._home)
+    g._call(a)
+    assert not a.calling
+
+
 def test_nobody_calls_before_you_know_the_ground(play):
     g = play().game
     a, _ = called(g)

@@ -106,6 +106,6 @@
 <script>
   fetch("/act", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"hello":1}' })
     .then(r => r.json()).then(r => { window.FIRST = r; const s = document.createElement("script"); s.src = "game.js"; document.body.append(s); })
-    .catch(() => { document.body.className = ""; document.getElementById("log").textContent = "Start this with: python3 -m web.serve your-world.json"; });
+    .catch(() => { document.body.className = ""; document.getElementById("log").textContent = "The archive does not answer. Reload the page. If you run it yourself, start it with: python3 -m web.serve your-world.json"; });
 </script>
 </html>

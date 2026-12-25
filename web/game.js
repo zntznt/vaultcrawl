@@ -204,16 +204,16 @@ let busy = false, soon = [], alarm = false; const later = (t, f) => soon.push([t
 const find = id => id === me.id ? me : who.find(w => w.id === id);
 async function send(verb, arg) { if (busy) return null; busy = true; let r;
   try { const q = await fetch("/act", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ do: verb, arg, realm: S.id }) }); if (!q.ok) throw 0; r = await q.json(); }
-  catch { held.clear(); run = null; say("The archive does not answer. Is web.serve still running?"); return null; } finally { busy = false; }
+  catch { held.clear(); run = null; say("The archive does not answer. Reload the page to go on from here."); return null; } finally { busy = false; }
   // ponytail: new ground means a fresh page. The engine remembers everything, so nothing is lost but a blink.
-  if (r.realm) { busy = true; sessionStorage.setItem("strides", strides); document.body.classList.add("dark"); setTimeout(() => location.reload(), calm ? 0 : 480); return null; }
+  if (r.realm) { busy = true; setHere("strides", strides); document.body.classList.add("dark"); setTimeout(() => location.reload(), calm ? 0 : 480); return null; }
   hear(r.state); if (r.menu) panel(r.menu); return r; }
 function move(o, x, y) { const dx = nigh(x - o.x, LX / T), dy = nigh(y - o.y, LY / T); if (dx) o.face = dx > 0 ? 1 : -1; Object.assign(o, { fx: x - dx, fy: y - dy, x, y, mt: 0 }); o.step = (o.step || 0) + 1; }
 function blink(o, x, y) { const c = o === me ? [.7, .6, 1] : o.tint; for (const [a, b] of [[o.x, o.y], [x, y]]) burst((a + .5) * T, (b + .5) * T, "", 26, c, .8); Object.assign(o, { x, y, fx: x, fy: y, mt: 1 }); }
 const go2 = (o, x, y) => { if (x === o.x && y === o.y) return; Math.max(Math.abs(nigh(x - o.x, LX / T)), Math.abs(nigh(y - o.y, LY / T))) > 4 ? blink(o, x, y) : move(o, x, y); };
 // while you only walk, the desk slides away and there is nothing but the place. It comes back when something wakes,
 // when you stop and wonder, or when you reach for it
-let strides = +(sessionStorage.getItem("strides") || 0), stirred = 0;
+let strides = +(getHere("strides") || 0), stirred = 0;
 function quiet() { const q = strides > 3 && !ask && !aim && time - stirred < 9 && !(mouse.on && mouse.y > innerHeight - 130 && time - mouse.at < 3); document.body.classList.toggle("quiet", q); }
 function hear(s) { if (!s.fx.some(f => f.t === "door")) return take(s); busy = true; document.body.classList.add("dark");      // through a door: the eye shuts, and opens somewhere else
   setTimeout(() => { busy = false; Object.assign(me, { x: s.me.x * 2, y: s.me.y * 2, fx: s.me.x * 2, fy: s.me.y * 2, mt: 1 }); strides++; stirred = time; if (run?.do === "goto") run = null; take(s); cam.set = 0; document.body.classList.remove("dark"); }, calm ? 0 : 420); }
@@ -226,7 +226,7 @@ function take(s) { st = s; alarm = s.fx.some(f => f.t === "hit" && f.b === me.id
   let t = 0; for (const f of s.fx) { if (f.t === "hit") { later(t, () => strike(f)); t += f.a === me.id ? .10 : .07; } else if (f.t === "die") later(t, () => fall(f)); else if (f.t === "bolt") later(t + Math.random() * .2, () => bolt(f)); else if (ACT[f.t]) { const T0 = t; later(t, () => ACT[f.t](f, T0)); if (f.t === "swing") t += .03; } else later(t, () => mark(f)); }
   for (const [m, tag] of s.log) say(m, tag === "ambient");
   sight(); spillage(); rooted(); footing(); carry(); hud();
-  if (!s.alive || s.won) { const k = "lit:" + S.world, was = +(localStorage.getItem(k) || 0), n = s.score, room = c => `${c} room${c === 1 ? "" : "s"}`; if (n > was) localStorage.setItem(k, n);
+  if (!s.alive || s.won) { const k = "lit:" + S.world, was = +(getKept(k) || 0), n = s.score, room = c => `${c} room${c === 1 ? "" : "s"}`; if (n > was) setKept(k, n);
     setTimeout(() => panel({ do: "new", title: s.won ? "The archive is lit" : "Your candle goes out", lines: [`You lit ${room(n)}${s.won ? " and the heart of it all" : ""}.`, n > was && was ? `The furthest anyone has come. It was ${was}.` : was > n ? `The furthest anyone has come is ${room(was)}.` : ""], options: ["Begin again"] }), s.won ? 5200 : 1500); } }
 function strike(f) { const a = find(f.a), b = find(f.b), [x, y] = b ? at(b) : [(f.at[0] * 2 + .5) * T, (f.at[1] * 2 + .5) * T]; if (!seen[idx(f.at[0] * 2, f.at[1] * 2)]) return;
   if (a) { const dx = f.at[0] * 2 - a.x, dy = f.at[1] * 2 - a.y; a.lx = Math.sign(dx); a.ly = Math.sign(dy); a.lt = 0; if (dx) a.face = Math.sign(dx); }

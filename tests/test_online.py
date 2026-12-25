@@ -1,6 +1,9 @@
 """The game as plain files: what goes into them, and nothing of yours among it."""
 import json
+import os
 import random
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -27,22 +30,31 @@ def test_the_site_holds_the_game_and_only_the_invented_notes(tmp_path):
     assert room.index(ASK) < room.index("game.js") and str(ROOT) not in room
 
 
-def test_a_run_is_kept_as_its_moves_and_comes_back_whole(tmp_path, monkeypatch):
-    def seen(k):
-        s = json.loads(k.reply('{"hello": 1}'))["state"]
-        return {x: s[x] for x in ("realm", "turn", "me", "lit", "marks", "boons", "vis", "alive")}
+AGAIN = """
+import json, sys
+from web.keep import Kept
+k = Kept(*sys.argv[1:3], sys.stdin.read())
+s = json.loads(k.reply('{"hello": 1}'))["state"]
+s["me"].pop("id")
+g = k.session.game
+g.system("craft")._craft_terminal(g, 0, 0)          # it makes you forget two notes: always the same two
+print(json.dumps([[s[x] for x in ("realm", "turn", "me", "lit", "marks", "boons", "vis")], sorted(g.system("knowledge").known)]))
+"""
+
+
+def test_a_kept_run_comes_back_whole_in_another_python(tmp_path, monkeypatch):
+    """A page that is opened again starts a new Python, and each one keeps its sets in an order of its own."""
     world = str(ROOT / "examples" / "world.json"), str(ROOT / "sample_vault")
     monkeypatch.setenv("HOME", str(tmp_path / "a"))
     k, state = Kept(*world), None
-    for i in range(220):
+    for i in range(160):
         do = "new" if state and not state["alive"] else "explore" if i % 3 else "wait"
         state = json.loads(k.reply(json.dumps({"do": do})))["state"]
-    was, kept = seen(k), k.kept()
-    monkeypatch.setenv("HOME", str(tmp_path / "b"))
-    again = seen(Kept(*world, kept))
-    for s in (was, again):
-        s["me"].pop("id")
-    assert was == again and was["turn"] > 20
+    k.session.close()
+    seen = [subprocess.run([sys.executable, "-c", AGAIN, *world], input=k.kept(), text=True, capture_output=True, check=True, cwd=ROOT,
+                           env={**os.environ, "HOME": str(tmp_path / seed), "PYTHONHASHSEED": seed}).stdout for seed in "1234"]
+    assert len(set(seen)) == 1
+    assert json.loads(seen[0])[0][:2] == [state["realm"], state["turn"]] and state["turn"] > 20
 
 
 class Backwards(set):
