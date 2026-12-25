@@ -87,12 +87,15 @@ def build_corpus(vault, an) -> dict:
     comms: dict = {}
     for nid in sorted(vault.notes):
         note = vault.notes[nid]
-        lines = _lines(note.body)
+        body, said = note.body, _clean(note.body)
+        if (kept := getattr(vault, "scrub", str)(said)) != said:   # a hidden title that only shows once the markup in it is gone
+            body = kept
+        lines = _lines(body)
         # the chain is built from PROSE SENTENCES, not raw tokens: weaving from
         # heading/list debris produced structural garbage ("How this folder is
         # organized Reference (root)..."). Notes with no qualifying prose (dice
         # tables, inventories) fall back to their cleaned tokens so they still speak.
-        toks = " ".join(lines).split() if lines else _tokens(note.body)
+        toks = " ".join(lines).split() if lines else _tokens(body)
         toks = toks[:_MAX_TOKENS]
         if len(toks) < 3:
             continue
@@ -111,7 +114,7 @@ def build_corpus(vault, an) -> dict:
                     starts.append(pre)
             c["starters"][nid] = starts[:12]
         else:
-            starts = _starters(note.body)
+            starts = _starters(body)
             if starts:
                 c["starters"][nid] = starts
     return comms

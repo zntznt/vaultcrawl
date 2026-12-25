@@ -838,10 +838,15 @@ opposed to the flat "no creep" baseline everywhere else.
   opt-out tag (inline, or under `tags` in the frontmatter as a list or a plain
   `tags: private`; nesting like `#private/journal` counts) is
   ENFORCED in `ingest.py`: a marked note contributes nothing — no graph node, no corpus
-  words, no seed. None of its text reaches world.json, an LLM prompt or the browser. Its *title*
-  is also scrubbed from the text, names and tags of the notes you kept, wherever it is written as
-  such. That part is best effort: a title run together with other words, inflected, half formatted
-  or misspelled can survive, and one of one or two letters is only taken out of links. A world
+  words, no seed. None of its text reaches world.json, an LLM prompt or the browser. Its *names*
+  (the file's, and the `aliases` and `title` in its frontmatter) are also scrubbed from the text, names
+  and tags of the notes you kept, however the words are spaced, formatted or RunTogether.
+  That part is best effort, and leans both ways. A form that could as well be something else can survive:
+  run together without its capitals, inflected, misspelled, half inside some other markup, split by a
+  slash or a new paragraph, or typed without its accents. And a name that
+  *is* an ordinary word goes wherever the word does: hide a note called "Rose" and the sun no longer
+  rose, so give hidden notes names of their own. Names of one or two letters (one, in
+  scripts like Chinese) are only taken out of links. A world
   baked *before* you marked a note still holds it (as do its saved runs, and an `evolve` chronicle
   made from it), so delete those yourself. For real use with a real model, still prefer a
   *local* one.
