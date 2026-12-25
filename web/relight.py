@@ -879,7 +879,7 @@ class Relit(Game):
 
     def _arrive(self):
         if self.ground is not self.level:          # marks do not follow you down a stair
-            self.ground, self.marks, self.steam, self.signed, self.last = self.level, {}, {}, {}, {}
+            self.ground, self.marks, self.steam, self.signed, self.last, self.sown = self.level, {}, {}, {}, {}, []
             self.sown, self.loops = [], 0
             self.trail.clear()
             self._come_round()
@@ -971,24 +971,31 @@ class Relit(Game):
         self.sown.append((kind, lay))
 
     def _reap(self):
-        """Lay what was sown, but nothing that would go off where you stand, or that would trap you.
+        """Lay what was sown, but nothing that would go off where you stand, and no part of it that would trap you.
         Walking into it is another matter."""
         sown, self.sown, me = self.sown, [], (self.player.x, self.player.y)
 
         def burns(marks):
             return sum(gone.get(me, (0,))[0] for gone in forecast(marks, self.wet(), self.law))
         for kind, change in sown:
-            marks = dict(self.marks)
-            change(marks)
-            marks.pop(me, None)
-            if me in self.marks:
-                marks[me] = self.marks[me]
-            new = [c for c in marks if marks[c] != self.marks.get(c)]
-            if new and burns(marks) <= burns(self.marks) and self.fair(marks):
-                self.marks = marks
-                self._pop(kind)
-                self.fx.append(dict(t="lay", a=0, what=max(range(6), key=lambda e: marks[new[0]][0][e]),
-                                    tiles=[[*c, 0] for c in new]))
+            for near in range(4):                  # if all of it would trap you, all but what is nearest you
+                marks = dict(self.marks)
+                change(marks)
+                for c in [c for c in marks if gap(c, me) <= near]:
+                    marks[c] = self.marks.get(c)
+                    if marks[c] is None:
+                        del marks[c]
+                new = [c for c in marks if marks[c] != self.marks.get(c)]
+                if new and burns(marks) <= burns(self.marks) and self.fair(marks):
+                    self.marks = marks
+                    self._pop(kind)
+                    self.fx.append(dict(t="lay", a=0, what=max(range(6), key=lambda e: marks[new[0]][0][e]),
+                                        tiles=[[*c, 0] for c in new]))
+                    break
+            else:
+                if kind in ("body", "rig"):        # paid for, so never lost: it waits until you have a way out
+                    self.sown.append((kind, change))
+                    self.log("It smoulders. If it went off now you would have no way out.")
 
     def _legislate(self):
         """The law of the ground follows what you hold, but only changes between turns, so no turn is misread."""

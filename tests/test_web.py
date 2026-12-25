@@ -195,7 +195,9 @@ def test_the_page_never_offers_what_does_not_work(tmp_path, monkeypatch, seed):
                     s.act(verb, -1)
             else:
                 assert g.turn > turn or len(g.messages) > said, words
-            if foe:                                # a strike lands, and a shove puts it where the blast is
+            if "next turn" in words:               # it goes off now, and the ground shows it for a turn before it hurts
+                assert any(f["t"] == "lay" and not f["a"] for f in g.fx) or g.sown, words
+            elif foe:                              # a strike lands, and a shove puts it where the blast is
                 assert foe.hp < life or foe not in g.actors or any(f["t"] == "hit" and f["b"] == tag(foe) and f["n"] for f in g.fx), words
             took["rig" if rig else verb] += 1
         else:

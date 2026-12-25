@@ -477,6 +477,18 @@ def test_a_body_with_nowhere_to_go_is_not_offered(play):
     assert g.heft(1, 0) is None
 
 
+def test_a_blast_with_no_room_for_it_waits_instead_of_being_lost(play):
+    g, a, (x, y) = arena(play)
+    lie(g, (x + 4, y), 0)
+    fair, g.fair = g.fair, lambda marks=None: False
+    g._burst((x + 4, y))
+    g._reap()
+    assert g.sown and not g.marks
+    g.fair = fair
+    g._reap()
+    assert g.marks and not g.sown
+
+
 def test_a_blast_beside_a_body_sets_it_off(play):
     g, a, (x, y) = arena(play)
     lie(g, (x + 4, y), 4)
