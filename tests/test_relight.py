@@ -313,15 +313,15 @@ def test_no_stack_of_powers_breaks_the_promise(play, seed):
 
 
 def called(g):
-    """Two rooms' worth of light, then a keeper whose note links to another dark one, half dead and you beside it."""
-    g.relit = 2
+    """A room's worth of light, then a keeper whose note links to another dark one, half dead and you beside it."""
+    g.relit = 1
     a = next(a for _, a in sorted(g.holders.items()) if g._friend(a))
     g.actors[:] = [a, *(b for b in g.holders.values() if b is not a)]
     g.player.x, g.player.y = next((x, y) for (x, y), n in sorted(g._reach((a.x, a.y)).items(), key=lambda c: c[1])
                                   if n > 1 and (x, y) not in g._gates and (x, y) not in g.steps
                                   and (a.x, a.y) in g.system("knowledge")._visible(g, x, y, 12))
     g._arrive()
-    a.awake, a._staggered, a.hp, a.max_hp, g.player.max_hp = True, 0, 200, 400, 9999
+    a.awake, a._staggered, a.hp, a.max_hp, a.atk, g.player.max_hp = True, 0, 3 * g.might(), 400, 2, 9999
     g.player.hp = 9999
     return a, g._friend(a)
 
@@ -409,5 +409,5 @@ def test_nobody_comes_if_you_fell_it_in_time(play):
 def test_nobody_calls_before_you_know_the_ground(play):
     g = play().game
     a, _ = called(g)
-    g.relit = 1
+    g.relit = 0
     assert not until(g, "call", 4)

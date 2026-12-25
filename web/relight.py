@@ -9,7 +9,7 @@ Nothing here strikes without showing it first. A foe lays marks on the ground, a
 off by the arithmetic in `web/marks.py`: whoever is standing there is hurt, whoever laid them. A foe
 never does anything that leaves you no way through, so every wound is one you could have avoided.
 
-A foe is a note, and notes have links. Half dead, it calls whoever holds one it links to: fell it in time
+A foe is a note, and notes have links. Nearly felled, it calls whoever holds one it links to: fell it in time
 and nobody comes, or fight the two of them tied together, both whole. Then each lends its element to the other's
 marks, the fall of one leaves the other open, and the last to fall gives its power twice over.
 """
@@ -38,7 +38,7 @@ WAKE, LEASH = 4, 9                    # it notices you this close, and follows y
 LAMPS = 4                             # rooms that open a region's way down; wardens that open the last
 SNAP = 3                              # turns the one left standing is open, when what it was bound to falls
 CHAIN = 2                             # how many more of its power the last to fall can give, one for each tie snapped in the same fight
-CALL, KNOWN = 4, 2                    # turns until whoever a keeper calls is there; rooms lit before any of them calls
+CALL, KNOWN = 3, 1                    # how many of your blows from falling a keeper is when it calls; rooms lit before any of them does
 CLOSET = 8                            # a room smaller than this has no space for a machine
 LAND = "land:"                        # a realm under the open sky, as the engine files it
 # what lies about in a world, by the system that put it there: it is left as it stands when you go
@@ -933,14 +933,15 @@ class Relit(Game):
                    key=lambda b: (b.danger, zlib.crc32(f"{a.source}{b.source}".encode())), default=None)
 
     def _call(self, a):
-        """Half dead, a keeper calls a note it links to. Fell it before the count is out, and nobody comes."""
+        """Nearly felled, a keeper calls a note it links to. You have as many turns as the blows it still takes; then somebody comes."""
+        blows = -(-a.hp // self.might())
         if getattr(a, "calling", 0):
             a.calling -= 1
             if a.calling < 1 and not self._answer(a):
                 a.calling = 1                      # no room to stand yet, or none that leaves you a way through
-        elif (a.awake and a.hp * 2 <= a.max_hp and self.relit >= KNOWN and not getattr(a, "called", False)
+        elif (a.awake and a.hp < a.max_hp and blows <= CALL and self.relit >= KNOWN and not getattr(a, "called", False)
               and self.holders.get(a.source) is a and not getattr(a, "bound", None) and self._friend(a)):
-            a.called, a.calling = self._friend(a), CALL
+            a.called, a.calling = self._friend(a), blows
             self.fx.append(dict(t="call", b=tag(a), at=[a.x, a.y], what=self._title(a.called.source)))
             self.log(f"{a.name} calls. {self._title(a.called.source)} hears it.")
 
