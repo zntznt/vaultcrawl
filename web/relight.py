@@ -10,7 +10,8 @@ off by the arithmetic in `web/marks.py`: whoever is standing there is hurt, whoe
 never does anything that leaves you no way through, so every wound is one you could have avoided.
 
 A foe is a note, and notes have links. Half dead, it calls whoever holds one it links to: fell it in time
-and nobody comes, or fight the two of them tied together, where the fall of one leaves the other open.
+and nobody comes, or fight the two of them tied together, both whole. Then each lends its element to the other's
+marks, the fall of one leaves the other open, and the last to fall gives its power twice over.
 """
 from __future__ import annotations
 
@@ -36,6 +37,7 @@ BLOW = (0, 4, 6, 8, 10, 13, 15)
 WAKE, LEASH = 4, 9                    # it notices you this close, and follows you this far from home
 LAMPS = 4                             # rooms that open a region's way down; wardens that open the last
 SNAP = 3                              # turns the one left standing is open, when what it was bound to falls
+CHAIN = 2                             # how many more of its power the last to fall can give, one for each tie snapped in the same fight
 CALL, KNOWN = 4, 2                    # turns until whoever a keeper calls is there; rooms lit before any of them calls
 CLOSET = 8                            # a room smaller than this has no space for a machine
 LAND = "land:"                        # a realm under the open sky, as the engine files it
@@ -629,7 +631,7 @@ class Relit(Game):
             kinds.sort(key=lambda e: e in (FIRE, ACID))
             a.wide = sorted(WIDE, key=lambda w: zlib.crc32(f"{a.source}{w}".encode()))[:3]
         then = ("wall", "sweep") if seed // 30 % 2 else ("lance", "wall")
-        a.score = [*zip((a.shape, *then), kinds)][:beats]
+        a.score, a.kinds = [*zip((a.shape, *then), kinds)][:beats], kinds
         a.quality, a.name = 0, re.sub(r"\b(Uncommon|Rare|Epic|Legendary) ", "", a.name)
         a._special_actions = []
 
@@ -900,6 +902,8 @@ class Relit(Game):
             power = max(1, power - self.boons["lectern"])
         for c, late in tiles.items():
             add(marks, c, element, power, fuse + late)
+            if (lent := self.lent(a, element)) is not None:
+                add(marks, c, lent, 1, fuse + late)
         if not self.fair(marks):
             return False
         self.marks, a.blow, a.goal = marks, shape, (self.player.x, self.player.y)
@@ -948,10 +952,9 @@ class Relit(Game):
         if b not in self.actors or b.awake or self.holders.get(b.source) is not b:
             return True                            # its room was lit in the meantime
         was = b.x, b.y
-        for c, far in sorted(self._reach((a.x, a.y)).items(), key=lambda c: (abs(gap(c[0], me) - 4), c[1], c[0])):
-            if far > 9 or not 2 < gap(c, me) < 7 or c not in self._eyes:      # you see it arrive
-                continue
-            if c in self.marks or c in self.steps or c in self._gates or c in self._town_tiles or self.actor_at(*c):
+        # where you see it arrive, if there is such a place, and with a few steps between you
+        for c, far in sorted(self._reach((a.x, a.y)).items(), key=lambda c: (c[0] not in self._eyes, c[0] in self._town_tiles, abs(gap(c[0], me) - 4), c[1], c[0])):
+            if far > 12 or gap(c, me) < 2 or c in self.marks or c in self.steps or c in self._gates or self.actor_at(*c):
                 continue
             b.x, b.y = c
             if self.fair():
@@ -962,7 +965,7 @@ class Relit(Game):
         b.stood, b.post, b.kept = was, a._home, getattr(b, "guarded", False)
         b.guarded, b._acted_turn = True, self.turn     # it comes alone
         self._rouse(b)
-        a.bound, b.bound = b, a
+        a.bound, b.bound, a.hp = b, a, a.max_hp        # help is here, and it has its life back
         self.fx.append(dict(t="answer", a=tag(a), b=tag(b), at=[b.x, b.y], what=self._title(b.source)))
         return True
 
@@ -975,8 +978,13 @@ class Relit(Game):
         a.post, a.guarded = None, a.kept
         self._unbind(a)
 
+    def lent(self, a, element):
+        """While two are tied, every mark either lays has a little of the other's element in it: two kinds, so it more than doubles."""
+        other = getattr(a, "bound", None)
+        return next((e for e in other.kinds if e != element), None) if other else None
+
     def _unbind(self, a):
-        a.called, a.calling = None, 0
+        a.called, a.calling, a.chain = None, 0, 0
         if other := getattr(a, "bound", None):
             a.bound = other.bound = None
         return other
@@ -991,7 +999,8 @@ class Relit(Game):
             a.awake, a.hp = False, a.max_hp
 
     def _walk(self, a, goal) -> bool:
-        foes = {(o.x, o.y) for o in self.actors if o is not a and o.allegiance == "monster"} | self._town_tiles
+        lit = () if getattr(a, "post", None) else self._town_tiles     # one that was called walks in the light until that fight is over
+        foes = {(o.x, o.y) for o in self.actors if o is not a and o.allegiance == "monster"}.union(lit)
         d = bfs_step(self.level, (a.x, a.y), tuple(goal), foes)
         if not d or d == (0, 0):
             return False
@@ -1000,7 +1009,7 @@ class Relit(Game):
         if other is not None and other.allegiance in ("npc", "wild"):
             other.x, other.y = a.x, a.y            # it shoulders past whoever is in the way
             a.x, a.y = to
-        elif other is None and to != (self.player.x, self.player.y) and to not in self._town_tiles \
+        elif other is None and to != (self.player.x, self.player.y) and to not in lit \
                 and (to not in self.marks or getattr(a, "small", False)):    # the loose ones do not look where they step
             a.x, a.y = to
         a._acted_turn = self.turn
@@ -1153,9 +1162,11 @@ class Relit(Game):
         if note in self.lit:
             return
         lord = self.holders.pop(note, None)
+        chain = getattr(lord, "chain", 0)
         self._settle(note)
         if (other := lord and self._unbind(lord)) in self.actors:      # felled or talked round, the tie has snapped
             other.wind, other.commit, other.open = None, 0, max(other.open, SNAP)
+            other.chain = min(CHAIN, max(chain, getattr(other, "chain", 0)) + 1)
             self.fx.append(dict(t="snap", b=tag(other), at=[other.x, other.y]))
         for a in [a for a in self.actors if getattr(a, "lord", None) is lord and lord is not None or
                   note in self.hearts and a.allegiance == "monster" and a.hp > 0 and not self._on_surface()]:
@@ -1163,7 +1174,7 @@ class Relit(Game):
                 self.kill(a, "scattered")
         kind, node = self.subject(note), self.m["graph"]["nodes"].get(note, {})
         self._mend(MEND)
-        copies = 2 if note in self.hearts else 1
+        copies = (2 if note in self.hearts else 1) + chain
         got = self.last_boon or "sword" if kind == "bench" else kind
         self._grant(got, copies)
         self.last_boon = got
@@ -1174,7 +1185,7 @@ class Relit(Game):
                 self.fx.append(dict(t="learn", what=name, line=line))
         self.log(f"{node.get('title', note).strip('_ ')} is lit.")
         self.fx.append(dict(t="relit", note=note, at=list(at), what=kind, got=got, name=BOONS[got][0],
-                            line=boon_line(got, self.boons[got]), copies=self.boons[got], heart=note in self.hearts))
+                            line=boon_line(got, self.boons[got]), copies=self.boons[got], heart=note in self.hearts, chain=chain))
         for rid, (have, need) in self.lamps().items():
             if have == need and rid not in getattr(self, "opened", set()):
                 self.opened = getattr(self, "opened", set()) | {rid}

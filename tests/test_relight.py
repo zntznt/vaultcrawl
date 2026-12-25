@@ -2,12 +2,13 @@
 import random
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from runtime.play import bfs_step
 from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, ORTH, PLAIN, Law, add, forecast, survivable
-from web.relight import BOONS, CALL, LAND, SNAP, boon_line, gap
+from web.relight import BOONS, CALL, CHAIN, LAND, SNAP, boon_line, gap
 from web.serve import Session
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
@@ -341,7 +342,7 @@ def test_a_keeper_calls_a_linked_note_and_the_tie_snaps(play):
     was = b.x, b.y
     assert b.source in g.m["graph"]["nodes"][a.source]["neighbors"]
     assert until(g, "call", 2) and a.calling == CALL and not b.awake
-    assert until(g, "answer") and b.awake and a.bound is b and b.bound is a
+    assert until(g, "answer") and b.awake and a.bound is b and b.bound is a and a.hp == a.max_hp
     assert (b.x, b.y) != was and (b.x, b.y) in s.visible() and gap((b.x, b.y), (g.player.x, g.player.y)) > 2 and g.fair()
     g.fx = []
     g._fell(a)
@@ -358,6 +359,42 @@ def test_talking_one_round_snaps_the_tie_too(play):
     a.allegiance, g.fx = "companion", []
     g.wait()
     assert a.source in g.lit and not a.bound and not b.bound and [f["t"] for f in g.fx].count("snap") == 1
+
+
+def test_a_call_is_answered_however_tight_the_place(play):
+    g = play().game
+    a, b = called(g)
+    assert until(g, "call", 2)
+    g._eyes, g.marks = frozenset(), {}
+    assert g._answer(a) and b.awake and gap((b.x, b.y), (g.player.x, g.player.y)) > 1
+
+
+def test_two_that_are_tied_lend_each_other_an_element(play):
+    g = play().game
+    a, b = called(g)
+    assert until(g, "answer")
+    for foe, other in ((a, b), (b, a)):
+        g.marks, g.signed, foe.wind = {}, {}, None
+        foe.x, foe.y = next(c for c in sorted(g._reach((g.player.x, g.player.y))) if gap(c, (g.player.x, g.player.y)) == 2
+                            and g._sees(c, (g.player.x, g.player.y)) and not g.actor_at(*c))
+        foe.score = [("wall", foe.kinds[0])]
+        assert g._lay(foe, 0, 6) and all(sum(map(bool, v)) == 2 and v[g.lent(foe, foe.kinds[0])] for v, *_ in g.marks.values())
+    g._unbind(a)
+    assert g.lent(a, a.kinds[0]) is None
+
+
+def test_the_last_to_fall_gives_more_for_every_tie_you_snapped(play):
+    g = play().game
+    a, b = called(g)
+    assert until(g, "answer")
+    for chain, foe, other in ((0, a, b), (1, b, None)):
+        g.fx = []
+        g._fell(foe)
+        lit = next(f for f in g.fx if f["t"] == "relit")
+        assert lit["chain"] == chain and (other is None or other.chain == 1)
+    c = SimpleNamespace(chain=CHAIN, called=None, calling=0, bound=None)
+    g._unbind(c)                                   # walk away, and the chain is gone
+    assert c.chain == 0
 
 
 def test_nobody_comes_if_you_fell_it_in_time(play):
