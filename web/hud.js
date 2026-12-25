@@ -109,8 +109,9 @@ const SAID = { k: "up", j: "down", h: "left", l: "right", y: "up and left", u: "
 // every loss, but not each breath you get back: only a lot of it at once, or the last of it
 const lifeNews = (was, hp, max, saved) => was === null ? "" : saved ? `That blow would have killed you. You get back up, ${hp} of ${max} life.` : hp === was ? "" : hp < was ? `You lose ${was - hp} life, ${hp} of ${max} left.` : hp === max ? `You have all your life back, ${max}.` : hp - was >= max / 4 ? `You get ${hp - was} life back, ${hp} of ${max}.` : "";
 function tell() { const now = st.alive ? [lifeNews(toldLife, st.me.hp, st.me.max, toldAt !== st.turn && st.fx.some(f => f.t === "boon" && f.what === "rack"))].filter(Boolean) : [], due = $("can").querySelector(".warn"); if (due && toldAt !== st.turn) now.push(due.textContent + st.safe.map(([x, y]) => " " + SAID[toDir(x - st.me.x, y - st.me.y)]).join(",") + (st.safe.length ? "." : "")); const fresh = toldAt !== st.turn; toldAt = st.turn; toldLife = st.alive ? st.me.hp : null;
+  if (fresh) for (const f of st.fx) if (f.t === "die" && told[f.b]) now.push(`${told[f.b][2]} falls.`);
   for (const id in told) if (!st.actors.some(a => a.id == id && a.foe && !a.asleep)) delete told[id];
-  for (const f of $("foes").children) { const [name, life, does] = ["strong", "small", "p"].map(t => f.querySelector(t).textContent), was = told[f.dataset.id] || []; if (was[0] !== life) now.push(`${name}, ${life}: ${does}.`); else if (was[1] !== does) now.push(`${name}: ${does}.`); told[f.dataset.id] = [life, does]; }
+  for (const f of $("foes").children) { const [name, life, does] = ["strong", "small", "p"].map(t => f.querySelector(t).textContent), was = told[f.dataset.id] || []; if (was[0] !== life) now.push(`${name}, ${life}: ${does}.`); else if (was[1] !== does) now.push(`${name}: ${does}.`); told[f.dataset.id] = [life, does, name]; }
   if (now.length) $("say").textContent = now.join(" "); else if (!due && fresh) $("say").textContent = ""; }
 function hud() { if (aiming) unaim(); bar(); preview(); offers(); foes(); aimline(); teach(); tell(); }
 
