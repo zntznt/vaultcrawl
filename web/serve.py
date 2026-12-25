@@ -1,0 +1,1002 @@
+"""Play the real game in a browser.
+
+    python3 -m web.serve examples/world.json
+    python3 -m web.serve my-world.json --vault ~/Notes
+
+The engine decides everything; the page only draws it. One verb in, one picture of the world
+out. Listens on this machine only: the page carries the text of your notes.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from zlib import crc32
+
+from runtime import play
+from runtime.agent_action import AgentAction, dispatch
+from runtime.game import load_manifest
+from runtime.negotiate import MOVES, Parley
+from runtime.proficiency import exercise
+from runtime.sense import make_brain
+from runtime.sigils import base_ability
+from runtime.stack import build_systems, register_brains, reset_run_state
+from vaultcrawl.ingest import load_vault
+from web.about import about, blueprint, written
+from web.figures import SMALL, WIDE, plan
+from web.marks import ELEMENTS
+from web.ground import disc
+from web.places import PLACES, RIGS
+from web.relight import ARTS, BOONS, LAND, ROLE, Relit, boon_line, gap, tag
+from web.worlds import HALL
+from web.worlds import plan as plan_worlds
+
+HERE = Path(__file__).parent
+FILES = {"/": ("index.html", "text/html"), "/art.js": ("art.js", "text/javascript"),
+         "/shaders.js": ("shaders.js", "text/javascript"), "/lands.js": ("lands.js", "text/javascript"), "/desk.js": ("desk.js", "text/javascript"),
+         "/hud.js": ("hud.js", "text/javascript"), "/game.js": ("game.js", "text/javascript")}
+TALK = ("Speak with it", "Ask its history", "Offer matter", "Confide a truth", "Seek a truce")
+# While you walk and fight, only what changes your fortunes is worth reading. The log (m) keeps it all.
+WALKING = {"", "new", "move", "goto", "explore", "wait", "dream"}
+MATTERS = re.compile(r"It murmurs|\bis lit\b|way down|down is sealed|strikes you down|You die|You win|You find|You take|You read"
+                     r"|^A .* sigil|crumbles|dwells in the deep|your companion|follows you", re.I)
+DIRS = {"l": (1, 0), "h": (-1, 0), "j": (0, 1), "k": (0, -1),
+        "y": (-1, -1), "u": (1, -1), "b": (-1, 1), "n": (1, 1)}
+
+
+AIMED = ("Phase", "Recall")            # the arts that ask which way
+
+
+def prose(md: str) -> str:
+    """A note's own sentences, with the markdown furniture taken off."""
+    md = re.sub(r"\A---.*?\n---\s", "", md, flags=re.S)
+    md = re.sub(r"```.*?```", "", md, flags=re.S)
+    keep = [ln for ln in md.splitlines()
+            if ln.strip() and not re.match(r"\s*(#|- \[|!\[|\||>?\s*\[!)", ln)]
+    text = re.sub(r"\[\[(?:[^\[\]|]+\|)?([^\[\]]+)\]\]", r"\1", " ".join(keep))
+    text = re.sub(r"\[([^\[\]]+)\]\([^)]{0,2000}\)", r"\1", text)
+    text = re.sub(r"https?://\S+|\S{60,}", "", text)       # addresses and machine text are not words
+    text = re.sub(r"[*_`]", "", text).replace("\u2014", ",").replace(" ,", ",").replace("->", "to")
+    for a, b in (("\u2019", "'"), ("\u2018", "'"), ("\u201c", '"'), ("\u201d", '"'), ("\u2013", "-")):
+        text = text.replace(a, b)
+    return re.sub(r"\s+", " ", text.encode("ascii", "ignore").decode()).strip()
+
+
+class Stage(Relit):
+    """The game, writing down each blow so the page can act it out."""
+
+    def attack(self, att, dfn):
+        if dfn.is_player and self.dark_rules:      # wounds of yours report themselves
+            return super().attack(att, dfn)
+        before = dfn.hp
+        self.fx.append(dict(t="hit", a=tag(att), b=tag(dfn), at=[dfn.x, dfn.y], n=0))
+        mark = self.fx[-1]
+        super().attack(att, dfn)
+        mark["n"] = max(0, before - dfn.hp)
+
+    def emit(self, etype, **data):
+        if etype == "forge_used":
+            self.show("forge", what=data["ability"], tier=data["tier"])
+        super().emit(etype, **data)
+
+    def show(self, t, **what):
+        p = self.player
+        self.fx.append(dict(t=t, b=tag(p), at=[p.x, p.y], **what))
+
+    def kill(self, actor, cause="other", killer=None):
+        self.fx.append(dict(t="die", b=tag(actor), at=[actor.x, actor.y], cause=cause,
+                            note=getattr(actor, "source", "")))
+        arch, dmg = self.creature_look(actor)
+        self.fell[actor.x, actor.y] = dict(who=actor.name, note=getattr(actor, "source", ""), arch=arch, dmg=dmg,
+                                           side=actor.allegiance, boss=actor.is_boss)
+        super().kill(actor, cause, killer)
+
+    def watch(self):
+        """Sigils fire and storms strike without telling anyone. Note when they do."""
+        sig, sky = self.system("sigils"), self.system("weather")
+        spend, fray, storm = sig._consume, sig._corrode, sky._static_storm
+        rot = []
+
+        def consume(game, s):
+            spend(game, s)
+            self.show("fray" if rot else "cast", what=base_ability(s), broke=s not in sig.slots)
+
+        def corrode(game):
+            rot.append(1)
+            fray(game)
+            rot.clear()
+
+        def strike(game, r, free):
+            fire = r.props                         # asked for each time: every world has its own ground
+            lit = {c for c, v in fire.items() if "fire" in v}
+            storm(game, r, free)
+            self.fx.extend(dict(t="bolt", at=[*c]) for c, v in fire.items() if "fire" in v and c not in lit)
+        sig._consume, sig._corrode, sky._static_storm = consume, corrode, strike
+
+
+class Session:
+    def __init__(self, world: str, vault: str | None, brain: str, chronicle: bool):
+        self.opts = (world, vault, brain, chronicle)
+        self.lock = threading.Lock()
+        register_brains()
+        self.new()
+
+    def new(self):
+        world, vault, brain, chronicle = self.opts
+        self.close()
+        reset_run_state()
+        m = plan_worlds(load_manifest(world))
+        upheaval = None
+        if chronicle:
+            from runtime.persistence import load_chronicle_events
+            from runtime.upheaval import Upheaval
+            past = load_chronicle_events(str(m.get("seed", "")))
+            upheaval = Upheaval.from_events(past) if past else None
+        Stage.fx, Stage.fell = [], {}           # the constructor may already strike
+        g = self.game = Stage(m, 56, 20, upheaval=upheaval, systems=build_systems(), sandbox=True,
+                              chronicle_out=chronicle)
+        g.fx, g.fell = [], {}
+        g.watch()
+        g.player.brain = make_brain(g, g.player, name=brain)
+        g.player.brain.name = g.player._agent_name = brain
+        g.starting_kit(brain)
+        g._seed_attractors()
+        g.has_ui = True
+        if g.system("forge") is not None:
+            g.system("forge").auto = False
+        self.stood = {}          # where furniture stood at first sight, so opening a chest moves nothing
+        self.talk = self.parley = None
+        self.heard, self.last, self.verb = 0, "", ""
+        root = vault or (m.get("generatedFrom") or {}).get("vaultPath") or ""
+        self.notes = {}
+        if root and Path(root).is_dir():
+            self.root = Path(root)
+            vault = load_vault(root)
+            self.notes = {nid: Path(n.path) for nid, n in vault.notes.items()}
+        self.raw = {nid: vault.scrub(p.read_text(encoding="utf-8-sig", errors="ignore")) for nid, p in sorted(self.notes.items())}
+        self.written = written({nid: (m["graph"]["nodes"].get(nid, {}).get("title", ""), text) for nid, text in self.raw.items()})
+        weave = g._weave_note                      # what a place murmurs: the engine's phrase for it, or a line of the note itself
+        g._weave_note = lambda nid, salt="": weave(nid, salt) or self.line(nid, salt)
+        g.darken(lambda nid: self.about(nid, self.text(nid)))
+        g.fx = []
+        know = g.system("knowledge")
+        if know is not None:     # see the first room before the first step
+            know.seen[g.floor] = set(self.visible())
+
+    def close(self):
+        if getattr(self, "game", None) is not None:
+            self.game._close_chronicle()
+
+    # ---------------------------------------------------------------- what there is to draw
+    def text(self, nid: str) -> str:
+        raw = self.raw.get(nid, "")
+        said = prose(blueprint(raw) or raw)[:900]
+        return said or self.game._weave_note(nid, salt="floor") or ""
+
+    def line(self, nid: str, salt: str) -> str:
+        said = [s.strip() for s in re.split(r"(?<=[.!?。！？])\s*|\n", prose(self.raw.get(nid, ""))) if len(s.strip()) > 3]
+        return said[crc32(f"{nid}:{salt}".encode()) % len(said)][:110] if said else ""
+
+    def about(self, nid: str, text: str) -> str:
+        """Which centerpiece stands for this note: what it says it is about, or how it is written, or its place in the graph."""
+        node, p = self.game.m["graph"]["nodes"].get(nid, {}), self.notes.get(nid)
+        folders = p.relative_to(self.root).parts[:-1] if p else ()
+        return about(node.get("title", ""), folders, node.get("tags", []), text) or self.written.get(nid) or ROLE.get(node.get("role"), "lectern")
+
+    def realm_id(self) -> str:
+        return f"{self.game._realm}:{self.game.current_z}"
+
+    def realm(self) -> dict:
+        """Everything about this ground that does not change from turn to turn."""
+        g, nodes = self.game, self.game.m["graph"]["nodes"]
+        surface = g._on_surface()
+        rooms = ([(sorted(p.cells), p.center) for p, _c in g._places] if surface else
+                 [([(x, y) for y in range(r.y, r.y + r.h) for x in range(r.x, r.x + r.w)], r.center)
+                  for r in g.level.rooms])
+        places = []
+        for i, (cells, at) in enumerate(rooms):
+            nid = g.room_notes.get(i)
+            node, text = nodes.get(nid, {}), self.text(nid) if nid else ""
+            places.append(dict(id=nid or f"room{i}", title=node.get("title", "").strip("_ "), at=at, cells=cells,
+                               role=node.get("role", ""), tags=node.get("tags", []),
+                               region=g.land,
+                               text=text, about=self.about(nid, text) if nid else ""))
+            if nid:
+                places[-1]["heart"] = nid in g.hearts
+                places[-1]["gives"] = [BOONS[places[-1]["about"]][0], boon_line(places[-1]["about"])]
+        here = {p["id"] for p in places}
+        lands = [dict(id=r["id"], name=r["name"], element=r.get("element", "inert"), biome=r["biome"], flavor=r.get("flavor", ""), form=r.get("form", ""))
+                 for r in (*g.lands.values(), dict(id=HALL, name=g.m["bible"]["worldName"], biome=HALL))]
+        return dict(
+            id=self.realm_id(), loop=g.loop if surface else None, world=g.m["bible"]["worldName"], tone=g.m["bible"]["tone"],
+            depths=not surface, rows=["".join(r) for r in g.level.tiles],
+            wild=self.flat(g.level.wild) if surface and g.lands.get(g.land, {}).get("form") not in ("maze", None) else [],
+            houses=[[x, y, n] for n, (x, y) in getattr(g.level, "fronts", {}).items()] if surface else [],
+            below=getattr(g.level, "below", g.level.h) if surface else g.level.h,       # rows from here down are inside the houses
+            overlay=["".join(g._overlay.get((x, y), " ") for x in range(g.level.w))
+                     for y in range(g.level.h)],
+            regions=lands, land=next(i for i, r in enumerate(lands) if r["id"] == g.land),
+            figures={s: plan(s) for s in (*SMALL, *WIDE)}, places=places, weed=g.system("flora").weed or "",
+            rigs=RIGS, wrong=[[i, b] for i, p in enumerate(places) if (b := g.lands.get(g.land, {}).get("wrong", {}).get(p["id"])) and surface],
+            clear=self.flat([*(disc(g.gift, 3) if g.gift else ()), *self.ways(), *g.rigs, *g._gates, *getattr(g.level, "spots", {}).values(), *g.system("machines").fabricators,
+                             *g.system("machines").terminals, *g.system("sacrifice").shrines]),
+            chests=self.stood.setdefault(self.realm_id(), self.flat(
+                [*g.system("caches").caches, *g.system("salvage").heaps])),
+            links=sorted({tuple(sorted((a, b))) for a in here for b in nodes.get(a, {}).get("neighbors", [])
+                          if b in here and a != b}) if surface else [],
+            seen=self.flat(self.game.system("knowledge").seen.get(g.floor, ())))
+
+    def flat(self, cells) -> list:
+        w, h = self.game.level.w, self.game.level.h
+        return [y * w + x for x, y in cells if 0 <= x < w and 0 <= y < h]
+
+    def visible(self) -> set:
+        g, know = self.game, self.game.system("knowledge")
+        eff = g.system("effects")
+        if eff is not None and eff.all_seen(g):
+            return {(x, y) for y in range(g.level.h) for x in range(g.level.w)}
+        return know._visible(g, g.player.x, g.player.y, know._sight(g))
+
+    def things(self, known) -> list:
+        """Every object lying in the world that the player has laid eyes on."""
+        g, s, out = self.game, self.game.system, []
+
+        def add(kind, cells, extra=lambda c: 0):
+            out.extend([kind, x, y, extra((x, y))] for x, y in cells if (x, y) in known)
+        ways = self.ways()
+        add("gate", ways, ways.get)
+        add("door", g.ways.keys() - s("portals").portals.keys(), self.door)
+        add("grave", g._graves)
+        add("item", [(i.x, i.y) for i in g.items])
+        add("cache", s("caches").caches)
+        rot = s("decay").corpses
+        add("corpse", rot, lambda c: dict(g.fell.get(c, {}), left=rot[c]))
+        add("plant", s("flora").plants)
+        add("lore", s("history").ground)
+        add("mark", s("marginalia").ground)
+        add("locus", [c for c, v in s("loci").loci.items() if not (v or {}).get("depleted")])
+        add("bench", s("machines").fabricators)
+        add("terminal", s("machines").terminals)
+        add("portal", s("portals").portals)
+        add("shrine", s("sacrifice").shrines)
+        add("salvage", s("salvage").ground)
+        add("heap", [c for c, h in s("salvage").heaps.items() if not h["depleted"]])
+        add("sigil", s("sigils").ground, lambda c: self.sigil(s("sigils").ground[c]))
+        add("crystal", s("structures").crystals)
+        add("trap", s("structures").traps, lambda c: s("structures").traps[c])
+        add("scar", s("terrain")._scarred)
+        add("gift", [g.gift] if g.gift else [], lambda c: g.lands[g.land]["gift"])
+        if getattr(g.level, "watcher", None) in self.visible():
+            out.append(["watcher", *g.level.watcher, 0])
+        return out
+
+    def ways(self) -> dict:
+        """Every stair that leads somewhere, and where. The generator also draws some that do not."""
+        g, out = self.game, {}
+        names = {r["id"]: r["name"] for r in g.m["regions"]}
+        for y, row in enumerate(g.level.tiles):
+            for x, c in enumerate(row):
+                if c in "<>" and ((x, y) in g._gates or g.current_z + (1 if c == "<" else -1) in g._levels):
+                    to = g._gates.get((x, y))
+                    out[x, y] = [int(c == "<"), "the open air" if (to or "").startswith(LAND) else names.get(to, "")]
+        return out
+
+    def door(self, at) -> list:
+        """Where a door leads: the world, whether you have been, whether nothing there is dark, whether it has only just come."""
+        g, to = self.game, self.game.ways[at]
+        r = g.lands.get(to, {})
+        return [to, LAND + to in g._realms, r.get("sourceNoteId") in g.lit or bool(r.get("still")), g.land == HALL and to == self.new_door()]
+
+    def sigil(self, s) -> dict:
+        node = self.game.m["graph"]["nodes"].get(s.get("note"), {})
+        return dict(base=base_ability(s), name=s["ability"], left=s["durability"], q=s.get("quality", 0),
+                    note=node.get("title", ""))
+
+    def actor(self, a) -> dict:
+        arch, dmg = self.game.creature_look(a)
+        return dict(id=tag(a), name=a.name, x=a.x, y=a.y, hp=max(0, a.hp), max=a.max_hp, arch=arch, dmg=dmg,
+                    side=a.allegiance, boss=a.is_boss, q=a.quality, tier=a.tier, note=a.source,
+                    foe=bool(self.game.hostile(self.game.player, a)), look=self.game.creature_stats(a),
+                    asleep=a.allegiance == "monster" and not getattr(a, "awake", True),
+                    open=getattr(a, "open", 0), due=self.due.get(tag(a), 0), hits=a.atk, danger=getattr(a, "danger", 0), small=getattr(a, "small", False),
+                    wind=bool(getattr(a, "wind", None)), score=[[s, ELEMENTS[e]] for s, e in getattr(a, "score", ())],
+                    lord=not a.is_boss and self.game.holders.get(a.source) is a)
+
+    def state(self) -> dict:
+        g, p, vis = self.game, self.game.player, self.visible()
+        known = vis | g.system("knowledge").seen.get(g.floor, set())
+        sig, salv = g.system("sigils"), g.system("salvage")
+        wp = getattr(g, "_ow_waypoint", None)
+        ahead, pools = g.ahead(), getattr(g.level, "pools", set())
+        self.due = {}                               # when the next mark of each foe goes off
+        for n, gone in reversed(list(enumerate(ahead, 1))):
+            self.due.update({tag(g.signed[c]): n for c in gone if c in g.signed})
+        out = dict(
+            realm=self.realm_id(), turn=g.turn, region=g.region_name, room=g.room_at(p.x, p.y),
+            me=dict(id=tag(p), x=p.x, y=p.y, hp=max(0, p.hp), max=p.max_hp, atk=p.atk, defense=p.defense),
+            vis=self.flat(vis), actors=[self.actor(a) for a in g.actors if (a.x, a.y) in vis],
+            things=self.things(known),
+            props=[[*c, sorted(g.system("reactions").props.get(c, set()) | ({"wet"} if c in pools else set()))]
+                   for c in sorted((g.system("reactions").props.keys() | pools) & known)],
+            rigs=[[*c, kind, cool] for c, (kind, cool) in g.rigs.items() if c in known], push=self.push(),
+            place=[g.country(), PLACES.get(g.country(), ("",))[0]],
+            weather="still air" if g.indoors else g.system("weather").weather, waypoint=wp,
+            hush=self.flat({*g._town_tiles, *g._weather_suppressed}),
+            ways=list(g.system("effects").collected), worn=g.system("effects").worn,
+            sigils=[self.sigil(s) for s in sig.slots], slots=sig.max_slots(g),
+            matter=salv.inventory(g).total(), stairs=g.on_stairs(),
+            log=self.news(),
+            lit=sorted(g.lit), next=g.next_dark(), left=len(self.dark()),
+            lamps=self.lamps(), score=g.relit,
+            boons=[[k, n, BOONS[k][0], boon_line(k, n)] for k, n in g.boons.items()],
+            marks=self.marks(ahead), kinds=g.law.kinds, steam=[[*c, n] for c, n in g.steam.items()], sparks=g.sparks, most=g.most(),
+            arts=self.arts(), can=self.can(ahead), goal=self.goal(), safe=self.safe(ahead), spare=g.spare, alive=g.alive, won=g.won, fx=g.fx)
+        g.fx = []
+        return out
+
+    def marks(self, ahead) -> list:
+        """When each tile next goes off, how hard, and what is in it: [x, y, turns, damage, elements, link, steam]."""
+        out = {}
+        for n, gone in enumerate(ahead, 1):
+            for c, g in gone.items():
+                if self.game.level.walkable(*c):
+                    out.setdefault(c, [*c, n, *g])
+        return list(out.values())
+
+    def arts(self) -> list:
+        """Everything you can do to the marks, or will: who has learned what, what pays, and what each would do now."""
+        g, out = self.game, []
+        for name, (_, need, line) in ARTS.items():
+            known, charges = g.relit >= need, sum(s["durability"] for s in self.charged(name))
+            ways = {}
+            if known or charges:
+                for k, d in DIRS.items() if name in AIMED else [("", None)]:
+                    if would := g.foresee(name, d):
+                        ways[k] = dict(would, ahead=None, marks=self.marks(would["ahead"]) if would["ahead"] else [])
+            out.append(dict(name=name, line=line, need=need, known=known, charges=charges, ways=ways))
+        return out
+
+    def push(self) -> dict:
+        """The machines within arm's reach, by the way you would push them: what working each one now would do."""
+        g, p, out = self.game, self.game.player, {}
+        for k, (i, j) in DIRS.items():
+            rig = g.rigs.get((p.x + i, p.y + j))
+            if rig and not rig[1] and (would := g.tipped((p.x + i, p.y + j), (i, j))):
+                out[k] = dict(kind=rig[0], say=RIGS[rig[0]][0], hurt=would["hurt"], me=would["me"], way=would["way"],
+                              marks=self.marks(would["ahead"]))
+        return out
+
+    def nearby(self):
+        """The nearest thing worth walking to while nothing is hunting you: (tile, steps, what it is for)."""
+        g, s, p = self.game, self.game.system, self.game.player
+        seen = self.visible() | s("knowledge").seen.get(g.floor, set())
+        want, room = {}, len(s("sigils").slots) < s("sigils").max_slots(g)
+        for cells, words in ((s("loci").loci if not g.marks else (), "Go and listen at the strange place"), (s("machines").terminals, "Read the terminal"),
+                             (s("caches").caches, "Open the chest"), (s("sigils").ground if room else (), "Pick up the sigil"),
+                             (s("machines").fabricators if room else (), "Go to the fabricator: it forges a sigil from matter"),
+                             (s("sacrifice").shrines, "Go to the shrine: trade something away for good")):
+            for c in cells:
+                if c in seen and not (words.startswith("Go and") and (s("loci").loci[c] or {}).get("type")):
+                    want[c] = words
+        near = {c for c in want if gap(c, (p.x, p.y)) <= 9}
+        far = g._reach((p.x, p.y)) if near else {}
+        at = min((c for c in near if 0 < far.get(c, 99) <= 12), key=lambda c: (far[c], c), default=None)
+        return (at, far[at], want[at]) if at else None
+
+    def forgeable(self) -> list:
+        """The sigils you could forge right now."""
+        g, f = self.game, self.game.system("forge")
+        if self.game.system("salvage").inventory(g).total() < 2 or len(g.system("sigils").slots) >= g.system("sigils").max_slots(g):
+            return []
+        return [a for a in play.ABILITIES if f._has_proficiency(g, a)]
+
+    def charged(self, name) -> list:
+        """The sigils you carry that would pay for this art in place of a spark."""
+        return [s for s in self.game.system("sigils").slots if base_ability(s) == name]
+
+    def safe(self, ahead) -> list:
+        """If the ground under you is about to go off: where one step would take you clear of it."""
+        g, p = self.game, self.game.player
+        if not ahead or not ahead[0].get((p.x, p.y), (0,))[0]:
+            return []
+        return [[p.x + i, p.y + j] for i, j in DIRS.values() if g.haven((p.x + i, p.y + j))]
+
+    def dark(self) -> list:
+        """Every room in every world that something still holds, wardens' own rooms aside."""
+        g = self.game
+        return [n for r in g.lands.values() if not r["still"] for n in r["notes"] if n not in g.lit and n not in g.hearts]
+
+    def unwon(self) -> set:
+        """The worlds with a warden you could go and fell."""
+        g = self.game
+        return {r for n, r in g.hearts.items() if n not in g.lit and (r != g.last_region or g.last_open())}
+
+    def new_door(self):
+        """The last world, once its door has come to the hall and until you have been through it."""
+        g = self.game
+        return g.last_region if g.came and LAND + g.last_region not in (g._realm, *g._realms) else None
+
+    def last_door(self) -> str:
+        """What to say of the last way down once it is open, wherever you are. Nothing before that."""
+        g = self.game
+        if g.came is None:
+            return ""
+        if self.new_door():
+            return "One of these doors was not here before" if g.land == HALL else "A door that was not there before stands in the hall"
+        if LAND + g.last_region in g._realms:
+            return f"The last way down is open, in {g.lands[g.last_region]['name']}"
+        return "The last way down is open, behind one of these doors" if g.land == HALL else "The last way down is open, behind a door in the hall"
+
+    def onward(self):
+        """Where the light goes next, and what to call it: the nearest held room, an open way down, a door, or the way back."""
+        g, p = self.game, self.game.player
+        if g._on_surface():
+            lamps = g.lamps()
+            goals = {(a.x, a.y): "the nearest dark room" for a in g.holders.values()} | {
+                pos: "the open way down" for r, pos in g.doors.items() if lamps[r][0] >= lamps[r][1] and r in self.unwon()}
+            if g.land == HALL and g.came is not None:
+                goals = {at: "the door that was not here before" if self.new_door() else "the door to the last way down" for at, to in g.ways.items() if to == g.last_region}
+            if not goals:                          # nothing left here: the door that is fewest doors from something
+                q, seen, goals = [(to, at) for at, to in g.ways.items()], {g.land}, {}
+                for to, at in q:
+                    if to in self.unwon():
+                        to = g.ways[at]
+                        goals = {at: "the door back to the hall" if to == HALL else f"the door to {g.lands[to]['name']}" if LAND + to in g._realms else "a door you have not tried"}
+                        break
+                    if to not in seen:
+                        seen.add(to)
+                        q += [(n, at) for n in ([HALL, *g.lands[to]["to"]] if to != HALL else sorted(g.known))]
+        else:
+            goals = {(a.x, a.y): "what waits here" for a in g.actors if g.hostile(p, a)} or {
+                c: "the way back up" for c in g._gates}
+        far = g._reach((p.x, p.y))
+        goal = min((c for c in goals if c in far), key=lambda c: (far[c], c), default=None)
+        return (goal, goals[goal], far[goal]) if goal else None
+
+    def goal(self) -> dict:
+        """The one thing to be getting on with, in words, and which way it lies."""
+        g, names = self.game, {r["id"]: r["name"] for r in self.game.m["regions"]}
+        on = self.onward()
+        out = dict(at=list(on[0]) if on else None, what=on[1] if on else "", far=on[2] if on else 0, have=0, need=0)
+        many = lambda n, w: f"{n} {w}{'' if n == 1 else 's'}"
+        if not g._on_surface():
+            boss = next((a for a in g.actors if a.is_boss and a.allegiance == "monster"), None)
+            return dict(out, text=f"Strike down the warden: {boss.name}" if boss else "The warden is gone. Climb back up")
+        rid, lamps = g.land, g.lamps()
+        if rid == HALL:
+            return dict(out, text=self.last_door() or "Pick a door")
+        if rid not in lamps:
+            return dict(out, text="Nothing is held here")
+        if rid not in self.unwon() and g.lands[rid]["sourceNoteId"] in g.lit:
+            rest = self.last_door() or "The other worlds wait behind the doors"
+            return dict(out, text=f"{many(len(g.holders), 'dark room')} left here. {rest}" if g.holders else f"This world is lit. {rest}")
+        have, need = lamps[rid]
+        if have >= need:
+            return dict(out, have=have, need=need, text=f"The way down in {names[rid]} is open. A warden waits below")
+        if rid == g.last_region:
+            return dict(out, have=have, need=need, text=f"{names[rid]}: fell {many(need - have, 'more warden')} below to open the last door")
+        return dict(out, have=have, need=need, text=f"{names[rid]}: light {many(need - have, 'more dark room')} to open the way down")
+
+    def can(self, ahead) -> list:
+        """What you can do from right here, the most pressing first: [key, verb, argument, words, pressing].
+        Whatever is on this list works: the page offers it, and a test holds it to that."""
+        g, p, s, out = self.game, self.game.player, self.game.system, []
+        if not g.alive or g.won:
+            return out
+        me, now = (p.x, p.y), ahead[0] if ahead else {}
+        near = [(k, a) for k, (i, j) in DIRS.items() for a in [g.actor_at(p.x + i, p.y + j)] if a is not None]
+        foes = sorted(((k, a) for k, a in near if g.hostile(p, a)), key=lambda f: (getattr(f[1], "open", 0) < 1, f[1].hp))
+        for k, a in foes[:2]:
+            name, free = a.name.split(" of ")[0], getattr(a, "open", 0) > 0 or not getattr(a, "awake", True)
+            out.append([k, "move", k, f"Strike {name} for {g.might()}" + (", enough to fell it" if g.might() >= a.hp else ", it is open" if free else ""), free])
+        for k, a in foes:
+            to = g.thrown(a, *DIRS[k])
+            hurt = now.get(to, (0,))[0]
+            if hurt > now.get((a.x, a.y), (0,))[0]:
+                out.append(["p " + k, "shove", k, f"Shove {a.name.split(' of ')[0]} onto the {hurt}", True])
+        base = sum(min(a.hp, now.get((a.x, a.y), (0,))[0]) for a in g.actors if a.allegiance == "monster")
+        awake = any(getattr(a, "awake", False) and g.hostile(p, a) and gap((a.x, a.y), me) <= 8 for a in g.actors)
+        for k, w in sorted(self.push().items(), key=lambda w: -w[1]["hurt"]):
+            if w["hurt"] > base and w["way"]:
+                out.append([k, "move", k, f"{w['say']}: does {w['hurt']}" + (f", but hits you for {w['me']}" if w["me"] else ""), not w["me"]])
+            elif not awake and not ahead:
+                out.append([k, "move", k, f"{w['say']}: {RIGS[w['kind']][1]}", False])
+        for k, a in foes[:1]:                      # one that cannot answer can be reasoned with instead
+            if not a.is_boss and hasattr(a, "awake") and (not a.awake or getattr(a, "open", 0) > 0) and not ahead:
+                out.append(["t", "talk", None, f"Talk {a.name.split(' of ')[0]} round instead", False])
+        to = g._gates.get(me)
+        if me in g.ways:
+            out.append([">", "down", None, "Go back through the door", False])
+        elif (to or "").startswith(LAND):
+            out.append(["<", "up", None, "Climb back up", False])
+        elif to in g.doors and g.lamps().get(to, (0, 1))[0] >= g.lamps().get(to, (0, 1))[1]:
+            out.append([">", "down", None, "Go down", True])
+        for k, a in near:
+            if a.allegiance == "npc":
+                out.append(["t", "talk", None, f"Talk to {a.name.split(' of ')[0]}", False])
+                break
+        if me in s("sacrifice").shrines:
+            out.append(["a", "act", None, "Give something up at the shrine", False])
+        elif me in s("flora").plants:
+            out.append(["a", "act", None, "Harvest the weed", False])
+        if me in g._graves:
+            out.append(["G", "grave", None, "Read the grave", False])
+        if ahead and g.haven(me):
+            out.append(["Space", "wait", None, "You are safe here: let it go off", False])
+        up = min((a for a in g.actors if getattr(a, "awake", False) and g.hostile(p, a) and gap((a.x, a.y), me) <= 8),
+                 key=lambda a: (getattr(a, "open", 0) < 1, gap((a.x, a.y), me), tag(a)), default=None)
+        if up and not foes and (d := g.route((up.x, up.y))) and g.haven((me[0] + d[0], me[1] + d[1])):
+            k, wide = next(k for k, v in DIRS.items() if v == d), getattr(up, "open", 0) > 0
+            out.append([k, "move", k, f"Close in on {up.name.split(' of ')[0]}" + (": it is open" if wide else ""), wide])
+        if not awake and not ahead:
+            if p.hp < p.max_hp and g._on_surface() and me in g._town_tiles:
+                out.append(["Space", "wait", None, "Rest in the light: 3 life a turn", p.hp * 2 < p.max_hp])
+            if near_ := self.nearby():
+                out.append(["g", "goto", list(near_[0]), near_[2], False])
+            if can_forge := self.forgeable():
+                out.append(["f", "forge", None, f"Forge a sigil: it pays for {' or '.join(can_forge[:2])}" + (" and more" if len(can_forge) > 2 else ""), False])
+            if (on := self.onward()) and on[0] != me:
+                out.append(["o", "explore", None, f"Walk to {on[1]}", False])
+        return out[:5]
+
+    def lamps(self) -> list:
+        """The sealed ways down: where, how many lamps burn, how many it takes, whose region, which rooms count."""
+        g, names = self.game, {r["id"]: r["name"] for r in self.game.m["regions"]}
+        if not g._on_surface():
+            return []
+        return [[*g.doors[r], have, need, names[r], r == g.last_region,
+                 [n for n, k in g.hearts.items() if k != r] if r == g.last_region else g.region_rooms[r]]
+                for r, (have, need) in g.lamps().items()]
+
+    def news(self) -> list:
+        """What has been said since the page last asked. A repeat rewrites the last line in place."""
+        g = self.game
+        new = [[m, t] for m, t in zip(g.messages[self.heard:], g.message_tags[self.heard:])]
+        if not new and g.messages and g.messages[-1] != self.last:
+            new = [[g.messages[-1], g.message_tags[-1]]]
+        self.heard, self.last = len(g.messages), g.messages[-1] if g.messages else ""
+        if self.verb in WALKING:
+            new = [n for n in new if MATTERS.search(n[0]) and "thrums" not in n[0]]
+        return new[-6:]
+
+    # ---------------------------------------------------------------- what the player can do
+    def act(self, do: str, arg=None) -> dict:
+        """One verb. Returns {"menu": ...} when the verb needs a choice first."""
+        g = self.game
+        if do == "new":
+            self.new()
+            return {}
+        if not g.alive or g.won:
+            return {}
+        if self.talk is not None and do != "talk":
+            self.talk = self.parley = None
+        fn = self.converse if self.talk is not None else getattr(self, "do_" + do, None)
+        hp = {tag(a): a.hp for a in [g.player, *g.actors]}
+        out = (fn(arg) if fn else None) or {}
+        # wounds nobody struck: fire, thorns, bad air. Report what the blows do not explain.
+        struck = {}
+        for f in g.fx:
+            if f["t"] == "hit":
+                struck[f["b"]] = struck.get(f["b"], 0) + f["n"]
+        for a in [g.player, *g.actors]:
+            d = a.hp - hp.get(tag(a), a.hp) + struck.get(tag(a), 0)
+            if d:
+                g.fx.append(dict(t="hurt" if d < 0 else "mend", b=tag(a), at=[a.x, a.y], n=abs(d)))
+        return out
+
+    @staticmethod
+    def ask(do, title, options, lines=()):
+        return dict(menu=dict(do=do, title=title, options=list(options), lines=list(lines)))
+
+    @staticmethod
+    def chosen(arg, options):
+        return arg if isinstance(arg, int) and 0 <= arg < len(options) else None
+
+    @staticmethod
+    def way(arg):
+        return DIRS.get(arg) if isinstance(arg, str) else None
+
+    def paid(self, ok):
+        if ok:
+            self.game.wait()
+
+    def do_move(self, arg):
+        if d := self.way(arg):
+            self.game.try_move(*d)
+
+    def do_goto(self, arg):
+        """One step of a walk to a clicked tile; the page asks again until it arrives."""
+        g = self.game
+        if not (isinstance(arg, list) and len(arg) == 2 and all(isinstance(v, int) for v in arg)):
+            return None
+        here, goal = (g.player.x, g.player.y), tuple(arg)
+        goal = next((at for at in getattr(g.level, "fronts", {}).values() if abs(at[0] - goal[0]) < 3 and 0 <= at[1] - goal[1] < 5), goal)    # a house is its door
+        if goal in g.rigs:                         # walk up to a machine; from right beside it, work it
+            if gap(here, goal) == 1:
+                g.try_move(goal[0] - here[0], goal[1] - here[1])
+                return dict(arrived=True)
+            far = g._reach(here)
+            goal = min((c for i, j in DIRS.values() if (c := (goal[0] + i, goal[1] + j)) in far), key=lambda c: (far[c], c), default=here)
+        if max(abs(goal[0] - here[0]), abs(goal[1] - here[1])) == 1 and g.level.walkable(*goal):
+            step = (goal[0] - here[0], goal[1] - here[1])
+        else:
+            avoid = {t for s in g.systems for t in s.hazard_tiles(g)} | g.ways.keys() - {goal}
+            step = g.route(goal, avoid) or g.route(goal)
+        if not step or step == (0, 0):
+            return dict(arrived=True)
+        land = g._realm
+        g.try_move(*step)
+        return dict(arrived=(g.player.x, g.player.y) == goal or g._realm != land)
+
+    def do_explore(self, _):
+        """One step toward whatever is still dark: the nearest held room, an open way down, or the way back."""
+        g, p = self.game, self.game.player
+        awake = any(getattr(a, "awake", False) and g.hostile(p, a) and gap((a.x, a.y), (p.x, p.y)) <= 5 for a in g.actors)
+        on = self.onward()
+        if awake or on is None or on[0] == (p.x, p.y):
+            return dict(arrived=True)
+        g.try_move(*(g.route(on[0], g.ways.keys() - {on[0]}) or g.route(on[0])))
+
+    def do_dream(self, _):
+        """Hand one decision to the agent that plays this game when nobody is looking."""
+        g = self.game
+        r = g.player.brain.decide(g, g.player)
+        if isinstance(r, tuple):
+            r = AgentAction("move", dx=r[0], dy=r[1])
+        turn = g.turn
+        ok = dispatch(g, r)
+        note = getattr(g.player.brain, "note_result", None)
+        if note:
+            note(ok)
+        if g.turn == turn:
+            g.wait()             # a dream that cannot act still passes the time
+
+    def do_wait(self, _):
+        self.game.wait()
+
+    def do_down(self, _):
+        self.game.descend()
+
+    def do_up(self, _):
+        self.game.ascend()
+
+    def do_shield(self, _):
+        self.game.shield()
+
+    def do_recover(self, _):
+        self.paid(self.game.recover())
+
+    def do_shove(self, arg):
+        if d := self.way(arg):
+            self.game.shove(*d)
+
+    def do_toss(self, arg):
+        if d := self.way(arg):
+            self.paid(self.game.toss(*d))
+
+    def do_examine(self, _):
+        self.game.examine()
+
+    def do_inspect(self, _):
+        g, p = self.game, self.game.player
+        off = lambda a: [abs(d) for d in g.off((p.x, p.y), (a.x, a.y))]
+        near = sorted((a for a in g.actors if max(off(a)) <= 1), key=lambda a: sum(off(a)))
+        if not near:
+            g.log("Nothing to inspect nearby.")
+            return None
+        return self.ask("close", near[0].name, [], g.inspect_actor(near[0]))
+
+    def do_act(self, arg):
+        g = self.game
+        pending = getattr(g, "_pending_sacrifice", None)
+        if pending is None:
+            g.interact()
+            pending = getattr(g, "_pending_sacrifice", None)
+            if not pending:
+                return None
+            return self.ask("act", "Renunciation Shrine",
+                            [f"{o[0]}: {o[2]}" for o in pending] + ["Turn away, and let it crumble"],
+                            ["Give something up, or walk on."])
+        i = self.chosen(arg, pending)
+        if i is not None:
+            g.system("sacrifice").apply(g, pending[i][1])
+        else:
+            g._pending_sacrifice = None
+            g.log("You turn away. The shrine crumbles to dust.")
+
+    def do_cast(self, arg):
+        g, sig = self.game, self.game.system("sigils")
+        body = list(getattr(g.player, "_special_actions", []) or [])
+        names = [s["ability"] for s in sig.slots] + body
+        if not names:
+            g.log("You have no verbs to cast: no sigils, no body actions.")
+            return None
+        i = self.chosen(arg, names)
+        if i is None:
+            return self.ask("cast", "Cast", [f"{s['ability']}  ({s['durability']} left)" for s in sig.slots] + body)
+        if i < len(sig.slots):
+            skill = sig.slots[i]["ability"]         # read now: a spent sigil leaves its slot when it fires
+            art = base_ability(sig.slots[i])
+            if art in ARTS and art != "Recall" and (g.in_reach() if art == "Phase" else g.turned(art)):
+                sig._consume(g, sig.slots[i])      # a sigil pays for the same arts, sparks or no
+                g.art(art, free=True)
+                return None
+            ok = sig.cast(g, i)                     # and tells the page itself
+        else:
+            from runtime.abilities import player_cast
+            skill = names[i]
+            ok = player_cast(g, skill)
+            if not ok:
+                g.log(f"Your {skill} finds no purchase here.")
+            else:
+                g.show("cast", what=skill.title())
+        if ok:
+            exercise(skill)
+            g.wait()
+
+    def do_art(self, arg):
+        """["Phase", "h"]: which art, and which way if it takes one."""
+        if not (isinstance(arg, list) and len(arg) == 2 and isinstance(arg[0], str) and arg[0] in ARTS):
+            return
+        g, name, way = self.game, arg[0], self.way(arg[1])
+        paid = g.sparks > 0 and g.relit >= ARTS[name][1]
+        pay = None if paid else next(iter(self.charged(name)), None)     # a sigil pays when a spark cannot
+        if g.art(name, way, free=pay is not None) and pay:
+            g.system("sigils")._consume(g, pay)
+
+    def do_forge(self, arg):
+        g, able = self.game, self.forgeable()
+        if not able:
+            g.log("Nothing to forge: it takes 2 matter and room to carry another sigil.")
+            return None
+        i = self.chosen(arg, able)
+        if i is None:
+            have = g.system("salvage").inventory(g).total()
+            return self.ask("forge", "Forge a sigil", [f"{a}: {ARTS[a][2]}" for a in able],
+                            [f"A sigil pays for its ability when you have no spark. It costs 2 of your {have} matter."])
+        if g.system("forge").forge(g, able[i]):
+            exercise(able[i])
+            g.wait()
+        else:
+            g.log("The forge does not answer (need a free slot and matter).")
+
+    def do_breakdown(self, arg):
+        g, slots = self.game, self.game.system("sigils").slots
+        if not slots:
+            g.log("Nothing slotted to break down.")
+            return None
+        i = self.chosen(arg, slots)
+        if i is None:
+            return self.ask("breakdown", "Break down", [s["ability"] for s in slots])
+        g.system("salvage").breakdown_sigil(g, slots[i]["ability"])
+        g.wait()
+
+    def do_deploy(self, arg):
+        g, slots = self.game, self.game.system("sigils").slots
+        if not slots:
+            g.log("Nothing slotted to set down.")
+            return None
+        i = self.chosen(arg, slots)
+        if i is None:
+            return self.ask("deploy", "Set down", [s["ability"] for s in slots])
+        g.deploy(i)
+
+    def do_craft(self, arg):
+        from runtime.wear import RECIPE_COSTS, craft_consumable
+        g = self.game
+        known = sorted(getattr(g.player, "_known_recipes", set()) or ())
+        if not known:
+            g.log("You know no recipes yet.")
+            return None
+        i = self.chosen(arg, known)
+        if i is None:
+            have = g.system("salvage").inventory(g).total()
+            return self.ask("craft", "Craft", [f"{r.replace('_', ' ')}  ({RECIPE_COSTS.get(r, 99)} matter)" for r in known],
+                            [f"You carry {have} matter."])
+        if craft_consumable(g, known[i]):
+            g.wait()
+        else:
+            g.log("You lack the matter for that.")
+
+    def do_effect(self, _):
+        """Be something else: the next of the ways you have found, and after the last of them yourself again."""
+        g, eff = self.game, self.game.system("effects")
+        if not eff.collected:
+            return g.log("You are only yourself.")
+        if any(getattr(a, "awake", False) and gap((a.x, a.y), (g.player.x, g.player.y)) <= 8 for a in g.actors):
+            return g.log("Not while something is awake near you.")
+        ways = [None, *eff.collected]
+        eff.wear(ways[(ways.index(eff.worn) + 1) % len(ways)])
+        g.show("become", what=eff.worn)
+
+    def do_quests(self, _):
+        g, qs = self.game, self.game.system("quests")
+        lines = [f"{q.get('objective', q.get('id', '?'))} ({qs.quest_progress(g, q)}; {qs.quest_reward_text(q)})"
+                 for q in qs.active]
+        lines += [f"Done: {q.get('objective', q.get('id', '?'))}" for q in qs.quests if q.get("id") in qs.completed]
+        return self.ask("close", "Quests", [], lines or ["No quests yet. Seek a Keeper in town."])
+
+    def do_companions(self, _):
+        who = [a for a in self.game.actors if a.allegiance == "companion"]
+        return self.ask("close", "Who walks with you", [],
+                        [f"{a.name} ({max(0, a.hp)}/{a.max_hp})" for a in who] or ["No companions walk with you."])
+
+    def do_discoveries(self, _):
+        g, know = self.game, self.game.system("knowledge")
+        nodes = g.m["graph"]["nodes"]
+        lines = [f"{n.get('title', nid)}: {'understood' if nid in know.learned else 'known'}"
+                 for nid, n in sorted(nodes.items()) if nid in know.learned or nid in know.known]
+        return self.ask("close", f"Notes met: {len(lines)} of {len(nodes)}", [], lines or ["None yet."])
+
+    def do_grave(self, _):
+        g = self.game
+        g.log(g._graves.get((g.player.x, g.player.y)) or "No grave marker here.")
+
+    def do_log(self, _):
+        return self.ask("close", "What has happened", [], self.game.messages[-60:])
+
+    # ---- one conversation surface for every creature, as in play.py
+    def do_talk(self, _):
+        g, p = self.game, self.game.player
+        if g.commune_landmark() is not None or g.commune() is not None:
+            return None
+        who = next((a for d in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1))
+                    for a in [g.actor_at(p.x + d[0], p.y + d[1])] if a is not None), None)
+        if who is None:
+            return None
+        line = g._weave_note(who.source, salt="talk") if who.source else ""
+        self.talk = dict(who=who, said=[f'"{line}"' if line else "It regards you."])
+        return self.speech()
+
+    def speech(self):
+        g, t = self.game, self.talk
+        if self.parley is not None:
+            pl = self.parley
+            opts = (["Part ways; it goes free", "Walk with me"] if pl.outcome == "swayed" else list(MOVES))
+            return self.ask("talk", t["who"].name, opts,
+                            t["said"][-7:] + [f"({pl.temperament}; mood {pl.disposition:+d} of {pl.goal})"])
+        topics = [lbl for lbl, _ in (g.dialogue_topics(t["who"].source) if t["who"].source else [])]
+        return self.ask("talk", t["who"].name, list(TALK) + topics, t["said"][-7:])
+
+    def converse(self, arg):
+        g, t = self.game, self.talk
+        who, said, pl = t["who"], t["said"], self.parley
+        if pl is not None:
+            if pl.outcome == "swayed":
+                g.log(pl.resolve(g, who, recruit=(arg == 1)))
+                return self.part()
+            i = self.chosen(arg, MOVES)
+            if i is None:
+                return self.part()
+            said += [f"> {MOVES[i]}", pl.hear(g, who, MOVES[i])]
+            if pl.outcome is None:
+                said.append(f'"{pl.speak(g, who)}"')
+            elif pl.outcome != "swayed":
+                g.log(pl.resolve(g, who))
+                return self.part()
+            return self.speech()
+        topics = g.dialogue_topics(who.source) if who.source else []
+        i = self.chosen(arg, list(TALK) + topics)
+        if i is None:
+            return self.part()
+        if i >= len(TALK):
+            said += [f"> {topics[i - len(TALK)][0].lower()}", topics[i - len(TALK)][1]]
+            return self.speech()
+        said.append(f"> {TALK[i].lower()}")
+        n = len(g.messages)
+        if i == 0:
+            line = g._weave_note(who.source, salt=f"speak:{g.turn}:{len(said)}") if who.source else ""
+            said.append(f'"{line}"' if line else "It says nothing you can hold.")
+        elif i == 1:
+            said.append((g._note_history(who.source, salt=f"talk:{len(said)}") if who.source else "")
+                        or "It has no past you can read.")
+        elif i == 2:
+            g.becalm(who)
+            said += g.messages[n:] or ["It has no need of your matter."]
+        elif i == 3:
+            g.confide(who)
+            said += g.messages[n:] or ["It has no secret to trade."]
+        elif who.allegiance == "monster" and not who.is_boss and not getattr(who, "_enraged", False):
+            self.parley = Parley(g, who)
+            said.append(f'"{self.parley.speak(g, who)}"')
+        else:
+            said.append("It will not hear you." if who.allegiance == "monster" else "It is not at war with you.")
+        return self.speech()
+
+    def part(self):
+        self.talk = self.parley = None
+        self.game.wait()         # the exchange costs the turn
+        return None
+
+    def reply(self, body: dict) -> dict:
+        with self.lock:
+            self.verb = str(body.get("do") or "")
+            out = self.act(self.verb, body.get("arg")) if self.verb else {}
+            if body.get("hello"):
+                self.heard, self.last = max(0, len(self.game.messages) - 3), ""
+            out["state"] = self.state()
+            if body.get("realm") != out["state"]["realm"] or body.get("do") == "new":
+                out["realm"] = self.realm()
+            if body.get("hello"):
+                out["keys"] = [[" ".join(k), d, label] for k, label, d, _shown in play.KEY_TABLE]
+            return out
+
+
+def handler(session: Session, port: int):
+    hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def send(self, code, body: bytes, kind="text/plain"):
+            self.send_response(code)
+            self.send_header("Content-Type", f"{kind}; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def ours(self) -> bool:
+            # no other site may read the notes or steer the game through your browser
+            origin = self.headers.get("Origin")
+            return self.headers.get("Host") in hosts and (origin is None or origin.split("//")[-1] in hosts)
+
+        def do_GET(self):
+            name, kind = FILES.get(self.path.split("?")[0], (None, None))
+            if not self.ours() or name is None:
+                return self.send(404 if self.ours() else 403, b"no")
+            self.send(200, (HERE / name).read_bytes(), kind)
+
+        def do_POST(self):
+            n = self.headers.get("Content-Length") or ""
+            n = int(n) if re.fullmatch("[0-9]{1,4}", n) else 0
+            if not self.ours() or self.path != "/act" or not 0 < n < 4096 \
+                    or self.headers.get("Content-Type") != "application/json":
+                self.close_connection = True
+                return self.send(403, b"no")
+            try:
+                body = json.loads(self.rfile.read(n))
+                assert isinstance(body, dict)
+            except (ValueError, AssertionError):
+                return self.send(400, b"no")
+            self.send(200, json.dumps(session.reply(body)).encode(), "application/json")
+
+        def log_message(self, *_):
+            pass
+
+    return Handler
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Play a baked vaultcrawl world in a browser.")
+    ap.add_argument("world", help="path to world.json")
+    ap.add_argument("--vault", help="the notes themselves, for the words on the floors "
+                                    "(default: the folder the world was baked from)")
+    ap.add_argument("--brain", default="exploiter", help="starting kit, and who plays when you dream")
+    ap.add_argument("--port", type=int, default=8137)
+    ap.add_argument("--no-chronicle", action="store_true", help="forget earlier runs, and record nothing")
+    ap.add_argument("--no-open", action="store_true", help="do not open a browser")
+    a = ap.parse_args(argv)
+    session = Session(a.world, a.vault, a.brain, not a.no_chronicle)
+    server = ThreadingHTTPServer(("127.0.0.1", a.port), handler(session, a.port))
+    server.daemon_threads = True
+    url = f"http://127.0.0.1:{a.port}/"
+    print(f"{session.game.m['bible']['worldName']} is open at {url}  (Ctrl-C to leave)")
+    if not a.no_open:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        with session.lock:
+            session.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

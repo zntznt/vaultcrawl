@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vaultcrawl</title>
+<style>
+  /* Everything here lies on your desk. Paper is for reading, brass is for pressing. Two screen pixels to one drawn pixel. */
+  html,body{margin:0;height:100%;background:#05080c;overflow:hidden}
+  body{font:20px/26px Vault,Georgia,serif;-webkit-font-smoothing:none;color:#1a1016}
+  #c{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;cursor:none;clip-path:circle(75%);transition:clip-path .45s ease-in-out} #c.back{cursor:auto}
+  .ui{position:fixed;pointer-events:none;transition:opacity .45s} .dark .ui{opacity:0!important} .dark #c{clip-path:circle(0)}
+  .ui *,#menu *,.ui,#menu{image-rendering:pixelated} button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-font-smoothing:none} strong,b,h2,h3{font-weight:400} i,em{font-style:normal}
+  /* words said over the world, outlined like the sprites are */
+  #place,#log,#hint,#kit,.way span,.slot span,.sparks span,#hp{color:#f6ebc8;text-shadow:2px 0 #0a0d16,-2px 0 #0a0d16,0 2px #0a0d16,0 -2px #0a0d16,2px 2px #0a0d16,-2px 2px #0a0d16,2px -2px #0a0d16,-2px -2px #0a0d16}
+  /* paper */
+  .chip,#can p,.tag,.foe,#tip,#lesson,#menu{box-sizing:border-box;border:12px solid;border-image:var(--card) 6 6 6 6 fill/12px repeat;border-image-repeat:round}
+  #tip,#lesson,.chip.hot,.chip.art,.chip.safe{border-image-source:var(--lit)} .chip,#can p{border-image-source:var(--slip)} #menu{border-image-source:var(--page)}
+
+  #place{left:0;right:0;top:15vh;text-align:center;opacity:0;transition:opacity 1.4s} #place.on{opacity:1}
+  #place b{display:block;font-size:60px;line-height:66px} #place i{display:block;margin-top:10px;color:#dcc99c}
+  #kit{right:32px;top:26px;text-align:right;white-space:pre;color:#dcc99c}
+
+  /* the tag tied to your errand, and a compass */
+  #goal{left:0;right:0;top:0;display:flex;flex-direction:column;align-items:center;gap:0}
+  .tag{display:flex;align-items:center;gap:4px;padding:8px 8px 0;margin-top:-14px} .tag span{margin-left:6px} .tag canvas+span{margin-left:10px}
+  .way{display:flex;align-items:center;gap:8px;margin-top:-4px} .way span{color:#ffd978}
+
+  /* index cards, one for each creature that is up */
+  #foes{right:28px;top:76px;width:300px;display:grid;gap:10px}
+  .foe{position:relative;display:grid;grid-template-columns:72px 1fr;gap:4px 12px;padding:2px 2px 0} .foe .who{padding-top:2px} .foe strong,.foe small{display:block;font-size:20px;line-height:22px} .foe small{color:#643c29}
+  .foe::before{content:"";position:absolute;left:50%;top:-16px;width:12px;height:12px;background:#4d5b6c;box-shadow:0 0 0 2px #1a1016,inset 4px 4px #7f8f9a} .foe.wind::before{background:#a94432;box-shadow:0 0 0 2px #1a1016,inset 4px 4px #de7543} .foe.open::before{background:#36694a;box-shadow:0 0 0 2px #1a1016,inset 4px 4px #7dbb6a}
+  .photo{box-shadow:0 0 0 2px #f6ebc8,0 0 0 4px #84705f} .foe p{grid-column:1/-1;margin:2px 0 0} .foe.wind p{color:#8a1f14} .foe.open p{color:#1f5a34}
+  .hp{height:6px;margin-top:6px;border:2px solid #1a1016;background:#b59e79} .hp s{display:block;height:100%;background:#a94432}
+  .how{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 14px;border-top:2px solid #a9443288;padding-top:8px} .how figure{margin:0;pointer-events:auto;cursor:help} .how canvas{display:block} .how figcaption{text-align:center;line-height:22px}
+
+  /* the desk */
+  #deck{left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center} #hint{min-height:26px;margin-bottom:4px;text-align:center}
+  #can{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 6px;max-width:min(1060px,92vw);margin-bottom:14px} #can p{margin:0;border-width:10px;line-height:22px} #can .warn{color:#8a1f14;border-image-source:var(--lit)} #can small{font-size:20px;color:#643c29}
+  .chip{display:inline-block;pointer-events:auto;border-width:10px;line-height:22px;text-align:left} .chip:hover{transform:translateY(-2px)} .chip:active{transform:translateY(2px)} .chip.hot{color:#17492a} .chip.art{color:#4a2470} .chip.bad{color:#8a1f14}
+  kbd{display:inline-block;min-width:10px;padding:0 5px;margin-right:6px;font:20px/20px Vault,Georgia,serif;text-align:center;color:#ffd978;background:#1a1016;box-shadow:0 -2px #1a1016,0 2px #6b421d} .chip.safe kbd{margin:0}
+  #bar{width:100%;height:112px;box-sizing:border-box;display:flex;justify-content:center;gap:18px;background:var(--desk) 0 0/2800px 112px repeat-x} .group{display:flex;gap:2px}
+  .slot{position:relative;width:70px;height:104px;margin-top:-8px;pointer-events:auto;display:block;text-align:center} .slot>i{position:absolute;left:3px;top:0;width:64px;height:66px;background:var(--koff) 0 0/64px 66px;display:block} .slot>i canvas{position:absolute;left:32px;top:36px;transform:translate(-50%,-50%);opacity:.3}
+  .slot span{position:absolute;left:-6px;right:-6px;top:76px;color:#a8947f} .slot span canvas{position:static;display:inline-block;transform:none;vertical-align:-6px;margin-right:6px;opacity:1} .slot kbd{position:absolute;left:35px;top:50px;transform:translateX(-50%);z-index:1;margin:0;box-shadow:0 0 0 2px #0a0d16,0 4px #0a0d16;background:#442821;line-height:18px;opacity:.6;white-space:nowrap} .slot b{position:absolute;right:-8px;top:-14px;z-index:1;padding:0 6px;line-height:24px;color:#17492a;background:#f3e4b6;box-shadow:0 0 0 2px #1a1016} .slot b:empty{display:none}
+  .slot[hidden]{display:none} .slot.on>i{background-image:var(--kup)} .slot.on>i canvas{top:26px;opacity:1} .slot.on span{color:#f6ebc8} .slot.on kbd{opacity:1} .slot.on:hover>i{filter:brightness(1.25)}
+  .slot.hot>i{background-image:var(--klit);filter:drop-shadow(0 0 8px var(--c))} .slot.on:active>i{background-image:var(--kdown)} .slot.on:active>i canvas{top:34px} .slot.no{animation:no .3s steps(4)} @keyframes no{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+  .sparks{pointer-events:auto;display:flex;flex-direction:column;align-items:center;height:104px;margin:0 10px 0 0;cursor:help} .sparks canvas{margin-top:2px} .sparks span{margin-top:6px;color:#dcc99c} .sparks.hit canvas,#boons .hit canvas{animation:hit .5s steps(5)} @keyframes hit{0%{filter:brightness(2.4);transform:translateY(-10px)}}
+  #life{left:18px;bottom:6px;z-index:1;display:flex;align-items:flex-end;pointer-events:auto;cursor:help} #wax canvas{display:block} #wax{filter:drop-shadow(0 0 18px #ff9a3a66)} #hp{margin:0 0 14px 2px;font-size:30px;line-height:32px;white-space:nowrap} #life.low #hp{color:#ff8a5a}
+  #boons{right:22px;bottom:34px;z-index:1;width:calc(50vw - 480px);display:flex;justify-content:flex-end;align-items:flex-end;gap:6px} #boons div{position:relative;flex:0 1 auto;min-width:0;display:flex;align-items:flex-end;pointer-events:auto;cursor:help} #boons div:hover{z-index:2;transform:translateY(-4px)} #boons canvas{display:block;flex:none;filter:drop-shadow(0 4px 0 #1a101699)}
+  #boons b{position:absolute;left:0;bottom:-26px;padding:0 5px;line-height:20px;background:#d5c194;box-shadow:0 0 0 2px #1a1016} #boons b:empty{display:none}
+  #boons .got{animation:got 1.3s cubic-bezier(.2,.8,.2,1);z-index:3} @keyframes got{0%{filter:brightness(2.4) drop-shadow(0 0 6px #ffd978);transform:translate(-36vw,-44vh) scale(3)}45%{filter:brightness(1.15) drop-shadow(0 0 4px #ffb347);transform:translate(-36vw,-44vh) scale(3)}}
+  #log{left:32px;bottom:222px;max-width:min(400px,26vw)} #log p{margin:0 0 2px;transition:opacity 1.5s} #log .soft{color:#b59e79}
+
+  #tip{z-index:3;width:max-content;max-width:390px;opacity:0;transition:opacity .15s;line-height:24px} #tip b{display:block;color:#8a3a14}
+  #lesson{left:28px;top:27vh;width:350px;opacity:0;transition:opacity .35s} #lesson.on{opacity:1;pointer-events:auto} #lesson strong{display:block;font-size:30px;line-height:32px;color:#8a3a14} #lesson p{margin:8px 0 12px} #lesson button,#menu>button{padding:3px 12px;background:#1a1016;color:#ffd978;box-shadow:0 4px #6b421d} #lesson button:active{transform:translateY(4px);box-shadow:none}
+
+  /* nothing is up, and you are walking: the desk slides away */
+  #bar{transition:margin .7s ease-in-out} #life,#boons,#goal{transition:transform .7s ease-in-out,opacity .45s} #kit{transition:opacity .7s}
+  .quiet #bar{margin-bottom:-124px} .quiet :is(#life,#boons){transform:translateY(200px)} .quiet #goal{transform:translateY(-120px)} .quiet #kit{opacity:0} .quiet .chip.far{display:none}
+
+  /* the notebook, opened */
+  #menu{z-index:2;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,90vw);max-height:80vh;overflow:auto;padding:12px 20px 14px 58px;border-image-slice:6;background:var(--wire) 0 0/36px 28px repeat-y local,#dfcda0;background-clip:padding-box;scrollbar-color:#84705f #0000} #menu[hidden]{display:none}
+  body:has(#menu:not([hidden])) :is(#lesson,#foes,#goal,#kit,#log,#can,#hint,#tip,#place){opacity:0!important}
+  #menu h2{margin:0 0 10px;font-size:40px;line-height:44px;color:#5a2414} #menu h3{margin:14px 0 6px;font-size:30px;line-height:32px;color:#5a2414} #menu p{margin:0 0 6px;white-space:pre-wrap} #menu .mine{color:#643c29} #menu strong{color:#8a3a14}
+  #menu>button{display:block;width:100%;margin:8px 0 0;text-align:left} #menu>button:hover,#menu>button:focus{background:#442821;outline:2px solid #dca03a} #menu>button::before{content:attr(data-n);display:inline-block;width:22px;color:#dca03a} #menu .quiet{color:#dcc99c} #menu p.quiet{color:#643c29}
+  #menu.wide{width:min(1180px,96vw);max-height:96vh} #menu .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 40px} #menu .els p{margin:0;line-height:24px} #menu .near .keys{flex-basis:26px} #menu .row{display:flex;gap:12px;margin:0 0 6px;line-height:24px} #menu .keys{flex:0 0 116px;white-space:nowrap;text-align:right} #menu .keys kbd{margin:0 0 0 4px} #menu .els i{display:inline-block;width:14px;height:14px;margin-right:10px;box-shadow:0 0 0 2px #1a1016} #menu .more{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+  @media(max-width:1320px){#bar{justify-content:flex-start;padding-left:176px;gap:8px} .slot{width:62px} .slot span{left:-10px;right:-10px} .sparks{margin:0} #boons{left:950px;right:12px;width:auto;justify-content:flex-start} #hp{position:absolute;left:0;bottom:-10px;width:96px;text-align:center;font-size:20px} #kit{display:none} #place b{font-size:40px;line-height:46px} #can{margin-left:100px} #goal{right:320px;left:20px} #lesson{top:136px}}
+  @media(max-height:800px){.foe:nth-child(n+2) .how,.foe:nth-child(n+3){display:none}}
+  @media(max-width:760px){#menu .cols{grid-template-columns:1fr}}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<body class="dark">
+<canvas id="c" aria-label="A walkable world made from the notes of a vault"></canvas>
+<div id="goal" class="ui"></div>
+<div id="place" class="ui" aria-live="polite"></div>
+<div id="tip" class="ui"></div>
+<div id="kit" class="ui" style="pointer-events:auto" data-name="Weather, matter and place" data-tip="Every kind of country has one rule of its own, written here. The weather changes how the ground takes fire, water and charge. Matter is scrap: a fabricator turns it into sigils."></div>
+<div id="foes" class="ui"></div>
+<div id="lesson" class="ui" aria-live="polite"></div>
+<div id="deck" class="ui"><div id="hint" aria-live="polite"></div><div id="can"></div><div id="bar"></div></div>
+<div id="life" class="ui" data-name="Your life" data-tip="The candle burns down as you are hurt. Red wax is what you lose if you stay where you are."><div id="wax"></div><b id="hp"></b></div>
+<div id="boons" class="ui"></div>
+<div id="log" class="ui" aria-live="polite"></div>
+<div id="menu" role="dialog" aria-modal="true" hidden></div>
+<script src="art.js"></script>
+<script src="lands.js"></script>
+<script src="shaders.js"></script>
+<script src="desk.js"></script>
+<script src="hud.js"></script>
+<script>
+  fetch("/act", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"hello":1}' })
+    .then(r => r.json()).then(r => { window.FIRST = r; const s = document.createElement("script"); s.src = "game.js"; document.body.append(s); })
+    .catch(() => { document.body.className = ""; document.getElementById("log").textContent = "Start this with: python3 -m web.serve your-world.json"; });
+</script>
+</html>

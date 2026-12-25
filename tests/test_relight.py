@@ -1,0 +1,311 @@
+"""The relighting game: what it promises the player, held to by playing it."""
+import random
+import shutil
+from pathlib import Path
+
+import pytest
+
+from runtime.play import bfs_step
+from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, ORTH, PLAIN, Law, add, forecast, survivable
+from web.relight import BOONS, LAND, boon_line, gap
+from web.serve import Session
+
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+
+
+@pytest.fixture
+def play(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))      # deaths leave graves; not in the player's real home
+
+    def start(name="world", hall=False):
+        s = Session(str(shutil.copy(EXAMPLES / f"{name}.json", tmp_path)), None, "exploiter", False)
+        if not hall:                               # through the first door, which never leads anywhere empty
+            s.game._go(LAND + s.game.m["first"][0])
+        return s
+    return start
+
+
+def safe(g, at):
+    """Would ending this turn here leave you untouched, with a way through the rest of it?"""
+    full, ahead = {(a.x, a.y) for a in g.actors}, g.ahead()
+    return at not in full and not (ahead and ahead[0].get(at, (0,))[0]) and survivable(
+        at, ahead[1:], lambda c: g.level.walkable(*c) and c not in full)
+
+
+def reader(s, rng):
+    """Only ever do what the ground says is safe. Strike what is near, rest where it is lit, walk toward the dark."""
+    g, p = s.game, s.game.player
+    me = (p.x, p.y)
+    foes = sorted((a for a in g.actors if getattr(a, "awake", False) and gap((a.x, a.y), me) <= 8),
+                  key=lambda a: (gap((a.x, a.y), me), a.hp))
+    if not safe(g, me):
+        outs = [d for d in ORTH if g.level.walkable(me[0] + d[0], me[1] + d[1]) and safe(g, (me[0] + d[0], me[1] + d[1]))]
+        return g.try_move(*rng.choice(outs)) if outs else g.wait()
+    if foes:
+        a = foes[0]
+        if gap((a.x, a.y), me) == 1:
+            return g.try_move(a.x - me[0], a.y - me[1])
+        d = bfs_step(g.level, me, (a.x, a.y))
+        return g.try_move(*d) if d and safe(g, (me[0] + d[0], me[1] + d[1])) else g.wait()
+    if g.marks or p.hp < p.max_hp and me in g._town_tiles and g._on_surface():
+        return g.wait()
+    to = g._gates.get(me)
+    if to and not g._on_surface() and g.current_z == -1 and to.startswith(LAND) and not any(a.is_boss for a in g.actors):
+        return g.ascend()
+    if to in g.doors and g.lamps()[to][0] >= g.lamps()[to][1] and not any(n in g.lit for n, r in g.hearts.items() if r == to):
+        return g.descend()
+    return s.do_explore(None)
+
+
+@pytest.mark.parametrize("name", ["world", "world_mega"])
+def test_the_ground_never_lies_and_never_traps_you(play, name):
+    """Play whole runs doing only what the marks say is safe. No mark ever lands, no position is ever lost,
+    and what goes off is exactly what was shown the turn before."""
+    s = play(name, hall=True)
+    g, rng, won, booms = s.game, random.Random(1), 0, 0
+    for _ in range(2):
+        while g.alive and not g.won and g.turn < 1500:
+            due, turn, level = (g.ahead() or [{}])[0], g.turn, g.level
+            assert g.fair()
+            reader(s, rng)
+            if g.turn == turn:
+                g.wait()
+            for f in g.fx:
+                if f["t"] == "boom" and g.turn == turn + 1 and g.level is level:
+                    booms += 1
+                    assert {tuple(t[:2]) for t in f["tiles"]} <= due.keys()
+                    assert all(due[t[0], t[1]][0] == t[2] for t in f["tiles"])
+                assert not (f["t"] == "hit" and f["b"] == g.player._tag)
+            g.fx = []
+        won += g.won
+        s.new()
+        g = s.game
+    assert won and booms > 8
+
+
+def test_each_art_moves_the_marks_and_costs_a_spark(play):
+    g = play().game
+    foe = next(iter(g.holders.values()))
+    g.actors[:] = [foe]
+    p, g.relit = g.player, 99
+    x, y = p.x, p.y = next((x, y) for y in range(3, g.level.h - 3) for x in range(3, g.level.w - 3)
+                           if all(g.level.walkable(x + i, y + j) for i in range(-3, 4) for j in range(-2, 3)))
+    foe.x, foe.y, foe.awake, foe._staggered, foe.hp, foe.max_hp = x + 2, y, True, 99, 500, 500
+    g._eyes, g.ground = {(x + 2, y)}, g.level
+
+    def after(name, *marks, way=None):
+        p.x, p.y, foe.x, foe.y, g.marks, g.sparks, was = x, y, x + 2, y, {}, 2, foe.hp
+        for tile, fuse in marks:
+            add(g.marks, tile, 2, 5, fuse)
+        assert g.art(name, way) and g.sparks == 1
+        return was - foe.hp
+    assert after("Phase", ((x, y), 1)) == 5 and (p.x, p.y) == (x + 2, y)
+    assert after("Rally", ((x + 2, y), 3)) == 5
+    assert after("Ward", ((x - 2, y), 1), ((x, y), 1)) == 5
+    assert after("Recall", ((x + 1, y), 1), way=(1, 0)) == 5
+    after("Rally", ((x + 2, y), 3))
+    assert after("Echo") == 5
+    g.sparks = 0
+    assert not g.art("Echo")
+
+
+def test_the_first_moves_teach_the_game(play):
+    s = play("world_v2", hall=True)
+    g, rng, seen = s.game, random.Random(0), {}
+    for _ in range(40):
+        reader(s, rng)
+        for f in g.fx:
+            seen.setdefault(f["t"], g.turn)
+        g.fx = []
+        if "relit" in seen:
+            break
+    assert seen["wake"] <= seen["relit"] <= 25 and sum(g.boons.values()) == 1
+
+
+def test_a_felled_foe_gives_its_room_back(play):
+    s = play()
+    g = s.game
+    note, foe = sorted(g.holders.items())[0]
+    room = set(g._room(note))
+    assert note not in g.lit and not room & g._town_tiles
+    g.player.hp = 5
+    g.kill(foe, "test")
+    assert note in g.lit and room <= g._town_tiles and g.player.hp > 5
+    home = next(f for f in g.fx if f["t"] == "relit")
+    assert home["note"] == note and g.boons[home["got"]] == home["copies"]
+    assert s.state()["score"] == 1
+
+
+def test_talking_one_round_counts_too(play):
+    g = play().game
+    note, foe = sorted(g.holders.items())[0]
+    foe.allegiance = "companion"
+    g.wait()
+    assert note in g.lit
+
+
+def test_a_way_down_stays_shut_until_its_lamps_burn(play):
+    s = play()
+    g = s.game
+    rid, (have, need) = next((r, v) for r, v in sorted(g.lamps().items()) if r != g.last_region and v[1])
+    g.player.x, g.player.y = g.doors[rid]
+    assert have < need and not g.descend() and g._on_surface()
+    for foe in list(g.holders.values()):
+        g.kill(foe, "test")
+    assert any(f["t"] == "open" for f in g.fx)
+    g.player.x, g.player.y = g.doors[rid]
+    assert g.descend() and not g._on_surface()
+    boss = next(a for a in g.actors if a.is_boss)
+    at = (boss.x, boss.y)
+    g.kill(boss, "test")
+    assert g._gates[at] == LAND + rid and any(g.hearts[n] == rid for n in g.lit if n in g.hearts)
+
+
+def test_every_centerpiece_gives_something_and_says_what():
+    from web.about import SUBJECTS
+    from web.relight import ROLE
+    assert set(SUBJECTS) | set(ROLE.values()) == set(BOONS)
+    assert all("{" not in boon_line(k, 2) for k in BOONS)
+
+
+def test_every_power_does_what_it_says_to_the_ground(play):
+    """Each power alone, in an open room with one foe, read off the marks it leaves."""
+    g = play().game
+    foe, p, note = next(iter(g.holders.values())), g.player, next(iter(g.holders))
+    x, y = next((x, y) for y in range(5, g.level.h - 5) for x in range(5, g.level.w - 5)
+                if all(g.level.walkable(x + i, y + j) for i in range(-2, 5) for j in range(-2, 3)))
+    g._eyes, g.ground, at = {(x + 1, y)}, g.level, (x + 1, y)
+
+    def reset(kind, copies=1, **on_foe):
+        p.x, p.y, p.hp = x, y, 20
+        g.actors[:] = [foe]
+        foe.x, foe.y, foe.hp, foe.max_hp, foe.awake, foe.coated, foe.wind, foe.open = *at, 500, 500, True, True, None, 0
+        for k, v in on_foe.items():
+            setattr(foe, k, v)
+        g.marks, g.sown, g.signed, g.law, g.run, g.stepped = {}, [], {}, PLAIN, 0, False
+        g.boons.clear()
+        g.boons[kind] = copies
+
+    def ground():
+        g._reap()
+        return {c: m[0] for c, m in g.marks.items()}
+
+    def only(e, n):
+        return tuple(n * (i == e) for i in range(6))
+
+    def blow(kind, run=0, stepped=False, **on_foe):
+        reset(kind, **on_foe)
+        g.run, g.stepped = run, stepped
+        g._blow(foe)
+        return ground()
+    reset("sword")
+    g._blow(foe)
+    assert foe.hp == 495 and not ground()
+    assert blow("jar") == {at: only(CHARGE, 2)}
+    assert not blow("gramophone") and blow("gramophone", stepped=True) == {at: only(LIGHT, 2)}
+    assert blow("paints", coated=False) == {at: only(ACID, 3)} and not blow("paints")
+    assert not blow("railway") and blow("railway", run=3) == {(x + k, y): only(FIRE, 3) for k in range(1, 5)}
+    assert not blow("mast") and len(blow("mast", awake=False)) == 8 and (x, y) not in g.marks
+    assert not blow("drawers") and blow("drawers", open=1) == {at: only(FIRE, 3)}
+
+    reset("drawers", open=1)                       # fire is there, water would undo it, so it lays charge
+    add(g.marks, at, FIRE, 2, 1)
+    g._blow(foe)
+    assert ground() == {at: (2, 0, 3, 0, 0, 0)}
+    reset("wartable", wind=[(x + 2, y), (x + 3, y)])
+    add(g.marks, (x + 2, y), ICE, 4, 2)
+    add(g.marks, (x + 3, y), ICE, 4, 2)
+    g._blow(foe)
+    assert ground() == {at: only(ICE, 4), (x + 3, y): only(ICE, 4)}
+
+    def slip(kind):
+        reset(kind)
+        g.at = (x, y)
+        g._slip(foe, (only(ICE, 4), 1, 0))
+        return ground()
+    assert slip("mirror") == {at: only(ICE, 5)} and slip("rocket") == {at: only(FIRE, 4)}
+    assert not slip("mannequin") and p.hp == 21
+    reset("scales")
+    g._wound(foe, 3)
+    assert p.hp == 17 and ground() == {at: only(ACID, 5)}
+    reset("mech")
+    g._wound(foe, 3)
+    assert p.hp == 18
+    reset("sword")
+    g._wound(None, 999)
+    assert p.hp == 20 - p.max_hp // 3              # no single blast is the end of you
+    reset("rack")
+    g.spare = 1
+    add(g.marks, (x + 1, y), FIRE, 4, 3)
+    p.hp = 5
+    g._wound(foe, 99)
+    assert g.alive and p.hp == 10 and not g.marks
+    reset("board")
+    g.boons["jar"], g.lit = 1, set(range(12))
+    g._blow(foe)
+    assert ground() == {at: only(CHARGE, 4)}
+    g.lit = set()
+
+    g.country = lambda at=None: ""               # plain ground: every real place adds a rule of its own
+    for kind, law in dict(stove=Law(fire=1), hourglass=Law(cold=1), paints=Law(splash=1), assembler=Law(kinds=1)).items():
+        reset(kind)
+        g._legislate()
+        assert g.law == law
+    reset("desk")
+    g.blasts, g.loops, booms = 2, 0, 0
+    add(g.marks, (x + 3, y), CHARGE, 2, 1)
+    for _ in range(4):
+        g.fx = []
+        g._tick()
+        g._reap()
+        booms += any(f["t"] == "boom" for f in g.fx)
+    assert booms == 2                              # the third blast, and once more
+    reset("shatter", hp=1)
+    g._blow(foe)
+    assert len(ground()) == 7 and set(g.marks.values()) == {(only(ICE, 2), 1, 0)}
+
+
+def test_no_power_goes_off_where_you_stand(play):
+    g = play().game
+    p, g.ground = g.player, g.level
+    g.actors.clear()
+    p.x, p.y = x, y = next((x, y) for y in range(3, g.level.h - 3) for x in range(3, g.level.w - 3)
+                           if all(g.level.walkable(x + i, y + j) for i in range(-2, 3) for j in range(-2, 3)))
+    g._sow("jar", ((x, y), CHARGE, 3), ((x + 1, y), CHARGE, 3))
+    g._sow("paints", ((x + 1, y + 1), ACID, 3))    # its splash would reach you
+    g._reap()
+    assert set(g.marks) == {(x + 1, y)}
+
+
+def test_the_law_changes_the_habits():
+    ice = {(0, 0): ((0, 0, 1, 1, 0, 0), 1, 0)}
+    assert [bool(g) for g in forecast(ice, set())] == [False, True]
+    assert [bool(g) for g in forecast(ice, set(), Law(cold=1))] == [False, False, True]
+    fire = {(0, 0): ((1, 0, 0, 0, 0, 0), 1, 0), (2, 0): ((0, 0, 1, 0, 0, 0), 5, 0)}
+    assert len(forecast(fire, set())) == 5 and len(forecast(fire, set(), Law(fire=1))) == 1
+    acid = {(0, 0): ((0, 0, 0, 0, 1, 0), 1, 0)}
+    assert len(forecast(acid, set())[0]) == 5 and len(forecast(acid, set(), Law(splash=1))[0]) == 9
+    three = {(0, 0): ((1, 0, 1, 1, 0, 0), 1, 9)}
+    assert forecast(three, set())[0][0, 0][0] == 9 and forecast(three, set(), Law(kinds=1))[0][0, 0][0] == 12
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_no_stack_of_powers_breaks_the_promise(play, seed):
+    """Hold a dozen powers at once, picked at random: the ground still never lies and never closes."""
+    s = play("world_mega")
+    g, rng = s.game, random.Random(seed)
+    for kind in rng.choices(sorted(BOONS.keys() - {"bench"}), k=12):
+        g._grant(kind, 1)
+    while g.alive and not g.won and g.turn < 400:
+        due, turn, level = (g.ahead() or [{}])[0], g.turn, g.level
+        assert g.fair()
+        reader(s, rng)
+        if g.turn == turn:
+            g.wait()
+        for f in g.fx:
+            if f["t"] == "boom" and g.turn == turn + 1 and g.level is level:
+                assert max(t[2] for t in f["tiles"]) < 2000      # a dozen powers add up, but nothing doubles
+                assert all(due[t[0], t[1]][0] == t[2] for t in f["tiles"])
+            assert not (f["t"] == "hit" and f["b"] == g.player._tag)
+        g.fx = []
+    assert g.alive and g.relit

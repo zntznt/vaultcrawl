@@ -41,6 +41,31 @@ def bfs_step(level, start, goal, avoid=None):
     return (cur[0] - start[0], cur[1] - start[1])
 
 
+def explore_step(game):
+    """One (dx, dy) toward the unseen tile that is nearest on foot, or None when there is
+    nothing left to reach.
+
+    This used to rank tiles by straight-line distance and start from the player's own tile.
+    Before the first turn nothing is marked seen, so that tile won at distance zero, the step
+    came back (0, 0), and `o` did nothing at all until you had moved by hand.
+    """
+    know = game.system("knowledge")
+    seen = know.seen.get(game.floor, set()) if know is not None else set()
+    start = (game.player.x, game.player.y)
+    first = {start: None}          # tile -> the opening step that leads to it
+    q = deque([start])
+    while q:
+        x, y = q.popleft()
+        if (x, y) != start and (x, y) not in seen:
+            return first[(x, y)]
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nxt = (x + dx, y + dy)
+            if nxt not in first and game.level.walkable(*nxt):
+                first[nxt] = first[(x, y)] or (dx, dy)
+                q.append(nxt)
+    return None
+
+
 def auto_play(game: Game, floors: int, max_turns: int = 500):
     """Drive the descent through the PLAYER'S BRAIN. Supports AgentAction and legacy (dx, dy)."""
     from .agent_action import AgentAction, dispatch as _dispatch
@@ -811,26 +836,10 @@ def interactive(game: Game) -> int:
         return _DIRKEYS.get(scr.getch())
 
     def autoexplore(scr):
-        """Autoexplore: BFS toward nearest fog edge. Stops on monsters, items, rooms, damage."""
-        know = game.system("knowledge")
-        if know is None:
-            game.try_move(1, 0)
-            return
-        seen = know.seen.get(game.floor, set())
-        px, py = game.player.x, game.player.y
-        # find nearest unseen floor tile within 20 tiles
-        best, bd = None, 999
-        for y in range(max(0, py - 20), min(game.level.h, py + 21)):
-            for x in range(max(0, px - 20), min(game.level.w, px + 21)):
-                if game.level.walkable(x, y) and (x, y) not in seen:
-                    d = max(abs(x - px), abs(y - py))
-                    if d < bd:
-                        best, bd = (x, y), d
-        if best is None:
+        """Autoexplore: one step toward the nearest unseen tile, on foot."""
+        step = explore_step(game)
+        if step is None:
             game.log("Nothing unexplored nearby.")
-            return
-        step = bfs_step(game.level, (px, py), best)
-        if step is None or step == (0, 0):
             return
         game.try_move(*step)
         draw(scr)

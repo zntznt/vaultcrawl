@@ -141,7 +141,9 @@ structure into personal flavor.
 | Tag (`#philosophy`) | Biome / enemy theme | `mapping.py` (`_TAG_BIOME_HINTS`) |
 | Community (Louvain cluster) | A **faction** + a **region** | `analyze.py` → `mapping.py` |
 | Cross-cluster link (bridge) | A faction **border** + its stance | `generate.py` (`_bible_inputs`) |
-| Orphan note (degree 0) | A **secret** (hidden room / lost artifact) | `mapping.py` |
+| Folder | A weak link: unlinked notes filed together become one place | `ingest.py` (`_file_away`) |
+| How a note is written (checkboxes, tables, code, quotes, questions, length), and its title, folder and tags where they name a subject | The **centerpiece** in its room (browser view) | `web/about.py` |
+| Orphan note (degree 0, alone in its folder) | A **secret** (hidden room / lost artifact) | `mapping.py` |
 | Open checkbox `- [ ]` | A **quest** | `mapping.py` |
 | Attachment `![[img]]` | **Loot** | `mapping.py` |
 | Stable per-note spread (`--mtime-activity` for edit recency) | Region **activity** (spawn density) | `mapping.py` |
@@ -214,7 +216,36 @@ python -m runtime.play examples/world.json --auto --floors 5   # headless demo (
 python -m runtime.play examples/world.json                     # interactive (needs a TTY)
 python -m runtime.play examples/world.json --descent           # interactive classic floors
 python -m runtime.play examples/world.json --debug             # + backtick debug menu
+python -m web.serve examples/world.json                        # the same game, drawn, in a browser
 ```
+
+**In the browser your vault is several worlds** (`web/worlds.py`, `web/ground.py`). You begin in a quiet
+hall where the doors are a book, a hedge, a furnace hatch, and each leads somewhere else entirely. The game
+knows only what every vault has: which notes link, how many, and how. Notes that hang together become one
+world, and the shape of their links is the shape of it. A chain is a long road, a hub is a town around a
+square, a knot is a maze with no sky, and notes nobody linked stand alone on a plain. Links between worlds are
+doors between them, so the hall is never the only way. About a quarter of the worlds hold nothing at all. How
+large, how deep and how dark are ranked within your own vault, so three notes make a game and so do fifteen
+hundred (`tests/test_any_vault.py` bakes eleven awkward vaults and walks through every door).
+
+Every house is larger inside than out, and some have a back door into another country. A plain has no edge: walk
+off one side and you walk in from the other. In each empty world lies one of six things to be instead of yourself
+(a lamp, an umbrella, long ears, an eye, very small, a horn), and `E` changes between those you have found. While
+nothing threatens you, the desk slides away and leaves you the place. Some things in there are not explained.
+
+**And it is its own game** (`web/relight.py`): every note's room has gone dark, held by
+the creature that note became. Fell it and the words fly home, the room lights, and it is safe ground
+for good; its centerpiece becomes a power you keep, and copies stack. Powers lay marks or bend
+the law of the ground, so they feed each other. Foes mark the ground, and the
+ground goes off on whoever is standing there: damage is all the power on a tile times the number of
+elements in it, each element has one habit (`web/marks.py`), and you can swap with a foe, or hurry,
+turn, slide and repeat the marks themselves. Each of the eight kinds of country looks its own way
+(`web/lands.js`), bends one rule of the ground, and has a machine standing in it that you work by walking into it
+(`web/places.py`). Every kind of creature has a figure of its own
+(`web/figures.py`), and a warden's fill the whole room. The page shows exactly what will happen, says what you
+can do from where you stand and what it would do (`web/hud.js`, drawn as things on your desk by `web/desk.js`), and no foe may
+do anything that leaves you without a way through. Lit rooms light the lamps around each way down; wardens
+wait below. The terminal game, the evals and the agent brain keep the engine's own rules.
 
 **The interactive UI** is colored and composed: the map sits in a framed viewport whose
 title names the exact place you stand in ("The Hall of 'Rust' · The Fevered
@@ -804,11 +835,16 @@ opposed to the flat "no creep" baseline everywhere else.
 - **Transformation, not transcription.** The prompts instruct the model to metaphorize —
   your tax note becomes ledger-golems, never a room labeled "Taxes." Tune `CONTENT_SYSTEM`.
 - **PII.** Real vaults hold real names and private journals. The `#nogame` / `#private`
-  opt-out tag (inline or frontmatter, nesting like `#private/journal` counts) is
+  opt-out tag (inline, or under `tags` in the frontmatter as a list or a plain
+  `tags: private`; nesting like `#private/journal` counts) is
   ENFORCED in `ingest.py`: a marked note contributes nothing — no graph node, no corpus
-  words, no seed — and even its title is scrubbed from every kept note's body, so
-  nothing of it reaches world.json or an LLM prompt. For real use with a real model,
-  still prefer a *local* one.
+  words, no seed. None of its text reaches world.json, an LLM prompt or the browser. Its *title*
+  is also scrubbed from the text, names and tags of the notes you kept, wherever it is written as
+  such. That part is best effort: a title run together with other words, inflected, half formatted
+  or misspelled can survive, and one of one or two letters is only taken out of links. A world
+  baked *before* you marked a note still holds it (as do its saved runs, and an `evolve` chronicle
+  made from it), so delete those yourself. For real use with a real model, still prefer a
+  *local* one.
 - **The corpus layer is transcription by design.** `manifest["corpus"]` carries word
   chains built from your notes' actual bodies, so world.json contains fragments of your
   own wording (that is the point of marginalia). Treat a baked world as private as the

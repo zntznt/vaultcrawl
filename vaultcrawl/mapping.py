@@ -362,6 +362,11 @@ def build_blueprint(vault: Vault, an: Analysis) -> dict:
                 "_src": {"title": notes[m].title, "excerpt": _excerpt(notes[m].body), "tags": tags},
             })
 
+    # a long chain of equals gives neighbouring depths almost the same weight: deeper is never weaker
+    floor = 1
+    for b in sorted(bosses, key=lambda b: b["depth"]):
+        b["tier"] = floor = max(floor, b["tier"])
+
     # --- items: notes carrying attachments become loot; ensure a floor of a few ---
     item_sources = [nid for nid in order if notes[nid].images]
     if len(item_sources) < min(5, n):
