@@ -204,6 +204,7 @@ function buildAtlas(bloom) {
       // stacked rows of varying width, shaded left to right: robes, posts, pots
       body(mx, y, widths, r, lo = .15, hi = .85) { widths.forEach((ww, j) => { for (let i = 0; i < ww; i++) { const t = ww < 2 ? .5 : i / (ww - 1);
         g.p(Math.round(mx - ww / 2) + i, y + j, ramp(r, lerp(hi, lo, t) - Math.abs(t - .3) * .2, i, j)); } }); },
+      again(name, dx = 0, dy = 0) { const s = S[name]; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = ((s.v + y) * ATLAS + s.u + x) * 4, X = x + dx, Y = y + dy, o = ((oy + Y) * ATLAS + ox + X) * 4; if (A[i + 3] && X >= 0 && Y >= 0 && X < w && Y < h) { A.copyWithin(o, i, i + 4); E.copyWithin(o, i, i + 4); } } },   // a drawing that is already there, to add to
       outline(c) { const add = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!g.has(x, y) && (g.has(x - 1, y) || g.has(x + 1, y) || g.has(x, y - 1) || g.has(x, y + 1))) add.push([x, y]); add.forEach(q => g.p(q[0], q[1], c)); },
     };
     draw(g);
@@ -461,7 +462,7 @@ function buildAtlas(bloom) {
     .forEach(([e, rows]) => make("sign" + e, 9, 9, g => { rows.split("|").forEach((r, y) => [...r].forEach((d, x) => d === "#" && g.r(1 + x, 1 + y, 1, 1, [255, 255, 255], 1))); g.outline([8, 6, 10]); }));
   for (let d = 0; d < 10; d++) make("n" + d, 12, 18, g => { FONT[16 + d].forEach((b, x) => { for (let y = 0; y < 8; y++) if (b >> y & 1) g.r(1 + x * 2, 1 + y * 2, 2, 2, [255, 255, 255], 1); }); g.outline([8, 6, 10]); });
   make("dot", 1, 1, g => g.p(0, 0, [255, 255, 255], 1));
-  furnishAtlas(make, tri); for (const more of MORE.sprites) more(make, tri, { dark, flame, hot });
+  furnishAtlas(make, tri); for (const more of MORE.sprites) more(make, tri, { dark, flame, hot, S });
   if (cy + rowH > ATLAS) throw Error("the atlas is full");
   return { A, E, S };
 }

@@ -234,7 +234,7 @@ function strike(f) { const a = find(f.a), b = find(f.b), [x, y] = b ? at(b) : [(
   if (b) b.flash = 1; if (b === me) { hurt = 1; shake = 5; burst(x, y, "", 9, [1, .25, .15]); return number(x, y, f.n, [1, .34, .22]); }
   const c = b?.tint || [1, .8, .5]; if (a === me) { stop = .05; shake = 4; } burst(x, y, b?.text || "", 14, c); flashes.push({ x, y, c, t: 0 }); number(x, y, f.n, [1, .92, .7]); }
 function fall(f) { const w = find(f.b); if (w === me) { hurt = 1; shake = 12; return burst(...at(me).slice(0, 2), S.world.replace(/\s/g, ""), 120, [1, .3, .2], 1.6); } if (!w) return; const [x, y] = at(w); who.splice(who.indexOf(w), 1); if (!seen[idx(w.x, w.y)]) return;
-  stop = .1; shake = 9; burst(x, y, w.text, w.boss ? 300 : 150, w.tint, 1.7); burst(x, y, "", 40, [1, .9, .6], 2); flashes.push({ x, y, c: [1, .85, .5], t: -.25 }); }
+  stop = .1; shake = 9; burst(x, y, w.text, w.boss ? 300 : 150, w.tint, 1.7); burst(x, y, "", 40, [1, .9, .6], 2); flashes.push({ x, y, c: [1, .85, .5], t: -.25 }); MORE.acts.die?.(f, w, x, y); }
 function mark(f) { const o = find(f.b); if (!o) return; const [x, y] = at(o); if (f.t === "hurt") { if (o === me) { hurt = Math.max(hurt, .45); burst(x, y, "", 5, [.6, 1, .3], .5); } if (seen[idx(o.x, o.y)]) number(x, y, f.n, [.7, 1, .4]); o.flash = .6; }
   else if (f.t === "mend") { if (f.n > 1) for (let i = 0; i < 9; i++) bit({ x: x + (Math.random() - .5) * 20, y, vh: 24, g: 0, life: 1, c: [.5, 1, .7], k: .8 }); }
   else if (f.t === "cast") cast(f.what.toLowerCase(), x, y, f.broke); else if (f.t === "forge") forging(f.what.toLowerCase(), x, y, f.tier);
@@ -445,7 +445,7 @@ function draw(dt) {
   const fl = s => .88 + .12 * vnoise(time * 7, s, 1) + .06 * Math.sin(time * 23 + s);
   heavens(light); light(mx + me.face * 7, my + 1, 15, 214, [1.0, .64, .30], (st.alive ? 1.5 : .25) * fl(1));
   if (mouse.on && !ask) light(ptr[0], ptr[1], 20, 78, [.95, .82, .58], .34);
-  for (const q of props) { const f = .85 + .15 * Math.sin(time * 1.3 + q.x); const off = q.dim && q.note && !home.has(q.note), turn = off ? 0 : Math.floor(time * 3 + q.x) % 12; spr(q.s === "globe" ? "globe" + turn : q.s, q.x, q.y, { m: 1, seed: 1, ...(off ? { c: [.30, .33, .46], k: 0 } : {}) }); if (off) continue; light(q.x, q.y + 4, 22, 168, q.light, f); extras(q, q.light); }
+  for (const q of props) { const f = .85 + .15 * Math.sin(time * 1.3 + q.x); const off = q.dim && q.note && !home.has(q.note), turn = off ? 0 : Math.floor(time * 3 + q.x) % 12; MORE.room?.(q, off, light); spr(q.s === "globe" ? "globe" + turn : q.s, q.x, q.y, { m: 1, seed: 1, ...(off ? { c: [.30, .33, .46], k: 0 } : {}) }); if (off) continue; light(q.x, q.y + 4, 22, 168, q.light, f); extras(q, q.light); }
   shaft = [0, 0, 0]; houses(light); things(light); marks(light);
   for (const l of lamps) { if (l.r && !home.has(l.r.a.id) && !home.has(l.r.b.id)) { spr("lamp", l.x, l.y, { c: [.34, .38, .52], k: 0 }); continue; } spr("lamp", l.x, l.y); light(l.x, l.y + 2, 28, 156, [1.0, .60, .24], 1.15 * fl(l.x)); }
   for (const s of scenery) { const dx = nigh(s.x - ux, LX), push = s.mode ? 0 : Math.max(0, 1 - Math.hypot(dx, nigh(s.y - uy, LY)) / 16); spr(s.s, s.x + (push ? Math.sign(dx) * push * 4 : 0), s.y, { m: s.mode, sway: s.sway, c: s.c }); }
@@ -464,7 +464,7 @@ function draw(dt) {
     const kept = w.foe ? Math.ceil(w.motes * w.hp / w.max) : w.motes; for (let i = 0; i < kept; i++) { const s = hash(i, 5) * 6.28, r = big * .47 + hash(i, 6) * 13 + 3 * Math.sin(time * 1.9 + i), a = s + time * (.7 + hash(i, 7) * .9) * (i & 1 ? 1 : -1); glyph(w.text.charCodeAt(i % w.text.length), x + Math.cos(a) * r, y + Math.sin(a) * r * .5, { z: 6 + hash(i, 8) * big * .75 + 3 * Math.sin(time * 2 + i), c: w.tint, k: .55 + .45 * Math.sin(a) }); }
     if (w.hp < w.max || (w.foe && !w.asleep)) { const n = Math.max(1, Math.ceil(w.hp / w.max * 9)); for (let i = 0; i < 9; i++) spr("dot", x - 8 + i * 2, y + 6, { m: 6, c: i < n ? w.tint : [.2, .2, .24], k: i < n ? 1.2 : .3 }); } }
   { bodies.push([mx, my, 5, 0]); spr({ w: 16, h: 7 }, mx, my + 3, { m: 4 }); const f = me.mt < 1 ? (me.step & 1 ? 1 : 3) : 0; if (st.alive && !MORE.you?.(mx, my, mb, light)) spr("you" + (st.worn || "") + f, mx, my + 1, { z: mb + (st.worn === "drift" ? 9 + 3 * Math.sin(time * 2) : 0), flip: me.face, flash: me.flash, sway: 0 });
-    if (st.held && st.alive) { spr("crystal", mx + 13, my + 2, { z: mb + 15 + (calm ? 0 : 2 * Math.sin(time * 2.4)), w: 11, h: 15, c: EL[st.held].map(q => .3 + q * .85) }); light(mx + 13, my, 16, 60, EL[st.held], .5); } }
+    if (st.held && st.alive) MORE.held(mx + 13, my + 2, mb, st.held, light); }
   for (const [k, v] of Object.entries(st.toys)) MORE.toys[k]?.(v, light); for (const f of MORE.each) f(light);
   threats(light); stars(); overlay();
   // the words of each link, walking its road: from a lit room toward the next dark one
@@ -524,21 +524,17 @@ function marks(light) {
   if (st.alive) { const [x, y] = at(me), n = st.sigils.length; st.sigils.forEach((s, i) => { const v = s.base.toLowerCase(), a = time * .8 + i / n * 6.283, on = s.left > 1 || vnoise(time * 9, i, 3) > .42; if (atlas.S["mini" + v]) spr("mini" + v, x + Math.cos(a) * 17, y + Math.sin(a) * 9 + 1, { m: 6, z: 13 + Math.sin(time * 2 + i) * 2, seed: on ? .999 : .35, c: hueOf(v), k: .75 + s.q * .1 }); }); } }
 // ---- what lies about, and glows
 const RIGHUE = { ladle: EL.fire, cask: EL.water, puffball: EL.acid, urn: EL.ice, lens: EL.light, rod: EL.charge, bellows: [1, .72, .42], press: [1, .84, .56] };
-function things(light) { for (const [cx, cy, kind, cool] of st.rigs) { const X = (2 * cx + .5) * T, Y = (2 * cy + .5) * T, c = RIGHUE[kind]; spr("rig" + kind, X, Y + 10, cool ? { c: [.42, .42, .50], k: .12 } : {}); if (cool) continue; light(X, Y + 12, 16, 88, c, .62 + .12 * Math.sin(time * 2.4 + X));
-    for (let i = 0; i < 5; i++) { const u = (time * .5 + hash(i, cx, cy)) % 1; spr({ w: 2, h: 2 }, X + (hash(i, cy, 3) - .5) * 26, Y + 9, { m: 3, z: 14 + u * 34, c, k: (1 - u) * 1.2 }); } }
+function things(light) { for (const [cx, cy, kind, cool] of st.rigs) { const X = (2 * cx + .5) * T, Y = (2 * cy + .5) * T, c = RIGHUE[kind]; MORE.rig(kind, X, Y, cool, light, c, cx, cy); }
   for (const t of st.things) { const [k, cx, cy, v] = t, X = (2 * cx + .5) * T, Yc = (2 * cy + .5) * T, Y = Yc + 7, q = THING[k], c = q[3], [ix, iy] = image(X, Y);
     if (ix < camI[0] - 90 || ix > camI[0] + RW + 90 || iy < camI[1] - PAD - 90 || iy > camI[1] + RH + 90) continue;
     if (MORE.lies[k]) { MORE.lies[k](X, Yc, v, light, cx, cy); continue; }
-    if (q[0]) spr(k === "mark" ? "page" + cx % 3 : q[0], X, k === "trap" ? Y + 2 : Y - (k === "terminal" || k === "shrine" || k === "grave" ? 9 : 0), k === "trap" ? { m: 5 } : {});
+    if (q[0]) spr(q[0], X, Y);
     if (LIE[k]) LIE[k](X, Yc, v, light, cx, cy);
     if (c) light(X, Y, 14, 84, c, .5 + .08 * Math.sin(time * 2 + X)); } }
 let shaft = [0, 0, 0];
 // a house, and a light in its windows once its room is yours
 function houses(light) { for (const [cx, cy, id] of S.houses) { const X = (2 * cx + .5) * T, Y = (2 * cy + 1) * T, v = Math.abs(seedOf(id)) % 3, on = home.has(id); spr("house" + v, X, Y, { m: 1 }); if (on) { spr("houselit" + v, X, Y + .1, { m: 1, k: .9 }); light(X, Y + 12, 20, 150, [1, .72, .36], .9 + .08 * vnoise(time * 2, X)); }
   else for (let i = 0; i < 4; i++) { const u = (time * .1 + hash(i, X)) % 1; spr({ w: 2, h: 2 }, X - 9 + hash(i, 2) * 18, Y + 2, { m: 3, z: u * 26, c: [.36, .44, .80], k: Math.sin(u * 3.14) * .5 }); } } }
-// still loaded: its element turns over it, and it dims as the last of it goes
-function loaded(X, Y, e, light, left = 12, z = 15) { const c = EL[e], k = Math.min(1, .35 + left / 9), up = z + (calm ? 0 : 2 * Math.sin(time * 3 + X)); spr("sign" + e, X, Y + 4, { m: 6, z: up, c, k: 1.25 * k }); light(X, Y + 5, 10, 70, c, .6 * k);
-  for (let i = 0; i < 6; i++) { const a = i * 1.047 + (calm ? 0 : time * 2.2); spr({ w: 3, h: 3 }, X + Math.cos(a) * 12, Y + 4 + Math.sin(a) * 7, { m: 3, z: 3, c, k: 1.3 * k }); } }
 const LIE = {
   watcher(X, Y) { spr("watcher", X, Y + 6, { flip: nigh(me.x * T - X, LX) > 0 ? 1 : -1, k: 0 }); },
   gift(X, Y, v, light) { const c = WAYS[v][0], z = 16 + 4 * Math.sin(time * .9); spr("way" + v, X, Y + 4, { z, k: 1.1 }); light(X, Y + 4, z + 8, 170, c, 1 + .15 * Math.sin(time * 1.3)); for (let i = 0; i < 20; i++) { const u = (time * .1 + hash(i, 7)) % 1, a = hash(i, 8) * 6.28 + time * .2; spr({ w: 2, h: 2 }, X + Math.cos(a) * (46 - u * 40), Y + 5 + Math.sin(a) * (26 - u * 22), { m: 3, z: u * 26, c, k: Math.sin(u * 3.14) }); } },
@@ -550,21 +546,9 @@ const LIE = {
     if (lm && (lm[2] < lm[3] || shut.has(cx + "," + cy))) return spr("slab", X, Y + 20, { m: 5 });
     spr({ w: 68, h: 46 }, X, Y + 9, { m: 7, c }); const w = (name || "deeper").replace(/\s/g, ""); for (let i = 0; i < w.length; i++) { const u = (time * .09 + i / w.length) % 1, a = u * 7 + 1, r = 1 - u * .15; glyph(w.charCodeAt(i), X + Math.cos(a) * 20 * r, Y - 13 + Math.sin(a) * 11 * r, { z: u * 62, m: 6, c: c.map(q => q * Math.sin(u * 3.14)), k: .8 }); }
     for (let i = 0; i < 9; i++) { const u = (time * .2 + hash(i, 4)) % 1; spr({ w: 2, h: 2 }, X - 15 + hash(i, 2) * 30, Y - 18 + hash(i, 3) * 14, { m: 3, z: u * 50, c, k: 1 - u }); } light(X, Y - 30, 7, 110, c, .34 + .06 * Math.sin(time * 1.4)); },
-  bench(X, Y, v, light) { spr("forge", X, Y - 5, { m: 1 }); const f = .8 + .3 * vnoise(time * 8, X); for (let i = 0; i < 12; i++) { const u = (time * (1.2 + hash(i, 3)) + hash(i, X)) % 1; spr({ w: 5 - u * 3, h: 6 - u * 3 }, X - 9 + hash(i, 1) * 18, Y - 4.5, { m: 3, z: 8 + u * 13, c: [1, .66 - u * .42, .16], k: 1.4 - u }); }
-    for (let i = 0; i < 10; i++) { const u = (time * .22 + i / 10) % 1; spr({ w: 4 + u * 7, h: 4 + u * 6 }, X + Math.sin(u * 5 + i) * 4 + u * 12, Y - 5, { m: 3, z: 50 + u * 52, c: [.16, .13, .15], k: (1 - u) * .7 }); } for (let i = 0; i < 5; i++) { const u = (time * .7 + hash(i, 8)) % 1; spr("dot", X + (hash(i, Math.floor(time * .7 + hash(i, 8))) - .5) * 30 * u, Y - 4, { z: 16 + u * 40, c: [1, .7, .3], k: 2 * (1 - u) }); } light(X, Y + 4, 16, 150, [1, .50, .18], 1.15 * f); },
-  sigil(X, Y, v, light) { const b = v.base.toLowerCase(), c = hueOf(b), w = (v.note || v.base).replace(/\s/g, ""), z = 15 + 3 * Math.sin(time * 1.7 + X); spr("seal", X, Y + 20, { m: 5, c, k: .55 + .2 * Math.sin(time * 1.7 + X) }); if (atlas.S["rune" + b]) spr("rune" + b, X, Y + 5, { m: 6, z, seed: .999, c, k: .85 });
-    for (let i = 0; i < w.length; i++) { const a = i / Math.max(w.length, 10) * 6.283 + time * .6; glyph(w.charCodeAt(i), X + Math.cos(a) * 21, Y + 5 + Math.sin(a) * 10, { z: 5, c, k: .55 + .35 * Math.sin(a) }); } for (let i = 0; i < 6 + v.q * 6; i++) { const u = (time * .4 + hash(i, 6)) % 1, a = hash(i, 7) * 6.283; spr({ w: 1, h: 5 }, X + Math.cos(a) * 19, Y + 4 + Math.sin(a) * 13, { m: 8, z: u * 34, seed: 1 - u, c, k: .8 }); } light(X, Y + 6, 18, 104, c, .62 + v.q * .12); },
   plant(X, Y, v, light, cx, cy) { const age = st.turn - (garden.get(cy * CW + cx) ?? 0), h = n => hash(cx, cy, n), g = clamp(age / (7 + h(1) * 5) | 0, 0, 3), push = (x, y) => { const [a, b] = at(me), dx = nigh(x - a, LX), d = Math.max(0, 1 - Math.hypot(dx, nigh(y - b, LY)) / 18); return Math.sign(dx) * d * 5; };
     for (let i = 0; i < 1 + (h(5) > .5); i++) { const x = X + (h(i * 2 + 6) - .5) * 24, y = Y + 5 + (h(i * 2 + 7) - .5) * 20; spr("weed" + Math.max(0, g - (i && h(9) > .4)) + (i & 1), x + push(x, y), y, { sway: 1.6 }); }
     if (g > 1 && h(3) > .35) { light(X, Y + 5, 12, 60, BLOOM, .34); if (S.weed && h(4) > .4) { const u = (time * .12 + h(8)) % 1, w = S.weed; glyph(w.charCodeAt(Math.floor(time * .12 + h(8)) % w.length), X + Math.sin(u * 5 + h(2) * 6) * 9, Y + 4, { z: 20 + u * 34, c: BLOOM.map(q => q * Math.sin(u * 3.14)), k: .9 }); } } },
-  crystal(X, Y, v, light) { spr("crystal", X, Y + 7, { c: EL[v.holds].map(q => .3 + q * .85) }); loaded(X, Y + 4, v.holds, light, 12, 36); },
-  corpse(X, Y, v, light, cx, cy) { if (v.holds) loaded(X, Y, v.holds, light, v.left); const q = clamp(v.left / 12), s = (cx + cy) % 3, h = n => hash(cx, cy, n), words = ((S.places.find(p => p.id === v.note)?.text || v.who || "") + "").replace(/\s+/g, ""), beast = (v.who || "").toLowerCase().split(" ").find(w => BEAST[w]), c = v.side === "wild" ? [.70, .78, .90] : TINT[v.dmg] || [1, .62, .34], fade = clamp(q * 1.6);
-    if (beast || v.side === "wild") { spr("pool" + s, X, Y + 19, { m: 5, seed: .55 + (1 - q) * .45 }); spr("husk" + (beast === "predator" ? 2 : beast === "scavenger" ? 1 : 0), X, Y + 8); } else if (v.side === "npc") { spr("pool" + s, X, Y + 21, { m: 5, seed: .3 + (1 - q) * .7 }); spr("mask", X, Y + 7); }
-    else { spr("pool" + s, X, Y + 21, { m: 5, seed: .001 + (1 - q) * .95 }); if (v.arch === "golem" || v.arch === "construct") { spr("scrap" + s, X - 8, Y + 8); spr("rock" + s, X + 10, Y + 4); } if (v.boss) spr("stack3", X + 13, Y + 9); }
-    for (let i = 0; i < Math.min(16, words.length); i++) { const a = h(i + 20) * 6.283, r = Math.sqrt(h(i + 50)), live = h(i + 80) < fade; if (live) glyph(words.charCodeAt(i), X + Math.cos(a) * r * 26, Y + 5 + Math.sin(a) * r * 15, { m: 5, c, k: .42 * fade * (.6 + .4 * Math.sin(time * 1.3 + i)) }); }
-    for (let i = 0; i < 3 && words; i++) { const u = (time * .16 + i / 3) % 1; glyph(words.charCodeAt((i * 7 + Math.floor(time * .16 + i / 3)) % words.length), X + Math.sin(u * 6 + i * 2) * 7 + (h(i) - .5) * 24, Y + 4, { z: 3 + u * 34, c: c.map(q => q * (1 - u) * fade), k: .8 }); } light(X, Y + 5, 6, 58, c, .34 * fade); },
-  portal(X, Y, v, light) { const c = THING.portal[3]; for (let i = 0; i < 40; i++) { const a = i * .157 + time * 1.4, r = 12 + 2 * Math.sin(time * 5 + i); spr("dot", X + Math.cos(a) * r, Y + 4, { z: 22 + Math.sin(a) * r * 1.4, c, k: 1.6 }); } },
-  locus(X, Y) { const c = THING.locus[3]; for (let i = 0; i < 9; i++) { const a = i * .698 - time * .35; spr({ w: 3, h: 3 }, X + Math.cos(a) * 15, Y + 3 + Math.sin(a) * 9, { m: 3, z: 1.5 + Math.sin(time * 1.6 + i), c, k: .7 }); } },
 };
 // ---- the small machinery of each place
 const puff = (x, y, z, n, rise, c, wide = 3) => { for (let i = 0; i < n; i++) { const u = (time * .35 + i / n) % 1; spr({ w: 3 + u * 6, h: 3 + u * 6 }, x + Math.sin(u * 5 + i * 2) * wide * u, y + 1, { m: 3, z: z + u * rise, c: c.map(v => v * (1 - u)), k: .5 * (1 - u) }); } };
