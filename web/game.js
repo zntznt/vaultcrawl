@@ -138,7 +138,7 @@ const put = (o, a) => Object.assign(o, a, { x: a.x * 2, y: a.y * 2 });
 function meet(a) { const o = put({ mt: 1, face: 1, flash: 0, lx: 0, ly: 0, lt: 9, step: 0, seed: hash(a.id, 7, 3) }, a), note = S.places.find(p => p.id === a.note); o.fx = o.x; o.fy = o.y;
   o.text = (note?.text || a.name).replace(/\s+/g, ""); o.beast = a.name.toLowerCase().split(" ").find(w => BEAST[w]); o.tint = a.side === "companion" ? [1, .80, .42] : a.side === "wild" ? [.70, .78, .90] : TINT[a.dmg] || [1, .62, .34];
   o.faces = { chorus: 3, choir: 3, scribe: 3 }[a.arch] || 1; o.size = a.boss ? 62 : { golem: 46, construct: 40, warden: 42, beast: 38, chorus: 40, swarm: 24, echo: 28 }[a.arch] || 32; if (a.foe) o.size = a.boss ? 58 + a.danger * 3 : a.small ? 19 : Math.round(o.size * (.82 + .09 * a.danger)); o.motes = { myriad: 46, swarm: 54, chorus: 26, construct: 12, golem: 12 }[a.arch] || 20; if (a.small) o.motes = 5; else if (a.lord) o.motes = o.motes * 1.6 | 0; who.push(o); return o; }
-const at = (o, t) => { const k = o.mt >= 1 ? 1 : 1 - Math.pow(1 - o.mt, 2), l = o.lt < 1 ? Math.sin(o.lt * Math.PI) * 13 : 0; return [(lerp(o.fx, o.x, k) + .5) * T + o.lx * l, (lerp(o.fy, o.y, k) + .5) * T + 5 + o.ly * l, o.mt < 1 ? Math.sin(o.mt * Math.PI) * 3 : 0]; };
+const at = (o, t) => { const r = o.ride && carried(o); if (r) return r; const k = o.mt >= 1 ? 1 : 1 - Math.pow(1 - o.mt, 2), l = o.lt < 1 ? Math.sin(o.lt * Math.PI) * 13 : 0; return [(lerp(o.fx, o.x, k) + .5) * T + o.lx * l, (lerp(o.fy, o.y, k) + .5) * T + 5 + o.ly * l, o.mt < 1 ? Math.sin(o.mt * Math.PI) * 3 : 0]; };
 
 // ---------------------------------------------------------------- sight and memory: the game's, softened at the rim
 const vis = new Float32Array(M.W * M.H), known = new Float32Array(M.W * M.H), seen = new Float32Array(M.W * M.H), fogTex = new Uint8Array(M.W * M.H * 4), cells = new Uint8Array(CW * CH);
@@ -220,7 +220,7 @@ function hear(s) { if (!s.fx.some(f => f.t === "door")) return take(s); busy = t
   setTimeout(() => { busy = false; Object.assign(me, { x: s.me.x * 2, y: s.me.y * 2, fx: s.me.x * 2, fy: s.me.y * 2, mt: 1 }); strides++; stirred = time; if (run?.do === "goto") run = null; take(s); cam.set = 0; document.body.classList.remove("dark"); }, calm ? 0 : 420); }
 function take(s) { st = s; alarm = s.fx.some(f => f.t === "hit" && f.b === me.id);
   if (s.me.x * 2 !== me.x || s.me.y * 2 !== me.y) { strides++; stirred = time; } if (s.marks.length || s.me.hp < s.me.max * .6 || s.actors.some(a => a.foe && !a.asleep) || s.fx.some(f => f.t === "hit" || f.t === "relit" || f.t === "open")) strides = 0;
-  me.was = at(me); go2(me, s.me.x * 2, s.me.y * 2); me.hp = s.me.hp; me.max = s.me.max;
+  me.was = at(me); me.ride = null; const ride = !calm && s.fx.find(f => f.t === "ride" && f.me); if (ride) { board(ride); Object.assign(me, { x: s.me.x * 2, y: s.me.y * 2, fx: s.me.x * 2, fy: s.me.y * 2, mt: 1 }); } else go2(me, s.me.x * 2, s.me.y * 2); me.hp = s.me.hp; me.max = s.me.max;
   const here = new Set(s.actors.map(a => a.id)), slain = new Set(s.fx.filter(f => f.t === "die").map(f => f.b));
   for (const a of s.actors) { const w = find(a.id); if (!w) { meet(a); if (a.foe && !met.has(a.id)) { met.add(a.id); alarm = true; } continue; } const { x, y, ...rest } = a; Object.assign(w, rest); go2(w, x * 2, y * 2); }
   for (let i = who.length; i--;) if (!here.has(who[i].id) && !slain.has(who[i].id)) who.splice(i, 1);
