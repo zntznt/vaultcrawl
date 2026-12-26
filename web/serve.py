@@ -222,7 +222,7 @@ class Session:
             figures={s: plan(s) for s in (*SMALL, *WIDE)}, places=places, weed=g.system("flora").weed or "",
             rigs=RIGS, wrong=[[i, b] for i, p in enumerate(places) if (b := g.lands.get(g.land, {}).get("wrong", {}).get(p["id"])) and surface],
             clear=self.flat([*(disc(g.gift, 3) if g.gift else ()), *self.ways(), *g.rigs, *g._gates, *getattr(g.level, "spots", {}).values(), *g.system("machines").fabricators,
-                             *g.system("machines").terminals, *g.system("sacrifice").shrines]),
+                             *g.system("machines").terminals, *g.system("sacrifice").shrines, *(c for held in getattr(g.level, "toys", {}).values() for c in held if isinstance(c, tuple))]),
             chests=self.stood.setdefault(self.realm_id(), self.flat(
                 [*g.system("caches").caches, *g.system("salvage").heaps])),
             links=sorted({tuple(sorted((a, b))) for a in here for b in nodes.get(a, {}).get("neighbors", [])
@@ -511,6 +511,7 @@ class Session:
                 out.append([k, "move", k, f"{w['say']}: does {w['hurt']}" + (f", but hits you for {w['me']}" if w["me"] else ""), not w["me"]])
             elif not awake and not ahead:
                 out.append([k, "move", k, f"{w['say']}: {RIGS[w['kind']][1]}", False])
+        out += [o for t in TOYS for o in t.strike(g)] if awake or ahead else []
         for k, words, gain, hot, _ in self.throws()[:1]:
             if (gain > 0 or hot) and awake and not (foes and not hot):
                 out.append(["z " + k, "toss", k, words, hot])
@@ -546,10 +547,11 @@ class Session:
             k, wide = next(k for k, v in DIRS.items() if v == d), getattr(up, "open", 0) > 0
             out.append([k, "move", k, f"Close in on {up.name.split(' of ')[0]}" + (": it is open" if wide else ""), wide])
         if not awake and not ahead:
-            out += [o for t in TOYS for o in t.can(g)]
+            near_ = self.nearby()                  # one walk is offered at a time
+            out += [o for t in TOYS for o in t.can(g) if o[1] != "goto" or not (near_ or any(q[1] == "goto" for q in out))]
             if p.hp < p.max_hp and g._on_surface() and me in g._town_tiles:
                 out.append(["Space", "wait", None, "Rest in the light: 3 life a turn", p.hp * 2 < p.max_hp])
-            if near_ := self.nearby():
+            if near_:
                 out.append(["g", "goto", list(near_[0]), near_[2], False])
             if can_forge := self.forgeable():
                 out.append(["f", "forge", None, f"Forge a sigil: it pays for {' or '.join(can_forge[:2])}" + (" and more" if len(can_forge) > 2 else ""), False])
@@ -678,7 +680,7 @@ class Session:
             return None
         here, goal = (g.player.x, g.player.y), tuple(arg)
         goal = next((at for at in getattr(g.level, "fronts", {}).values() if abs(at[0] - goal[0]) < 3 and 0 <= at[1] - goal[1] < 5), goal)    # a house is its door
-        if goal in g.rigs:                         # walk up to a machine; from right beside it, work it
+        if goal in g.rigs or any(goal in t.solid(g) for t in TOYS):    # walk up to a machine; from right beside it, work it
             if gap(here, goal) == 1:
                 g.try_move(goal[0] - here[0], goal[1] - here[1])
                 return dict(arrived=True)
@@ -693,7 +695,7 @@ class Session:
             return dict(arrived=True)
         land = g._realm
         g.try_move(*step)
-        return dict(arrived=(g.player.x, g.player.y) == goal or g._realm != land)
+        return dict(arrived=(g.player.x, g.player.y) == goal or g._realm != land or any(f["t"] == "ride" for f in g.fx))
 
     def do_explore(self, _):
         """One step toward whatever is still dark: the nearest held room, an open way down, or the way back."""

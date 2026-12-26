@@ -740,8 +740,9 @@ class Relit(Game):
     def thrown(self, foe, dx, dy):
         """Where a shove would leave this creature: one tile along, or two in the wastes. None if it cannot move."""
         c, me = (foe.x, foe.y), (self.player.x, self.player.y)
-        for _ in range(2 if self.country() == "wastes" else 1):
-            n = (c[0] + dx, c[1] + dy)
+        slick, left = {t for toy in TOYS for t in toy.slick(self)}, 2 if self.country() == "wastes" else 1
+        while left or c in slick:                  # on ice it goes on until something stops it
+            left, n = max(0, left - 1), (c[0] + dx, c[1] + dy)
             if not self.level.walkable(*n) or n == me or self.actor_at(*n) is not None:
                 break
             c = n
@@ -852,7 +853,11 @@ class Relit(Game):
         return getattr(self.level, "steps", {})
 
     def route(self, goal, avoid=()):
-        """The first step of the shortest walk to `goal`, through houses' doors if need be; None if there is none."""
+        """The first step of the shortest walk to `goal`, through houses' doors if need be; None if there is none.
+        It keeps off whatever would carry you away, unless there is no other way."""
+        return self._way(goal, {*avoid, *(c for t in TOYS for c in t.skirt(self))}) or self._way(goal, avoid)
+
+    def _way(self, goal, avoid):
         me = (self.player.x, self.player.y)
         if goal == me:
             return 0, 0
