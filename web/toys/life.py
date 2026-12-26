@@ -1252,7 +1252,7 @@ class Life(Toy):
         s = self.ready(g)
         if not s:
             return None
-        cast = sorted({f["k"] for f in s["folk"]} | ({"camel"} if g.country() == "wastes" else set()) | ({"bearers"} if g.country() == "catacomb" else set()))
+        cast = sorted({f["k"] for f in s["folk"]} | ({"camel"} if g.country() == "wastes" else set()) | ({"bearers"} if g.country() == "catacomb" else set()) | ({who for who, _ in getattr(g, "life_met", ())} if g.land == HALL else set()))
         if s["hid"] or g.marks:
             return dict(cast=cast, hid=1, folk=[], drops=[], camps=[[*c["at"], c["who"]] for c in s["camps"] if c["at"] in known], sky="", on="", left=0, rings=[], prints=[], knows=[], word=s.get("word", ""))
         folk = []

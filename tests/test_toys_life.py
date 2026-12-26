@@ -157,7 +157,7 @@ def test_somebody_gets_what_they_want_and_stays(start):
     assert g.held is None and f["pose"] == "glad" and toy["camps"] and toy["camps"][0]["at"] in g._town_tiles
     assert [x for x in LIFE.show(g, toy["floor"])["camps"]] and g.life_met == [["cook", g.land]]
     g._go(LAND + life.HALL)                                         # and is there when you are home
-    g.pass_turn()
+    assert "cook" in LIFE.show(g, set())["cast"]             # the page has to have drawn them before they turn up
     LIFE.entered(g, (g.player.x, g.player.y))
     assert any(x["k"] == "cook" and x["pose"] == "glad" for x in LIFE.at(g)["folk"])
 
@@ -168,7 +168,11 @@ def test_every_want_can_be_met(start):
     f = alone(g, "post", want=["matter", life.THRICE])
     assert not offers(g)
     g.system("salvage").inventory(g).add({"scrap": life.THRICE})
-    assert LIFE.act(g) and f["pose"] == "glad" and g.system("salvage").inventory(g).total() == 0
+    g.sparks, g.player.hp = 0, 5
+    g.fx.clear()
+    assert LIFE.act(g) and f["pose"] == "glad" and g.system("salvage").inventory(g).total() < life.THRICE
+    # with no fighter left every room lights up in the same turn and pays too, so count only what was handed over
+    assert [(e["what"], e["n"]) for e in g.fx if e["t"] == "gave"] == [("spark", 1), ("life", 6)]
 
     f = alone(g, "moon", want=["word", 0])
     here, note = (g.player.x, g.player.y), next(n for n in g.level.room_of if n in g.lit)
