@@ -60,7 +60,7 @@ S.places.forEach((p, i) => {
     grow: for (; r < 6; r++) for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) if (!inMap(x + k, y + j) || M.room[idx(x + k, y + j)] !== i + 1) break grow;
     const v = r * 4 - Math.hypot(x - p.at[0] * 2, y - p.at[1] * 2) * .7 - (taken(x, y, 5) ? 30 : 0) - (taken(x, y, 3.4) ? 30 : 0) - (taken(x, y, 2.6, chests) ? 12 : 0) - (M.wall[idx(x, y + 1)] ? 24 : M.wall[idx(x, Math.min(M.H - 1, y + 2))] ? 9 : 0); if (v > bs) { bs = v; best = [x, y]; } }
   const [x, y] = p.spot = best || freeSpot(p.at[0] * 2, p.at[1] * 2), k = look(p);
-  if (k.prop && best && !taken(x, y, 2.6)) props.push({ s: k.prop, x: (x + .5) * T, y: (y + 1) * T - 2, light: k.light, words: p.text, say: k.say, name: p.title, note: p.id, gives: p.gives, dim: !S.depths || p.heart });
+  if (k.prop && best && !taken(x, y, 2.6)) props.push({ s: k.prop, x: (x + .5) * T, y: TILES[HERE.biome] ? (y >> 1) * 32 + 24 : (y + 1) * T - 2, light: k.light, words: p.text, say: k.say, name: p.title, note: p.id, gives: p.gives, dim: !S.depths || p.heart });
 });
 
 // ---------------------------------------------------------------- links are roads
@@ -102,7 +102,7 @@ const scenery = grown, trunks = [];
 const lampAt = (x, y, road) => { const X = ((x >> 5) * 2 + 1.5) * T, Y = ((y >> 5) * 2 + 1.9) * T, k = idx(X / T | 0, Y / T | 0); if (!M.solid[k] && !taken(X / T - .5, Y / T - .5, 2.9) && !lamps.some(q => Math.hypot(q.x - X, q.y - Y) < 118)) lamps.push({ x: X, y: Y, r: road }); };   // never on a tile anyone can stand on
 for (const r of roads) for (let s = 70; s < r.len - 50; s += 128) { const [x, y] = along(r, s), [u, v] = along(r, s + 4), l = Math.hypot(u - x, v - y) || 1, side = hash(s, r.len) > .5 ? 1 : -1; lampAt(x - (v - y) / l * 26 * side, y + (u - x) / l * 26 * side, r); }
 if (S.depths) S.places.forEach(p => lampAt((p.at[0] * 2 + 3) * T, (p.at[1] * 2 - 2) * T));
-plant();   // the gardener is at the end of growth.js
+TILES[HERE.biome] ? plantTiles() : plant();   // the gardener is at the end of growth.js
 const glows = grown.filter(g => g.t.mark || g.t.light);   // whoever furnishes a room may take scenery out of it, but not these
 
 // ================================================================ who is here
@@ -351,14 +351,14 @@ function program(v, f) { const p = gl.createProgram(); for (const [t, s] of [[gl
 const texture = (w, h, data, i = gl.RGBA8, f = gl.RGBA, t = gl.UNSIGNED_BYTE, flt = gl.NEAREST) => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, i, w, h, 0, f, t, data); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, flt); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); return x; };
 const P = { world: program(GLSL.quad, GLSL.world), sprite: program(GLSL.spriteV, GLSL.spriteF), light: program(GLSL.quad, GLSL.light), blur: program(GLSL.quad, GLSL.blur), final: program(GLSL.quad, GLSL.final) };
 
-const floorL = new Layer(PW, PH + PAD); paintGround(floorL, M);
+const TILED = TILES[HERE.biome], floorL = new Layer(PW, PH + PAD); TILED ? layTiles(floorL) : paintGround(floorL, M);
 { // the one cut: a brass line through Stoicism, one side lit, one side not
   const i = S.places.findIndex(p => p.id === "stoicism"); if (i >= 0) { const X = (S.places[i].spot[0] + .5) * T | 0;
     for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) if (M.room[idx(x >> 4, y >> 4)] === i + 1) { const k = ((y + PAD) * PW + x) * 4, q = x > X ? .42 : 1.45; if (Math.abs(x - X) < 2) { floorL.put(x, y + PAD, PAL.brass[4]); floorL.glow(x, y + PAD, [255, 190, 80], .55); } else for (let c = 0; c < 3; c++) floorL.a[k + c] = Math.min(255, floorL.a[k + c] * q); } } }
-writeFloor(floorL, M, S); const wallL = floorL.copy(); paintWalls(wallL, M);
+TILED ? writeTiles(floorL) : writeFloor(floorL, M, S); const wallL = floorL.copy(); TILED ? layWalls(wallL) : paintWalls(wallL, M);
 const tx = {}; for (const [n, l] of [["w", wallL], ["f", floorL]]) for (const k of "ane") tx[n + k] = texture(PW, PH + PAD, l[k]);
 const atlas = buildAtlas(BLOOM.map(v => v * 255)); tx.sA = texture(ATLAS, ATLAS, atlas.A); tx.sE = texture(ATLAS, ATLAS, atlas.E);
-{ const w = PW / 2, h = PH / 2, m = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[y * w + x] = M.wall[idx(x >> 3, y >> 3)];
+{ const w = PW / 2, h = PH / 2, m = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[y * w + x] = TILED ? isWall((x + 4) >> 4, (y + 4) >> 4) : M.wall[idx(x >> 3, y >> 3)];
   for (const [a, b, r] of [...trunks, ...lamps.map(l => [l.x, l.y - 2, 2])]) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const X = round1((a + i) >> 1, T, LX / 2), Y = round1((b + j) >> 1, T, LY / 2); if (i * i + j * j <= r * r && X >= 0 && Y >= 0 && X < w && Y < h) m[Y * w + X] = 1; }
   let round = null; if (LX) { const e = 64, W = w + 2 * e, H = h + 2 * e, big = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) big[y * W + x] = m[round1(y - e, T, LY / 2) * w + round1(x - e, T, LX / 2)]; const d = distance(big, W, H, 2); round = new Float32Array(w * h); for (let y = 0; y < h; y++) round.set(d.subarray((y + e) * W + e, (y + e) * W + e + w), y * w); }
   tx.sdf = texture(w, h, Uint8Array.from(round || distance(m, w, h, 2), v => Math.min(255, v * 2)), gl.R8, gl.RED, gl.UNSIGNED_BYTE, gl.LINEAR); }
