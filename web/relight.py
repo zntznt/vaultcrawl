@@ -25,7 +25,7 @@ from runtime.game import Game, _spend_matter
 from runtime.play import bfs_step
 from runtime.systems import System
 from web.ground import disc, hall, lap, lay
-from web.figures import CLOCK, LEAPS, OWN, REACH, SMALL, WIDE
+from web.figures import CLOCK, KNOTS, LEAPS, OWN, REACH, SMALL, WIDE
 from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, ORTH, PLAIN, Law, add, beside, forecast, moved, pair, pile, step, survivable
 from web.places import COOL, KIND, PLACES, blown, printed, reach, spare
 from web.worlds import HALL
@@ -38,6 +38,7 @@ WAKE, LEASH = 4, 9                    # it notices you this close, and follows y
 LAMPS = 4                             # rooms that open a region's way down; wardens that open the last
 SNAP = 3                              # turns the one left standing is open, when what it was bound to falls
 CHAIN = 2                             # how many more of its power the last to fall can give, one for each tie snapped in the same fight
+KNOT, LEAD = 8, 3                     # rooms lit before anything may tie a knot, ground you cannot walk out of, and the turns you get
 CALL, KNOWN = 3, 1                    # how many of your blows from falling a keeper is when it calls; rooms lit before any of them does
 SLIDE = 5                             # how far a body goes when you shove it, if nothing stops it
 BLAST = 2                             # how many steps a body or a crystal reaches when it goes off
@@ -155,7 +156,7 @@ class Relit(Game):
         self.region_rooms = {}
         self.relit = self.spare = self.standins = self.run = self.blows = self.blasts = self.loops = 0
         self.stepped = False
-        self.heading, self.law, self.sown = None, PLAIN, []
+        self.heading, self.law, self.sown, self.damp = None, PLAIN, [], None
         self.marks, self.steam, self.signed, self.sparks, self.ground = {}, {}, {}, 2, None
         self.last, self.looped, self.trail = {}, {}, deque(maxlen=6)
         grade = self.system("quality")             # grades go to sigils only: a foe's strength is where it lives
@@ -436,12 +437,14 @@ class Relit(Game):
                     want -= 1
                     rigs[c] = [what[2] if want == 1 else what[1], 0]
             # and crystals, each with an element in it: there is something to use from the first turn of a fight
+            # half of them undo what the one that holds the room is made of
+            keys = [pair(e) for e in getattr(self.holders.get(name), "kinds", ()) if pair(e) >= 0]
             want = 0 if len(cells) < CLOSET else min(4, 1 + len(cells) // 12)
             for c in cells:
                 if want and c not in busy and level.walkable(*c) and c not in self.steps and all(gap(c, o) > 1 for o in shards) and gap(c, (self.player.x, self.player.y)) > 1:
                     want -= 1
                     shards[c] = 0
-                    level.bodies[c] = rng.randrange(len(ELEMENTS))
+                    level.bodies[c] = keys[want % len(keys)] if want % 2 and keys else rng.randrange(len(ELEMENTS))
 
     def _busy(self) -> set:
         """Tiles with something on them that a machine must not stand on."""
@@ -526,7 +529,10 @@ class Relit(Game):
                 tiles = self.spread(c) if c in loads else reach(self.rigs[c][0], c, None, lambda t: self.level.walkable(*t))
                 w = dict(kind="load" if c in loads else "rig", at=c, what=self.lying(c) if c in loads else self.rigs[c][0],
                          element=ELEMENTS[loads[c]] if c in loads else "", gain=sum(min(foes[t].hp, n) for t in tiles if t in foes))
-            if best is None or w["gain"] > best["gain"]:
+            # what undoes the mark you stand on comes before any harm it could do
+            under = self.marks.get(me, ((0,) * 6,))[0]
+            w["saves"] = c in loads and pair(loads[c]) >= 0 and under[pair(loads[c])] > 0 and gap(c, me) <= BLAST and me in self.spread(c)
+            if best is None or (w["saves"], w["gain"]) > (best["saves"], best["gain"]):
                 best = w
         return best
 
@@ -850,6 +856,8 @@ class Relit(Game):
                    for i in range(1, n))
 
     def wet(self) -> set:
+        if self.damp is not None:                  # looking a turn ahead
+            return self.damp
         return {c for c, v in self.system("reactions").props.items() if "wet" in v} | getattr(self.level, "pools", set())
 
     def ahead(self) -> list:
@@ -876,6 +884,71 @@ class Relit(Game):
         full = {(a.x, a.y) for a in self.actors}
         return survivable((p.x, p.y), forecast(marks, self.wet(), self.law),
                           lambda c: self.level.walkable(*c) and c not in full)
+
+    def outs(self, marks=None, most=99) -> list:
+        """What gets you through when no walk does: everything you could do from this very tile that leaves you untouched
+        this turn and with a walk through the rest, and every step that takes you where such a thing lies to hand.
+        Each is [what, which ability, which way]."""
+        p, was, wet, out = self.player, self.marks, self.wet(), []
+        me = home = p.x, p.y
+        stand = {(a.x, a.y) for a in self.actors}
+        self.marks = was if marks is None else marks
+
+        def clear(change=None, full=stand):
+            """Untouched this turn, and able to walk through what is left, with this laid on it."""
+            left, damp, gone = step(self.marks, wet, self.law)
+            if gone.get(me, (0,))[0]:
+                return False
+            left = self._fit(left, damp, me, change) if change else left
+            return left is not None and survivable(me, forecast(left, damp, self.law), lambda c: self.level.walkable(*c) and c not in full)
+
+        def lying():                               # what costs no spark
+            for i, j in CLOCK:
+                w = self.heft(i, j)
+                if w and w["kind"] == "along" and clear(full=stand - {(w["foe"].x, w["foe"].y)} | {w["to"]}):
+                    yield ["shove", "", (i, j)]
+                elif w and w["kind"] == "body" and w["foe"] and clear(self._seeds((t, w["element"], self.force()) for t in self.spread(w["to"]))):
+                    yield ["shove", "", (i, j)]
+                c = (me[0] + i, me[1] + j)
+                if c in self.rigs and not self.rigs[c][1] and (w := self.tipped(c, (i, j))) and w["way"] and not w["me"]:
+                    yield ["move", "", (i, j)]
+                w = self.flung(i, j)
+                if w and w["kind"] == "load" and clear(self._seeds((t, self.loads[w["at"]], self.force()) for t in self.spread(w["at"]))):
+                    yield ["toss", "", (i, j)]
+
+        def tries():
+            nonlocal me, wet
+            yield from lying()
+            left, damp, gone = step(self.marks, wet, self.law)
+            full, dry, then = {*stand}, wet, self.marks
+            for i, j in ORTH:                      # a step first, and then something
+                n = (home[0] + i, home[1] + j)
+                if self.level.walkable(*n) and n not in full and n not in self.steps and n not in self._gates and not gone.get(n, (0,))[0]:
+                    self.marks, self.damp, wet, me = left, damp, damp, n
+                    p.x, p.y = n
+                    found = next(lying(), None)
+                    self.marks, self.damp, wet, me = then, None, dry, home
+                    p.x, p.y = home
+                    if found:
+                        yield ["step", found[0], (i, j)]
+            for name, (_, need, _) in ARTS.items():
+                if self.sparks > 0 and self.relit >= need:
+                    for way in CLOCK if name in ("Phase", "Recall") else (None,):
+                        if (w := self.foresee(name, way)) and w["way"] and not w["me"]:
+                            yield ["art", name, way]
+        try:
+            for it in tries():
+                out.append(it)
+                if len(out) >= most:
+                    break
+        finally:
+            self.marks, self.damp = was, None
+            p.x, p.y = home
+        return out
+
+    def knotted(self) -> bool:
+        """You cannot walk out of this one, and something else here gets you out."""
+        return bool(self.marks) and not self.fair() and bool(self.outs(most=1))
 
     def _arrive(self):
         if self.ground is not self.level:          # marks do not follow you down a stair
@@ -962,40 +1035,51 @@ class Relit(Game):
 
     def _sow(self, kind, *seeds):
         """Marks of yours, to be laid once this turn's have gone off: so they are always seen first."""
-        more = self._more()
+        self.sown.append((kind, self._seeds(seeds)))
+
+    def _seeds(self, seeds):
+        seeds, more = [*seeds], self._more()
 
         def lay(marks):
             for c, element, power in seeds:
                 if self.level.walkable(*c):
                     add(marks, c, element, power + more, 1)
-        self.sown.append((kind, lay))
+        return lay
+
+    def _fit(self, marks, wet, me, change) -> dict | None:
+        """These marks with something of yours laid on them: all of it, if that makes nothing worse where you stand, as when
+        it undoes what is there. Or else all but what is nearest you. None if it would trap you even so."""
+        free = {(a.x, a.y) for a in self.actors}
+        burns = lambda ahead: sum(gone.get(me, (0,))[0] for gone in ahead)
+        free_of = lambda ahead: survivable(me, ahead, lambda c: self.level.walkable(*c) and c not in free)
+        old = forecast(marks, wet, self.law)
+        was = burns(old) if free_of(old) else 1 << 30      # with no way out as it is, any way out is better
+        for near in range(-1, 4):
+            new = dict(marks)
+            change(new)
+            for c in [c for c in new if gap(c, me) <= near]:
+                new[c] = marks.get(c)
+                if new[c] is None:
+                    del new[c]
+            if any(marks.get(c) != m for c, m in new.items()) and burns(ahead := forecast(new, wet, self.law)) <= was and free_of(ahead):
+                return new
+        return None
 
     def _reap(self):
         """Lay what was sown, but nothing that would go off where you stand, and no part of it that would trap you.
         Walking into it is another matter."""
         sown, self.sown, me = self.sown, [], (self.player.x, self.player.y)
-
-        def burns(marks):
-            return sum(gone.get(me, (0,))[0] for gone in forecast(marks, self.wet(), self.law))
         for kind, change in sown:
-            for near in range(4):                  # if all of it would trap you, all but what is nearest you
-                marks = dict(self.marks)
-                change(marks)
-                for c in [c for c in marks if gap(c, me) <= near]:
-                    marks[c] = self.marks.get(c)
-                    if marks[c] is None:
-                        del marks[c]
+            marks = self._fit(self.marks, self.wet(), me, change)
+            if marks is not None:
                 new = [c for c in marks if marks[c] != self.marks.get(c)]
-                if new and burns(marks) <= burns(self.marks) and self.fair(marks):
-                    self.marks = marks
-                    self._pop(kind)
-                    self.fx.append(dict(t="lay", a=0, what=max(range(6), key=lambda e: marks[new[0]][0][e]),
-                                        tiles=[[*c, 0] for c in new]))
-                    break
-            else:
-                if kind in ("body", "rig"):        # paid for, so never lost: it waits until you have a way out
-                    self.sown.append((kind, change))
-                    self.log("It smoulders. If it went off now you would have no way out.")
+                self.marks = marks
+                self._pop(kind)
+                self.fx.append(dict(t="lay", a=0, what=max(range(6), key=lambda e: marks[new[0]][0][e]),
+                                    tiles=[[*c, 0] for c in new]))
+            elif kind in ("body", "rig"):          # paid for, so never lost: it waits until you have a way out
+                self.sown.append((kind, change))
+                self.log("It smoulders. If it went off now you would have no way out.")
 
     def _legislate(self):
         """The law of the ground follows what you hold, but only changes between turns, so no turn is misread."""
@@ -1021,12 +1105,15 @@ class Relit(Game):
         """Let something happen, and take back any step or arrival that left you no way through."""
         if not self.marks and what is self:
             return go(what)
-        sure, stood = self.fair(), {id(o): (o, o.x, o.y) for o in self.actors}
+        walk, self.tied = self.fair(), False
+        sure, stood = walk or self.knotted(), {id(o): (o, o.x, o.y) for o in self.actors}
         go(what)
-        if sure and not self.fair():
+        # a knot is only ever tied on purpose: nobody closes your way by where they happen to step
+        still = lambda: self.fair() or not (walk and not self.tied) and self.knotted()
+        if sure and not still():
             for o, x, y in stood.values():
                 o.x, o.y = x, y
-            if not self.fair():
+            if not still():
                 self.actors[:] = [o for o in self.actors if id(o) in stood]
 
     def _act(self, a):
@@ -1045,7 +1132,7 @@ class Relit(Game):
             a.commit -= 1
             if a.commit < 1 or not any(c in self.marks for c in a.wind):
                 return self._spent(a)
-            if a.commit < len(a.score):
+            if a.commit < len(a.score) and not getattr(a, "tying", False):
                 self._lay(a, len(a.score) - a.commit, a.commit)
             return None
         if a.open > 0:                             # and it stays open until its own waves have run out
@@ -1066,6 +1153,8 @@ class Relit(Game):
         if home and gap(me, home) > LEASH and (gap(here, me) > 2 or self.loop):
             return self._retire(a, home)
         if self._hurl(a):
+            return None
+        if self._knot(a):
             return None
         fuse = len(a.score)
         slow = self.boons["signal"] if not getattr(a, "signalled", False) else 0
@@ -1107,12 +1196,35 @@ class Relit(Game):
                 return True
         return False
 
-    def _lay(self, a, beat, fuse) -> bool:
-        """Mark the ground for one beat of its attack, if that leaves you a way through."""
-        shape, element = a.score[beat]
+    def _knot(self, a) -> bool:
+        """The strong ones, once you have lit enough, close the ground further out than you can walk. Every other attack,
+        and only where something you hold or something lying here is proven to get you out."""
+        if self.relit < KNOT or a.danger < 3 or getattr(a, "small", False) or self.marks:
+            return False
+        a.tries = getattr(a, "tries", 0) + 1
+        if a.tries % 2:
+            return False
+        first, best = a.tries // 2 + zlib.crc32(str(a.source).encode()), None
+        for n in range(len(a.kinds) * 2):          # its own elements, in both shapes
+            knot = sorted(KNOTS)[(first + n) % 2], a.kinds[(first // 2 + n // 2) % len(a.kinds)]
+            marks = self._inked(a, knot, LEAD)
+            ways = self.outs(marks, 99 if a.danger > 4 else 1) if marks and not self.fair(marks) else []
+            if ways:                               # an answer lying in the room beats a spark, and the strongest leave you the fewest
+                rank = (all(w[0] == "art" for w in ways), len(ways) if a.danger > 4 else 0, n)
+                best = min(best or (rank, knot), (rank, knot))
+                if a.danger < 5 and not rank[0]:
+                    break
+        if best is None or not self._lay(a, 0, LEAD, best[1]):
+            return False
+        a.commit, a.tying = LEAD, True                # it is the whole of this attack
+        return True
+
+    def _inked(self, a, knot, fuse) -> dict | None:
+        """The ground with one figure of its attack on it, or None if it does not reach you."""
+        shape, element = knot
         tiles = {} if (self.player.x, self.player.y) in self.steam else self._drawn(a, shape)
         if not tiles:
-            return False
+            return None
         k = len(a.score)                           # a whole attack landing on one tile is worth about one blow and a half
         marks, power = dict(self.marks), max(2, -(-a.atk * 2 // (k * k + k)))
         if self.boons["lectern"] and self.creature_look(a)[0] in self.beaten:
@@ -1121,8 +1233,20 @@ class Relit(Game):
             add(marks, c, element, power, fuse + late)
             if (lent := self.lent(a, element)) is not None:
                 add(marks, c, lent, 1, fuse + late)
-        if not self.fair(marks):
+        self.inked = tiles
+        return marks
+
+    def _lay(self, a, beat, fuse, knot=None) -> bool:
+        """Mark the ground for one beat of its attack, if that leaves you a way through."""
+        shape, element = knot or a.score[beat]
+        marks = self._inked(a, (shape, element), fuse)
+        if marks is None:
             return False
+        tiles = self.inked
+        if not self.fair(marks):
+            if not (knot and self.outs(marks, 1)):
+                return False
+            self.tied = True
         self.marks, a.blow, a.goal = marks, shape, (self.player.x, self.player.y)
         self.signed.update(dict.fromkeys(tiles, a))
         a.wind = [*(a.wind or ()), *tiles]
@@ -1132,7 +1256,7 @@ class Relit(Game):
     def _spent(self, a):
         """Its marks have gone off. It is wide open, for as long as it takes you to reach it and strike."""
         near = min(5, gap((a.x, a.y), (self.player.x, self.player.y)))
-        a.wind, a.commit, a.open = None, 0, near + self.boons["hourglass"]
+        a.wind, a.commit, a.open, a.tying = None, 0, near + self.boons["hourglass"], False
         if a.blow in LEAPS:
             x, y = a.goal
             land = min((c for c in ((x + i, y + j) for i in (-1, 0, 1) for j in (-1, 0, 1))

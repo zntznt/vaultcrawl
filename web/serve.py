@@ -338,7 +338,7 @@ class Session:
             lamps=self.lamps(), score=g.relit,
             boons=[[k, n, BOONS[k][0], boon_line(k, n)] for k, n in g.boons.items()],
             marks=self.marks(ahead), kinds=g.law.kinds, steam=[[*c, n] for c, n in g.steam.items()], sparks=g.sparks, most=g.most(),
-            arts=self.arts(), can=self.can(ahead), shoves=self.shoves(), throws=self.throws(), builds=self.builds(), goal=self.goal(), safe=self.safe(ahead), spare=g.spare, alive=g.alive, won=g.won, fx=g.fx)
+            arts=self.arts(), can=self.can(ahead), shoves=self.shoves(), throws=self.throws(), builds=self.builds(), goal=self.goal(), safe=self.safe(ahead), knot=self.knot(), spare=g.spare, alive=g.alive, won=g.won, fx=g.fx)
         g.fx = []
         return out
 
@@ -401,6 +401,11 @@ class Session:
     def charged(self, name) -> list:
         """The sigils you carry that would pay for this art in place of a spark."""
         return [s for s in self.game.system("sigils").slots if base_ability(s) == name]
+
+    def knot(self) -> list:
+        """When you cannot walk out of what is coming: which tools would get you out from here. How is yours to find."""
+        g = self.game
+        return sorted({what if what == "step" else name or what for what, name, _ in g.outs()}) if g.marks and not g.fair() else []
 
     def safe(self, ahead) -> list:
         """If the ground under you is about to go off: where one step would take you clear of it."""

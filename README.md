@@ -252,7 +252,9 @@ country's machine beside you for 4 matter. Each of the eight kinds of country lo
 (`web/places.py`). Every kind of creature has a figure of its own
 (`web/figures.py`), and a warden's fill the whole room. The page shows exactly what will happen, says what you
 can do from where you stand and what it would do (`web/hud.js`, drawn as things on your desk by `web/desk.js`), and no foe may
-do anything that leaves you without a way through. Lit rooms light the lamps around each way down; wardens
+do anything that leaves you without a way through. At first that way is always a walk. Once you have lit a few rooms the strong
+ones may tie a **knot**, ground you cannot walk out of, but only where the game has worked out that something you hold, or something
+lying in the room, gets you out. Lit rooms light the lamps around each way down; wardens
 wait below. The terminal game, the evals and the agent brain keep the engine's own rules.
 
 **The interactive UI** is colored and composed: the map sits in a framed viewport whose

@@ -1,6 +1,7 @@
 """The relighting game: what it promises the player, held to by playing it."""
 import random
 import shutil
+from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -8,7 +9,7 @@ import pytest
 
 from runtime.play import bfs_step
 from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, ORTH, PLAIN, Law, add, forecast, survivable
-from web.relight import BOONS, BUILD, CALL, CHAIN, LAND, SCRAP, SNAP, boon_line, gap
+from web.relight import BOONS, BUILD, CALL, CHAIN, KNOT, LAND, SCRAP, SNAP, boon_line, gap
 from web.serve import Session
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
@@ -37,6 +38,10 @@ def reader(s, rng):
     """Only ever do what the ground says is safe. Strike what is near, rest where it is lit, walk toward the dark."""
     g, p = s.game, s.game.player
     me = (p.x, p.y)
+    if g.marks and not g.fair():                   # no walk is left: whatever the game says would do
+        what, name, way = g.outs(most=1)[0]
+        return {"art": lambda: g.art(name, way), "shove": lambda: g.shove(*way), "toss": lambda: g.toss(*way) and g.wait()}.get(
+            what, lambda: g.try_move(*way))()
     foes = sorted((a for a in g.actors if getattr(a, "awake", False) and gap((a.x, a.y), me) <= 8),
                   key=lambda a: (gap((a.x, a.y), me), a.hp))
     if not safe(g, me):
@@ -299,7 +304,7 @@ def test_no_stack_of_powers_breaks_the_promise(play, seed):
         g._grant(kind, 1)
     while g.alive and not g.won and g.turn < 400:
         due, turn, level = (g.ahead() or [{}])[0], g.turn, g.level
-        assert g.fair()
+        assert g.fair() or g.knotted()
         reader(s, rng)
         if g.turn == turn:
             g.wait()
@@ -480,11 +485,11 @@ def test_a_body_with_nowhere_to_go_is_not_offered(play):
 def test_a_blast_with_no_room_for_it_waits_instead_of_being_lost(play):
     g, a, (x, y) = arena(play)
     lie(g, (x + 4, y), 0)
-    fair, g.fair = g.fair, lambda marks=None: False
+    fit, g._fit = g._fit, lambda *_: None
     g._burst((x + 4, y))
     g._reap()
     assert g.sown and not g.marks
-    g.fair = fair
+    g._fit = fit
     g._reap()
     assert g.marks and not g.sown
 
@@ -540,3 +545,43 @@ def test_a_foe_throws_a_body_at_you_and_leaves_you_a_way_out(play):
     a.open, a.x = 0, x + 4
     lie(g, (x + 3, y), 0)
     assert g._hurl(a) and (g.player.x, g.player.y) in g.marks and g.fair() and not g.loads
+
+
+def test_a_knot_is_only_tied_where_something_gets_you_out(play):
+    """Late on, the strong close the ground further than you can walk: never without an answer, and never early."""
+    seen = Counter()
+    for seed in range(3):
+        s = play("world_mega")
+        g, rng = s.game, random.Random(seed)
+        for a in g.holders.values():
+            g._arm(a, 4 + seed % 2)
+        while g.alive and not g.won and g.turn < 300:
+            g.relit = max(g.relit, KNOT) if seed else min(g.relit, KNOT - 1)
+            turn, g.fx = g.turn, []
+            if g.marks and not g.fair():
+                assert seed and g.knotted()
+                seen[g.outs(most=1)[0][0]] += 1
+            reader(s, rng)
+            if g.turn == turn:
+                g.wait()
+            assert not any(f["t"] == "hit" and f["b"] == g.player._tag for f in g.fx)
+    assert sum(seen.values()) > 3
+
+
+def test_opposites_make_the_ground_you_stand_on_safe(play):
+    g, a, (x, y) = arena(play)
+    a.awake, a.x = False, x + 6
+    me = g.player.x, g.player.y
+    for i in range(-4, 5):
+        for j in range(-4, 5):
+            if abs(i) + abs(j) < 5 and g.level.walkable(me[0] + i, me[1] + j):
+                add(g.marks, (me[0] + i, me[1] + j), 5, 6, 2)
+    g.sparks = 0
+    assert not g.fair() and not g.outs()
+    lie(g, (x + 2, y), 4)
+    g.system("salvage").inventory(g).add({"scrap": 2})
+    assert ["toss", "", (1, 0)] in g.outs()        # acid on light
+    assert g.toss(1, 0)
+    g.wait()
+    g.wait()
+    assert g.player.hp == g.player.max_hp
