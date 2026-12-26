@@ -338,7 +338,7 @@ class Session:
             lamps=self.lamps(), score=g.relit,
             boons=[[k, n, BOONS[k][0], boon_line(k, n)] for k, n in g.boons.items()],
             marks=self.marks(ahead), kinds=g.law.kinds, steam=[[*c, n] for c, n in g.steam.items()], sparks=g.sparks, most=g.most(),
-            arts=self.arts(), can=self.can(ahead), shoves=self.shoves(), throws=self.throws(), builds=self.builds(), goal=self.goal(), safe=self.safe(ahead), knot=self.knot(), spare=g.spare, alive=g.alive, won=g.won, fx=g.fx)
+            arts=self.arts(), can=self.can(ahead), shoves=self.shoves(), throws=self.throws(), builds=self.builds(), goal=self.goal(), safe=self.safe(ahead), knot=self.knot(), held="" if g.held is None else ELEMENTS[g.held], spare=g.spare, alive=g.alive, won=g.won, fx=g.fx)
         g.fx = []
         return out
 
@@ -513,7 +513,7 @@ class Session:
             elif not awake and not ahead:
                 out.append([k, "move", k, f"{w['say']}: {RIGS[w['kind']][1]}", False])
         for k, words, gain, hot, _ in self.throws()[:1]:
-            if gain > 0 and awake and not (foes and not hot):
+            if (gain > 0 or hot) and awake and not (foes and not hot):
                 out.append(["z " + k, "toss", k, words, hot])
         if awake and not ahead and (plan := max((b for b in self.builds() if b[2]), key=lambda b: b[2], default=None)):
             out.append(["r " + plan[0], "build", plan[0], plan[1], False])
@@ -533,6 +533,8 @@ class Session:
                 break
         if me in s("sacrifice").shrines:
             out.append(["a", "act", None, "Give something up at the shrine", False])
+        elif me in s("structures").crystals:
+            out.append(["a", "act", None, f"Pick up the crystal of {ELEMENTS[g.loads[me]]}", False])
         elif me in s("flora").plants:
             out.append(["a", "act", None, "Harvest the weed", False])
         if me in g._graves:
@@ -566,9 +568,24 @@ class Session:
                      "wall": lambda: f"Shove {name} into the wall for {w['gain']}" + (": it loses a turn" if w["winds"] else ""),
                      "pair": lambda: f"Shove {name} into {w['other'].name.split(' of ')[0]}: {g.might()} to each",
                      "rig": lambda: f"Shove {name} into the {w['what']}: does {w['gain']}",
-                     "body": lambda: f"Shove the {g.lying(w['at'])} into {name}: {ELEMENTS[w['element']]} for {w['gain']} next turn" if name else f"Slide the {g.lying(w['at'])} that way, {ELEMENTS[w['element']]} and all"}[w["kind"]]()
+                     "body": lambda: f"Shove the {g.lying(w['at'])} into {name}: {self.tale(w)}" if name else f"Slide the {g.lying(w['at'])} that way, {ELEMENTS[w['element']]} and all"}[w["kind"]]()
             out.append([k, words, w["gain"], w["gain"] > 0 and w["kind"] != "wall", w.get("to") or w.get("at")])
         return sorted(out, key=lambda s: -s[2])
+
+    def tale(self, w) -> str:
+        """What a burst would do, in as few words as will say it."""
+        n, more = w["gain"], []
+        if "seeds" not in w:
+            return "it goes off" + (f" for {n} next turn" if n else ", nobody near it")
+        if len(w["lit"]) > 1:
+            more.append(f"sets off {len(w['lit']) - 1} more")
+        if w["froze"]:
+            more.append(f"stops {len(w['froze'])} for a turn")
+        if w["moved"]:
+            more.append(f"{'washes' if any(e == 1 for _, e in w['lit']) else 'draws'} {w['moved']} {'back' if any(e == 1 for _, e in w['lit']) else 'in'}")
+        if w["me"] != (self.game.player.x, self.game.player.y):
+            more.append("carries you")
+        return ELEMENTS[w["element"]] + (f" for {n} next turn" if n else "") + "".join(", " + m for m in more) + ("" if n or more else ", nobody near it")
 
     def throws(self) -> list:
         """What a piece of matter would hit from here, the most harmful first: [way, words, harm, worth doing now, where it hits]."""
@@ -576,9 +593,10 @@ class Session:
         for k, d in DIRS.items():
             if w := g.flung(*d):
                 n = w["gain"]
-                words = f"Throw scrap at {w['foe'].name.split(' of ')[0]} for {n}" if w["kind"] == "foe" else \
-                    f"Throw scrap at the {w['what']}: " + (w["element"] or "it goes off") + (f" for {n} next turn" if n else ", nobody near it")
-                out.append([k, words, n, w["kind"] != "foe" and n > 0, w["at"]])
+                foe = w.get("foe") and w["foe"].name.split(" of ")[0]
+                words = f"Throw scrap at {foe} for {n}" if w["kind"] == "foe" else \
+                    ("Throw your crystal" + (f" at {foe}" if foe else "") if w["kind"] == "held" else f"Throw scrap at the {w['what']}") + ": " + self.tale(w)
+                out.append([k, words, n, w["kind"] != "foe" and bool(n or w.get("froze")), w["at"]])
         return sorted(out, key=lambda t: -t[2])
 
     def builds(self) -> list:
@@ -741,6 +759,8 @@ class Session:
 
     def do_act(self, arg):
         g = self.game
+        if g.take():
+            return None
         pending = getattr(g, "_pending_sacrifice", None)
         if pending is None:
             g.interact()

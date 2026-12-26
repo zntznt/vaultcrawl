@@ -26,7 +26,7 @@ from runtime.play import bfs_step
 from runtime.systems import System
 from web.ground import disc, hall, lap, lay
 from web.figures import CLOCK, KNOTS, LEAPS, OWN, REACH, SMALL, WIDE
-from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, ORTH, PLAIN, Law, add, beside, forecast, moved, pair, pile, step, survivable
+from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, ORTH, WATER, PLAIN, Law, add, beside, forecast, moved, pair, pile, step, survivable
 from web.places import COOL, KIND, PLACES, blown, printed, reach, spare
 from web.worlds import HALL
 
@@ -43,6 +43,7 @@ CALL, KNOWN = 3, 1                    # how many of your blows from falling a ke
 SLIDE = 5                             # how far a body goes when you shove it, if nothing stops it
 BLAST = 2                             # how many steps a body or a crystal reaches when it goes off
 THROW, SCRAP = 6, 2                   # how far you can throw a piece of matter, and what it does to a creature
+SWEPT = 2                             # how many steps water washes someone away, and light draws them in
 BUILD = 4                             # what a machine costs to raise, in matter of any kind
 CLOSET = 8                            # a room smaller than this has no space for a machine
 LAND = "land:"                        # a realm under the open sky, as the engine files it
@@ -156,7 +157,7 @@ class Relit(Game):
         self.region_rooms = {}
         self.relit = self.spare = self.standins = self.run = self.blows = self.blasts = self.loops = 0
         self.stepped = False
-        self.heading, self.law, self.sown, self.damp = None, PLAIN, [], None
+        self.heading, self.law, self.sown, self.damp, self.held, self.fumes = None, PLAIN, [], None, None, []
         self.marks, self.steam, self.signed, self.sparks, self.ground = {}, {}, {}, 2, None
         self.last, self.looped, self.trail = {}, {}, deque(maxlen=6)
         grade = self.system("quality")             # grades go to sigils only: a foe's strength is where it lives
@@ -493,13 +494,70 @@ class Relit(Game):
         """What a machine, a body or a crystal lays on each tile it reaches."""
         return 5 + self.relit // 3
 
-    def _burst(self, c, at=None):
-        """It goes off where it ends up: its element on every tile within two steps, seen for a turn like anything you lay."""
-        e, at = self.loads[c], at or c
-        self.system("structures").crystals.pop(c, None)
-        self.system("decay").corpses.pop(c, None)
-        self._sow("body", *((t, e, self.force()) for t in self.spread(at)))
-        self.fx.append(dict(t="burst", at=list(at), what=e))
+    def goes(self, at, element, own=None, ride=True) -> dict:
+        """Everything a body or a crystal of this element would do, bursting there. Each does to the room what it is:
+        fire reaches a step further, water washes everyone back and light draws them in, you with them, charge leaps to
+        whatever else is loaded in sight, ice stops whoever is near for a turn, and acid goes on for two more.
+        You ride along only on what you burst yourself (`ride`), so nothing moves you unannounced.
+        Nothing is changed by asking: the page, the proof of a knot and the burst itself all read this."""
+        me, loads = (self.player.x, self.player.y), {c: e for c, e in self.loads.items() if c != own}
+        stand, todo, lit, seeds, froze = {id(a): (a.x, a.y) for a in self.actors}, [(at, element)], [], [], set()
+        foes = [a for a in self.actors if a.allegiance == "monster"]
+        for c, e in todo:                          # it grows as charge finds more
+            tiles = self.spread(c, e)
+            lit.append((c, e))
+            seeds += [(t, e, self.force()) for t in tiles]
+            if e == ICE:
+                froze |= {id(a) for a in foes if stand[id(a)] in tiles}
+            elif e == CHARGE:
+                todo += [(n, loads.pop(n)) for n in sorted(loads) if gap(n, c) <= THROW and self._sees(c, n)]
+            elif e in (WATER, LIGHT):
+                out, far = 1 if e == WATER else -1, lambda t: abs(t[0] - c[0]) + abs(t[1] - c[1])
+
+                def swept(t, full):
+                    for _ in range(SWEPT):
+                        i, j = octant(t[0] - c[0], t[1] - c[1])
+                        n = (t[0] + i * out, t[1] + j * out)
+                        if n == t or n in full or not self.level.walkable(*n) or n in self.steps or n in self._gates:
+                            break
+                        t = n
+                    return t
+                for a in sorted((a for a in foes if stand[id(a)] in tiles), key=lambda a: (-out * far(stand[id(a)]), stand[id(a)])):
+                    stand[id(a)] = swept(stand[id(a)], {me, *stand.values()} - {stand[id(a)]})
+                if ride and me in tiles and (to := swept(me, {*stand.values()})) != me and self._lands(to, {*stand.values()}):
+                    me = to
+        marks = {}
+        self._seeds(seeds)(marks)
+        now = (forecast(marks, self.wet(), self.law) or [{}])[0]
+        gain = sum(min(a.hp, now.get(stand[id(a)], (0,))[0]) for a in foes if self.hostile(self.player, a))
+        return dict(lit=lit, seeds=seeds, stand=stand, me=me, froze=froze, gain=gain, moved=sum(stand[id(a)] != (a.x, a.y) for a in foes))
+
+    def _lands(self, at, full) -> bool:
+        """You are only ever carried where you come to no harm this turn, and can still walk out."""
+        left, wet, gone = step(self.marks, self.wet(), self.law)
+        return not gone.get(at, (0,))[0] and survivable(at, forecast(left, wet, self.law), lambda c: self.level.walkable(*c) and c not in full)
+
+    def _burst(self, c, at=None, ride=True):
+        self._let_go(self.goes(at or c, self.loads[c], c, ride), c)
+
+    def _let_go(self, would, *own):
+        for c in (*own, *(c for c, _ in would["lit"][1:])):
+            self.system("structures").crystals.pop(c, None)
+            self.system("decay").corpses.pop(c, None)
+        self._sow("body", *would["seeds"])
+        for a in list(self.actors):                # waking one can bring more
+            if (to := would["stand"].get(id(a), (a.x, a.y))) != (a.x, a.y):
+                a.x, a.y = to
+                self._rouse(a)
+            if id(a) in would["froze"]:
+                a._staggered = max(1, getattr(a, "_staggered", 0))
+        if would["me"] != (self.player.x, self.player.y):
+            self.player.x, self.player.y = would["me"]
+            self.phased = True                     # it carried you: that is not a dodge
+        for c, e in would["lit"]:
+            self.fx.append(dict(t="burst", at=list(c), what=e))
+            if e == ACID:
+                self.fumes.append([c, 2])
 
     def _set_off(self, c):
         """Something struck this machine from outside: it goes off every way at once, a turn from now."""
@@ -507,31 +565,41 @@ class Relit(Game):
         rig[1] = COOL
         self._sow("rig", *((t, KIND[rig[0]], self.force()) for t in reach(rig[0], c, None, lambda t: self.level.walkable(*t))))
 
-    def spread(self, c) -> list:
+    def spread(self, c, element=None) -> list:
         """The tiles a body or a crystal reaches when it goes off there."""
-        return [t for i in range(-BLAST, BLAST + 1) for j in range(-BLAST, BLAST + 1)
-                if abs(i) + abs(j) <= BLAST and self.level.walkable(*(t := (c[0] + i, c[1] + j))) and (t == c or self._sees(c, t))]
+        n = BLAST + (element == FIRE)
+        return [t for i in range(-n, n + 1) for j in range(-n, n + 1)
+                if abs(i) + abs(j) <= n and self.level.walkable(*(t := (c[0] + i, c[1] + j))) and (t == c or self._sees(c, t))]
 
     def flung(self, dx, dy) -> dict | None:
-        """The best thing to throw a piece of matter at, that way: anything in sight, a creature, a body, a crystal or a machine."""
-        me, best = (self.player.x, self.player.y), None
-        if self.system("salvage").inventory(self).total() < 1:
+        """The best throw that way. A crystal you carry comes down where it does most, and with none in hand a piece of matter
+        hits anything in sight: a creature, a body, a crystal or a machine."""
+        me, best, held = (self.player.x, self.player.y), None, self.held
+        if held is None and self.system("salvage").inventory(self).total() < 1:
             return None
-        foes = {(a.x, a.y): a for a in self.actors if self.hostile(self.player, a)}
-        loads, n = self.loads, self.force() + self._more()
-        for c in sorted({*foes, *loads, *(c for c, r in self.rigs.items() if r[0] in KIND and not r[1])}, key=lambda c: (gap(c, me), c)):
+        foes, loads = {(a.x, a.y): a for a in self.actors if self.hostile(self.player, a)}, self.loads
+        if held is None:
+            at = {*foes, *loads, *(c for c, r in self.rigs.items() if r[0] in KIND and not r[1])}
+        else:
+            at = {*foes, *((me[0] + dx * k, me[1] + dy * k) for k in range(1, THROW - 1))}
+        for c in sorted(at, key=lambda c: (gap(c, me), c)):
             i, j = c[0] - me[0], c[1] - me[1]
             if not 0 < gap(c, me) <= THROW or octant(i, j) != (dx, dy) or not self._sees(me, c):
                 continue
-            if c in foes:
+            if held is not None:
+                if not self.level.walkable(*c):
+                    continue
+                w = dict(self.goes(c, held), kind="held", at=c, foe=foes.get(c), what="crystal", element=held)
+            elif c in foes:
                 w = dict(kind="foe", at=c, foe=foes[c], gain=min(SCRAP, foes[c].hp))
+            elif c in loads:
+                w = dict(self.goes(c, loads[c], c), kind="load", at=c, what=self.lying(c), element=loads[c])
             else:
-                tiles = self.spread(c) if c in loads else reach(self.rigs[c][0], c, None, lambda t: self.level.walkable(*t))
-                w = dict(kind="load" if c in loads else "rig", at=c, what=self.lying(c) if c in loads else self.rigs[c][0],
-                         element=ELEMENTS[loads[c]] if c in loads else "", gain=sum(min(foes[t].hp, n) for t in tiles if t in foes))
-            # what undoes the mark you stand on comes before any harm it could do
+                n, tiles = self.force() + self._more(), reach(self.rigs[c][0], c, None, lambda t: self.level.walkable(*t))
+                w = dict(kind="rig", at=c, what=self.rigs[c][0], gain=sum(min(foes[t].hp, n) for t in tiles if t in foes))
+            # what undoes the mark you stand on, or carries you off it, comes before any harm it could do
             under = self.marks.get(me, ((0,) * 6,))[0]
-            w["saves"] = c in loads and pair(loads[c]) >= 0 and under[pair(loads[c])] > 0 and gap(c, me) <= BLAST and me in self.spread(c)
+            w["saves"] = any(under) and "seeds" in w and (w["me"] != me or any(t == me and pair(e) >= 0 and under[pair(e)] for t, e, _ in w["seeds"]))
             if best is None or (w["saves"], w["gain"]) > (best["saves"], best["gain"]):
                 best = w
         return best
@@ -541,10 +609,15 @@ class Relit(Game):
             return super().toss(dx, dy)
         hit = self.flung(dx, dy)
         if hit is None:
-            self.log("Nothing that way to throw at." if self.system("salvage").inventory(self).total() else "You have no matter to throw.")
+            self.log("There is no room to throw it." if self.held is not None else
+                     "Nothing that way to throw at." if self.system("salvage").inventory(self).total() else "You have no matter to throw.")
             return False
-        _spend_matter(self.system("salvage").inventory(self), 1)
         self.fx.append(dict(t="throw", at=[self.player.x, self.player.y], to=list(hit["at"])))
+        if hit["kind"] == "held":
+            self.held = None
+            self._let_go(hit)
+            return True
+        _spend_matter(self.system("salvage").inventory(self), 1)
         if hit["kind"] == "foe":
             foe = hit["foe"]
             self.fx.append(dict(t="hit", a=tag(self.player), b=tag(foe), at=[foe.x, foe.y], n=hit["gain"]))
@@ -554,6 +627,21 @@ class Relit(Game):
             self._burst(hit["at"])
         else:
             self._set_off(hit["at"])
+        return True
+
+    def take(self) -> bool:
+        """Pick up the crystal you are standing on. You carry one: what you had is left in its place."""
+        me, shards = (self.player.x, self.player.y), self.system("structures").crystals
+        if not self.dark_rules or me not in shards:
+            return False
+        had, self.held = self.held, self.loads[me]
+        if had is None:
+            del shards[me]
+        self.level.bodies.pop(me, None)
+        if had is not None:
+            self.level.bodies[me] = had
+        self.log(f"You pick up a crystal of {ELEMENTS[self.held]}.")
+        super().wait(allow_heal=False)
         return True
 
     def heft(self, dx, dy) -> dict | None:
@@ -574,8 +662,8 @@ class Relit(Game):
             on = hit is not None and self.hostile(p, hit)
             if not on and to == c:
                 return None
-            return dict(kind="body", at=c, to=(hit.x, hit.y) if on else to, foe=hit if on else None, element=self.loads[c],
-                        gain=self.force() + self._more() if on else 0)
+            to, e = (hit.x, hit.y) if on else to, self.loads[c]
+            return dict(self.goes(to, e, c) if on else dict(gain=0), kind="body", at=c, to=to, foe=hit if on else None, element=e)
         if not self.hostile(p, foe):
             return None
         due = lambda t: now.get(t, (0,))[0]
@@ -894,26 +982,27 @@ class Relit(Game):
         stand = {(a.x, a.y) for a in self.actors}
         self.marks = was if marks is None else marks
 
-        def clear(change=None, full=stand):
+        def clear(full=stand, burst=None):
             """Untouched this turn, and able to walk through what is left, with this laid on it."""
             left, damp, gone = step(self.marks, wet, self.law)
-            if gone.get(me, (0,))[0]:
+            at, full = (burst["me"], {*burst["stand"].values()}) if burst else (me, full)
+            if gone.get(at, (0,))[0]:
                 return False
-            left = self._fit(left, damp, me, change) if change else left
-            return left is not None and survivable(me, forecast(left, damp, self.law), lambda c: self.level.walkable(*c) and c not in full)
+            left = self._fit(left, damp, at, self._seeds(burst["seeds"]), full) if burst else left
+            return left is not None and survivable(at, forecast(left, damp, self.law), lambda c: self.level.walkable(*c) and c not in full)
 
         def lying():                               # what costs no spark
             for i, j in CLOCK:
                 w = self.heft(i, j)
                 if w and w["kind"] == "along" and clear(full=stand - {(w["foe"].x, w["foe"].y)} | {w["to"]}):
                     yield ["shove", "", (i, j)]
-                elif w and w["kind"] == "body" and w["foe"] and clear(self._seeds((t, w["element"], self.force()) for t in self.spread(w["to"]))):
+                elif w and w["kind"] == "body" and w["foe"] and clear(burst=w):
                     yield ["shove", "", (i, j)]
                 c = (me[0] + i, me[1] + j)
                 if c in self.rigs and not self.rigs[c][1] and (w := self.tipped(c, (i, j))) and w["way"] and not w["me"]:
                     yield ["move", "", (i, j)]
                 w = self.flung(i, j)
-                if w and w["kind"] == "load" and clear(self._seeds((t, self.loads[w["at"]], self.force()) for t in self.spread(w["at"]))):
+                if w and "seeds" in w and clear(burst=w):
                     yield ["toss", "", (i, j)]
 
         def tries():
@@ -953,7 +1042,7 @@ class Relit(Game):
     def _arrive(self):
         if self.ground is not self.level:          # marks do not follow you down a stair
             self.ground, self.marks, self.steam, self.signed, self.last = self.level, {}, {}, {}, {}
-            self.sown, self.loops = [], 0
+            self.sown, self.loops, self.fumes = [], 0, []
             self.trail.clear()
             self._come_round()
 
@@ -1011,7 +1100,11 @@ class Relit(Game):
                 self._set_off(c)
         for c in loads:                            # and so do a body and a crystal
             if c in self.loads and any(gone.get(t, (0,))[0] for t in (c, *beside(c))):
-                self._burst(c)
+                self._burst(c, ride=False)
+        for fume in self.fumes:                    # acid is not done yet
+            self._sow("fumes", *((t, ACID, self.force()) for t in (fume[0], *beside(fume[0]))))
+            fume[1] -= 1
+        self.fumes = [f for f in self.fumes if f[1] > 0]
         if landed and self.sparks < self.most():
             self.sparks = min(self.most(), self.sparks + (2 if slipped and self.country() == "archive" else 1))
             self.fx.append(dict(t="spark", b=tag(p)))
@@ -1046,10 +1139,10 @@ class Relit(Game):
                     add(marks, c, element, power + more, 1)
         return lay
 
-    def _fit(self, marks, wet, me, change) -> dict | None:
+    def _fit(self, marks, wet, me, change, full=None) -> dict | None:
         """These marks with something of yours laid on them: all of it, if that makes nothing worse where you stand, as when
         it undoes what is there. Or else all but what is nearest you. None if it would trap you even so."""
-        free = {(a.x, a.y) for a in self.actors}
+        free = {(a.x, a.y) for a in self.actors} if full is None else full
         burns = lambda ahead: sum(gone.get(me, (0,))[0] for gone in ahead)
         free_of = lambda ahead: survivable(me, ahead, lambda c: self.level.walkable(*c) and c not in free)
         old = forecast(marks, wet, self.law)

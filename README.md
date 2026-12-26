@@ -246,7 +246,9 @@ ground goes off on whoever is standing there: damage is all the power on a tile 
 elements in it, each element has one habit (`web/marks.py`), and you can swap with a foe, or hurry,
 turn, slide and repeat the marks themselves. **Whatever lies in the room is ammunition**: a fallen body keeps
 its creature's element until it rots, and dark rooms hold crystals with one of their own. Shove either (`p`) or hit it with scrap (`z`, 1 matter)
-and it bursts, and foes throw them back. What stops a shove decides what it does: a mark, a wall, another creature or a machine. `r` raises the
+and it bursts, and foes throw them back. Each element
+does its own thing to the room: fire reaches further, water washes everyone back and light draws them in, charge leaps to whatever else
+is loaded, ice stops whoever is near and acid goes on burning. `a` picks a crystal up, to be thrown where you like. What stops a shove decides what it does: a mark, a wall, another creature or a machine. `r` raises the
 country's machine beside you for 4 matter. Each of the eight kinds of country looks its own way
 (`web/lands.js`), bends one rule of the ground, and has a machine standing in it that you work by walking into it
 (`web/places.py`). Every kind of creature has a figure of its own

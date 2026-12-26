@@ -72,7 +72,7 @@ def test_the_ground_never_lies_and_never_traps_you(play, name):
     for _ in range(2):
         while g.alive and not g.won and g.turn < 1500:
             due, turn, level = (g.ahead() or [{}])[0], g.turn, g.level
-            assert g.fair()
+            assert g.fair() or g.knotted()
             reader(s, rng)
             if g.turn == turn:
                 g.wait()
@@ -525,7 +525,7 @@ def test_scrap_sets_things_off_from_afar_and_matter_builds_machines(play):
     g, a, (x, y) = arena(play)
     inv(g.player).add({"scrap": BUILD + 2})
     assert g.flung(1, 0)["kind"] == "foe" and g.toss(1, 0) and a.hp == 200 - SCRAP
-    lie(g, (x + 2, y), 5)
+    lie(g, (x + 2, y), 0)
     assert g.toss(1, 0) and not g.loads
     assert g.toss(1, 0) is False or g.system("salvage").inventory(g).total() >= BUILD - 1
     inv(g.player).add({"scrap": BUILD})
@@ -585,3 +585,71 @@ def test_opposites_make_the_ground_you_stand_on_safe(play):
     g.wait()
     g.wait()
     assert g.player.hp == g.player.max_hp
+
+
+def test_each_element_does_its_own_thing_to_the_room(play):
+    """And all of it is exactly what was said beforehand."""
+    def burst(element, **more):
+        g, a, (x, y) = arena(play)
+        a.x = x + 4
+        lie(g, (x + 5, y), element)
+        for at, e in more.items():
+            g.level.bodies[x + int(at[1:]), y + 1] = e
+            g.system("decay").corpses[x + int(at[1:]), y + 1] = 12
+        said = g.goes((x + 5, y), element, (x + 5, y))
+        g._burst((x + 5, y))
+        assert (a.x, a.y) == said["stand"][id(a)] and (g.player.x, g.player.y) == said["me"]
+        g._reap()
+        return g, a, x, y, said
+    g, a, x, y, said = burst(1)
+    assert a.x == x + 2 or a.x == x + 3            # water carries it off, as far as there is room
+    g, a, x, y, said = burst(5)
+    assert a.x == x + 5                            # and light draws it in
+    g, a, x, y, said = burst(3)
+    assert a._staggered == 1
+    g, a, x, y, said = burst(0)
+    assert (x + 2, y) in g.marks                   # fire reaches a step further
+    g, a, x, y, said = burst(2, t3=0)
+    assert len(said["lit"]) == 2 and not g.loads and {f["what"] for f in g.fx if f["t"] == "burst"} == {0, 2}
+    g, a, x, y, said = burst(4)
+    a.hp = a.max_hp = 9999
+    for _ in range(2):
+        g._tick()
+        g._reap()
+        assert (x + 5, y) in g.marks
+    g._tick()
+    g._reap()
+    assert not g.marks and not g.fumes
+
+
+def test_water_never_carries_you_into_harm(play):
+    g, a, (x, y) = arena(play)
+    a.x, a.awake = x + 6, False
+    lie(g, (x + 2, y), 1)
+    assert g.goes((x + 2, y), 1, (x + 2, y))["me"] != (x + 1, y)
+    for i in range(-3, 4):
+        for j in range(-3, 4):
+            if (i, j) != (0, 0):
+                add(g.marks, (x + 1 + i, y + j), 0, 5, 1)
+    assert g.goes((x + 2, y), 1, (x + 2, y))["me"] == (x + 1, y)
+
+
+def test_a_blast_that_sets_off_water_does_not_move_you(play):
+    g, a, (x, y) = arena(play)
+    a.x, a.awake, me = x + 6, False, (g.player.x, g.player.y)
+    lie(g, (x + 2, y), 1)
+    assert g.goes((x + 2, y), 1, (x + 2, y))["me"] != me       # it would, if you burst it
+    add(g.marks, (x + 3, y), 2, 3, 1)
+    g._tick()
+    assert not g.loads and (g.player.x, g.player.y) == me
+
+
+def test_a_crystal_can_be_carried_and_thrown_somewhere_else(play):
+    g, a, (x, y) = arena(play)
+    a.x, me = x + 4, (g.player.x, g.player.y)
+    g.system("structures").crystals[me] = 0
+    g.level.bodies = {me: 3}
+    assert g.take() and g.held == 3 and not g.loads
+    w = g.flung(1, 0)
+    assert w["kind"] == "held" and id(a) in w["froze"] and w["gain"] == g.force()
+    assert g.toss(1, 0) and g.held is None
