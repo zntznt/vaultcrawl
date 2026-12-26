@@ -23,7 +23,7 @@ const src = f => fs.readFileSync(web + "/" + f, "utf8").replace('"use strict";',
 for (const biome of %s) for (const about of [null, ...JSON.parse(abouts)].slice(0, biome === "archive" ? 99 : 1)) {
   const places = about ? [{ id: "a", title: "a", about, cells: [] }] : [], out = {};
   vm.runInNewContext(`const LX=0,LY=0,PW=9,PH=9,round1=v=>v,S={houses:[],rows:[[]],figures:{},places:${JSON.stringify(places)}},HERE={biome:"${biome}"},window={},calm=false;`
-    + ["art.js", "kit.js", "lands.js", "objects.js"].map(src).join("\\n") + ";out.S=buildAtlas([255,190,90]).S;out.kit=MORE.kit;out.lies=Object.keys(MORE.lies);out.shine=MORE.shine", { out, console });
+    + ["art.js", "kit.js", "lands.js", "objects.js"].map(src).join("\\n") + ";out.S=buildAtlas([255,190,90]).S;out.kit={...MORE.kit,home:MORE.home};out.lies=Object.keys(MORE.lies);out.shine=MORE.shine", { out, console });
   all[about || biome] = { kit: out.kit, lies: out.lies, shine: out.shine, S: Object.fromEntries(Object.entries(out.S).filter(([k]) => k.startsWith("o_")).map(([k, s]) => [k, [s.w, s.h]])) }; }
 console.log(JSON.stringify(all));
 """ % json.dumps(COUNTRIES)
