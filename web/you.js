@@ -3,7 +3,7 @@
 // against the rain, its ribbon still hanging out. Nothing here is kept as pictures. A pose is drawn when it is needed, with whatever you carry, have kept and have walked
 // through, into one place in the atlas, so there can be as many poses as anybody likes.
 const YOU = (() => {
-  const W = 80, H = 78, G = 62, C = 40, dark = rgb("#0a0d16"), hot = rgb("#fff3c4"), flame = rgb("#ffcf70");
+  const W = 80, H = 82, G = 62, C = 40, dark = rgb("#0a0d16"), hot = rgb("#fff3c4"), flame = rgb("#ffcf70");
   const Br = PAL.brass, Wd = PAL.wood, Ir = PAL.iron, V = PAL.vellum, Ru = PAL.rust;
   const COVER = R("#1d0a14", "#3f1522", "#6a232c", "#963a32", "#c86246"), PAPER = R("#4d4150", "#7f7067", "#b3a07f", "#dccb9f", "#f5ebca", "#fffbe8"), RIBBON = R("#5a0f1c", "#a81f30", "#e0414a", "#ff9a88"), LEATHER = R("#0b2228", "#13414a", "#1f6a6c", "#3f9a8c", "#86d0b2"), FACE = rgb("#120d18");
   const TINTS = { fire: R("#6e1810", "#c93a14", "#ff8a2e", "#ffe08a", "#fffbe0"), water: R("#0f2f6a", "#1f62b8", "#45a4ee", "#a6e2ff", "#f2ffff"), charge: R("#5a4a0c", "#a88a12", "#ecd02c", "#fff48a", "#fffff0"), ice: R("#2f5a78", "#5a9ab8", "#9ad8ea", "#dcf8ff", "#ffffff"), acid: R("#1e4a10", "#3f8a18", "#7ccc2a", "#c8f468", "#f8ffd0"), light: R("#5a1c5a", "#a23a92", "#ee78d8", "#ffc4f2", "#fff4ff") };
@@ -157,7 +157,7 @@ const YOU = (() => {
     let hi = g.h, x0 = g.w, x1 = 0; for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (g.has(x, y)) { hi = Math.min(hi, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); } const own = g.A.slice(), on = (x, y) => x >= 0 && y >= 0 && x < g.w && own[(y * g.w + x) * 4 + 3];
     for (let y = hi; y < g.h; y++) for (let x = x0; x <= x1; x++) { const i = (y * g.w + x) * 4; if (!on(x, y) || g.E[i] > 60) continue; const h = hash(x, y, 71), b = hash(x >> 1, y >> 1, 72), low = clamp((y - hi) / (G - hi)), depth = on(x, y - 1) ? on(x, y - 2) ? on(x, y - 3) ? 3 : 2 : 1 : 0;
       if (k === "dust") { if (h < v * (.12 + low * .85) || depth === 0 && h < v) mix(x, y, TONE.sand[4 - (h * 9 & 1)], .72); }
-      else if (k === "snow") { if (depth < 1 + v * 2.2 && h < .25 + v || low > .8 && h < v * .6) g.p(x, y, TONE.ice[depth ? 4 : 5]); }
+      else if (k === "snow") { if (depth < v * 2.6 && h < .3 + v * .6 || low > .8 && h < v * .6) g.p(x, y, TONE.ice[depth ? 4 : 5]); }
       else if (k === "soot") { if (b < v * .42) mix(x, y, TONE.soot[0], .62); else mix(x, y, TONE.soot[1], v * .22); if (h > 1 - v * .012) g.p(x, y, TONE.ember[2], .9); }
       else if (k === "wet") { if (1 - low < v * 1.05 || depth === 0) { mix(x, y, rgb("#0c1a20"), .42); if (h > .95 && low > .2) g.p(x, y, TONE.pool[4], .15); } if (low > .7 && b < v * .3) g.p(x, y, PAL.moss[4 - (h > .5)]); }
       else if (k === "petals") { if (b < v * .13 && (depth < 2 || low > .25)) g.p(x, y, TONE.petal[2 + (h > .4)]); }
@@ -172,12 +172,12 @@ const YOU = (() => {
 
   // a pose of whichever body it is, finished: what: { as, act, t, v, n, el, kept, mark, lv, look, roll, carry }
   const HOLDS = { lantern: [12, -14], hush: [15, -16], eyeless: [0, -29], echo: [-15, -8], drift: [0, -3], small: [-1, -17] };
-  const pose = w => { const g = figure(w); for (let i = 0; i < g.A.length; i++) if (i % 4 < 3) g.E[i] = Math.max(g.E[i], g.A[i] * .34); return g; };      // you keep your colours in the dark: you are who has to be found first
+  const pose = w => { const g = figure(w); for (let i = 0; i < g.A.length; i++) if (i % 4 < 3) g.E[i] = Math.max(g.E[i], g.A[i] * .2); return g; };      // you keep your colours in the dark: you are who has to be found first
   function figure(w) { const g = leaf(), look = { kept: w.kept }; if (w.act === "fall" && !w.as) { heap(g, w.t, look); weather(g, w.mark, w.lv); g.outline(); return g; }
     if (!w.as) { const q = { v: w.v, el: w.el, ...(DO[w.act] || DO.stand)(w.t, w.v, w.n) }; if (w.carry && !DO[w.act]?.busy && !["strike", "throw", "hurt", "shove", "pickup"].includes(w.act)) Object.assign(q, { carry: w.carry, slung: 1, both: 1, book: undefined }); if (w.blink && q.eye === undefined) q.eye = 0; person(g, q, look); weather(g, w.mark, w.lv); after(g, q); return g; }
     const t = w.t, m = { v: w.v, n: w.n || 1, step: w.act === "walk" ? t : null, t: w.clock ?? t, L: 0, Q: 0, F: 0, eye: w.blink ? 0 : 1, look: w.look, roll: w.roll };
-    if (["strike", "shove", "throw", "work", "build", "recall"].includes(w.act)) m.L = 9 * hump(t, .2, .8) - 4 * hump(t, 0, .25), m.F = hump(t, .2, .6) * 2, m.wide = 1; else if (w.act === "hurt" || w.act === "fall") m.Q = w.act === "fall" ? 1 + t : 1.4 - t * 1.4, m.L = -5 + t * 5, m.eye = w.act === "fall" && t > .5 ? 0 : 3; else if (["phase", "rally", "ward", "echo", "cheer", "become"].includes(w.act)) m.Q = -hump(t, 0, 1), m.F = 2, m.wide = 1; else if (w.act === "pickup" || w.act === "sit") m.Q = w.act === "sit" ? .8 : hump(t, 0, .8) * 1.5; else if (w.act === "hat") m.twitch = hump(t, .1, .5) - hump(t, .5, .9);
-    WAY[w.as](g, m); if (w.carry) { const h = HOLDS[w.as]; gem(g, C + h[0], G + h[1], w.carry); } weather(g, w.mark, w.lv); after(g, w.act === "phase" ? { split: Math.round(hump(t, 0, 1) * 7) } : {}); return g; }
+    if (["strike", "shove", "throw", "work", "build", "recall"].includes(w.act)) m.L = 9 * hump(t, .2, .8) - 4 * hump(t, 0, .25), m.F = hump(t, .2, .6) * 2, m.wide = 1; else if (w.act === "hurt" || w.act === "fall") m.Q = w.act === "fall" ? 1 + t : 1.4 - t * 1.4, m.L = -5 + t * 5, m.eye = w.act === "fall" && t > .5 ? 0 : 3; else if (["phase", "rally", "ward", "echo", "cheer", "become"].includes(w.act)) m.Q = -hump(t, 0, 1), m.F = w.act === "phase" ? 0 : 2, m.wide = 1; else if (w.act === "pickup" || w.act === "sit") m.Q = w.act === "sit" ? .8 : hump(t, 0, .8) * 1.5; else if (w.act === "read" || w.act === "trim") m.Q = .45 + .25 * Math.sin(t * 12), m.nod = 1, m.look ||= [Math.sin(t * 6.28) * .5, .7], m.eye = t > .5 && t < .62 ? 0 : 1; else if (w.act === "hat") m.twitch = hump(t, .1, .5) - hump(t, .5, .9);
+    WAY[w.as](g, m); if (m.L && w.v !== "s") { const by = Math.round(m.L * .5) * (w.v === "f" ? 1 : -1) * g.w * 4; for (const a of [g.A, g.E]) { a.copyWithin(Math.max(0, by), Math.max(0, -by), a.length - Math.max(0, by)); if (by) by > 0 ? a.fill(0, 0, by) : a.fill(0, by); } } if (w.carry) { const h = HOLDS[w.as]; gem(g, C + h[0], G + h[1], w.carry); } weather(g, w.mark, w.lv); after(g, w.act === "phase" ? { split: Math.round(hump(t, 0, 1) * 7) } : {}); return g; }
 
   return { leaf, pose, person, after, heap, weather, DO, WAY, LASTS, MARKS, W, H, G, C, gem, lamp, TINTS, PAPER, COVER, RIBBON };
 })();
@@ -189,6 +189,7 @@ const YOU = (() => {
     for (const as of Object.keys(YOU.WAY)) make("way" + as, 48, as === "drift" ? 56 : as === "small" ? 24 : 50, g => blit(g, YOU.pose({ as, act: "stand", t: .1, v: as === "echo" ? "s" : "f" }), 16, G + 2 - g.h)); });
   // ---- what there is of you, kept from world to world: the dirt you walked through
   const was = safely(() => JSON.parse(getHere("you"))) || {}; let mark = was.mark || null, lv = was.lv || 0, seen = null, held0 = "", turn0 = -1, spot = "", acts = [], view = "f", still0 = 0, sat = false, key = "", roll = 0, rolled = 0, dead = 0, worn0 = null, dust = 0;
+  passage(was);
   const busyNow = () => acts.length && time < acts[acts.length - 1][1] + LASTS[acts[acts.length - 1][0]];
   const turnTo = (dx, dy) => { dx = Math.sign(dx); dy = Math.sign(dy); if (dx) me.face = dx; if (dx || dy) view = dx ? "s" : dy > 0 ? "f" : "b"; };
   function soil(moved) { const here = st.place[0] || HERE.biome, want = st.weather === "cold snap" && here !== "foundry" ? "snow" : st.weather === "rising damp" ? "wet" : MARKS[here], wade = st.props.some(p => p[0] === st.me.x && p[1] === st.me.y && p[2].includes("wet")), k = wade ? "wet" : want; if (!moved) { if (sat && mark) lv = Math.max(0, lv - .03); return; }
