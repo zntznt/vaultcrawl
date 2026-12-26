@@ -166,7 +166,7 @@ function paintWalls(L, M) {
       const endW = px < 2 && !wall(sx - 1, sy), endE = px > 13 && !wall(sx + 1, sy);
       for (let h = 0; h < WALL_H; h++) {
         const down = WALL_H - 1 - h; let c, nx = 0, ny = .92, k = 1;
-        if (mason) { const [m, turn, lit] = mason(x, h, sy); L.put(x, base - h + PAD, h < 2 ? m.map(v => v * .6) : m, h, turn, ny); if (lit) L.glow(x, base - h + PAD, m, lit); continue; }
+        const built = mason?.(x, h, sy); if (built) { const [m, turn, lit] = built; L.put(x, base - h + PAD, h < 2 ? m.map(v => v * .6) : m, h, turn, ny); if (lit) L.glow(x, base - h + PAD, m, lit); continue; }
         if (h < 3) c = ramp(PAL.wood, .5 - h * .08, x, h);
         else if (h > WALL_H - 4) { c = ramp(PAL.brass, h === WALL_H - 1 ? .75 : .32, x, h); ny = .6; }
         else if (h === 13 || h === 14) { c = PAL.wood[h === 14 ? 4 : 2]; }
