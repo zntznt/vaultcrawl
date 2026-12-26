@@ -603,4 +603,4 @@ put(me, st.me); me.fx = me.x; me.fy = me.y; for (const a of st.actors) { meet(a)
 { for (const c of S.seen) cells[c] = 1; rim(cells, CW, CH, 1); for (let y = 0; y < M.H; y++) for (let x = 0; x < M.W; x++) known[idx(x, y)] = lit(x, y) ? 1 : 0; }
 sight(); spillage(); spill.set(spillTo); rooted(true); root.set(rootTo); hush.set(hushTo); for (let i = 0; i < vis.length; i++) { vis[i] = seen[i]; known[i] = Math.max(known[i], seen[i]); }
 footing(); carry(); hud(); for (const [m, tag] of st.log) say(m, tag === "ambient"); if (!st.alive) hear(st);
-document.title = `${S.world}: Vaultcrawl`; requestAnimationFrame(t => { frame(t); document.body.classList.remove("dark"); });
+document.title = `${S.world}: Vaultcrawl`; requestAnimationFrame(t => { frame(t); setTimeout(() => document.body.classList.remove("dark"), calm || !getHere("you") ? 0 : Math.max(0, 900 - performance.now())); });      // long enough to see yourself on the way

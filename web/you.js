@@ -172,7 +172,7 @@ const YOU = (() => {
 
   // a pose of whichever body it is, finished: what: { as, act, t, v, n, el, kept, mark, lv, look, roll, carry }
   const HOLDS = { lantern: [12, -14], hush: [15, -16], eyeless: [0, -29], echo: [-15, -8], drift: [0, -3], small: [-1, -17] };
-  const pose = w => { const g = figure(w); for (let i = 0; i < g.A.length; i++) if (i % 4 < 3) g.E[i] = Math.max(g.E[i], g.A[i] * .2); return g; };      // you keep your colours in the dark: you are who has to be found first
+  const pose = w => { const g = figure(w); for (let i = 0; i < g.A.length; i++) if (i % 4 < 3) g.E[i] = Math.max(g.E[i], g.A[i] * .28); return g; };      // you keep your colours in the dark: you are who has to be found first
   function figure(w) { const g = leaf(), look = { kept: w.kept }; if (w.act === "fall" && !w.as) { heap(g, w.t, look); weather(g, w.mark, w.lv); g.outline(); return g; }
     if (!w.as) { const q = { v: w.v, el: w.el, ...(DO[w.act] || DO.stand)(w.t, w.v, w.n) }; if (w.carry && !DO[w.act]?.busy && !["strike", "throw", "hurt", "shove", "pickup"].includes(w.act)) Object.assign(q, { carry: w.carry, slung: 1, both: 1, book: undefined }); if (w.blink && q.eye === undefined) q.eye = 0; person(g, q, look); weather(g, w.mark, w.lv); after(g, q); return g; }
     const t = w.t, m = { v: w.v, n: w.n || 1, step: w.act === "walk" ? t : null, t: w.clock ?? t, L: 0, Q: 0, F: 0, eye: w.blink ? 0 : 1, look: w.look, roll: w.roll };
@@ -189,6 +189,7 @@ const YOU = (() => {
     for (const as of Object.keys(YOU.WAY)) make("way" + as, 48, as === "drift" ? 56 : as === "small" ? 24 : 50, g => blit(g, YOU.pose({ as, act: "stand", t: .1, v: as === "echo" ? "s" : "f" }), 16, G + 2 - g.h)); });
   // ---- what there is of you, kept from world to world: the dirt you walked through
   const was = safely(() => JSON.parse(getHere("you"))) || {}; let mark = was.mark || null, lv = was.lv || 0, seen = null, held0 = "", turn0 = -1, spot = "", acts = [], view = "f", still0 = 0, sat = false, key = "", roll = 0, rolled = 0, dead = 0, worn0 = null, dust = 0;
+  const SHADE = [.74, .74, .74];      // your own lamp hangs so near that it would bleach you
   passage(was);
   const busyNow = () => acts.length && time < acts[acts.length - 1][1] + LASTS[acts[acts.length - 1][0]];
   const turnTo = (dx, dy) => { dx = Math.sign(dx); dy = Math.sign(dy); if (dx) me.face = dx; if (dx || dy) view = dx ? "s" : dy > 0 ? "f" : "b"; };
@@ -220,7 +221,7 @@ const YOU = (() => {
     return { ...w, t: quant(time * .5 % 1, 6), clock: quant(time * .5 % 1, 8) }; }
   function show(x, y, b) { notice(); const w = now(), flip = me.face * (w.turn || 1); if (w.as === "eyeless") { if (w.act === "walk") w.roll = quant((me.step & 1) * Math.PI + w.t * Math.PI, 8); else if (mouse.on && w.act === "stand") { const [X, Y] = toWorld(), [ax, ay] = image(x, y), d = Math.hypot(X - ax, Y - ay + 14) || 1, k = Math.min(1, d / 60); w.look = [quant((X - ax) / d * k * flip, 6), quant((Y - ay + 14) / d * k, 6)]; w.v = "f"; } }
     const k = JSON.stringify(w); if (k !== key) { key = k; const l = YOU.pose(w), s = atlas.S.youlive; for (const [t, d] of [[tx.sA, l.A], [tx.sE, l.E]]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, s.u, s.v, W, H, gl.RGBA, gl.UNSIGNED_BYTE, d); } }
-    const float = w.as === "drift" ? 7 + (calm ? 0 : 2 * Math.sin(time * 2)) : w.act === "strike" && w.as === "hush" ? 4 : 0; spr("youlive", x, y + 1, { z: G + 2 - H + b * (w.as === "hush" || w.as === "small" ? 0 : .5) + float, flip, flash: me.flash });
+    const float = w.as === "drift" ? 7 + (calm ? 0 : 2 * Math.sin(time * 2)) : w.act === "strike" && w.as === "hush" ? 4 : 0; spr("youlive", x, y + 1, { z: G + 2 - H + b * (w.as === "hush" || w.as === "small" ? 0 : .5) + float, flip, flash: me.flash, c: SHADE });
     if (st.held) light(x + me.face * 9, y, 16, 60, EL[st.held], .5); return true; }
   let light = () => {}; MORE.you = (x, y, b, l) => { light = l; return show(x, y, b); };
   MORE.each.push(l => { if (st.alive) return; light = l; const [x, y] = image(...at(me)); show(x, y, 0); });      // the game stops drawing you once you are dead

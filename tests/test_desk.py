@@ -41,10 +41,12 @@ def test_words_are_as_easy_to_read_on_every_desk():
     desks = drawn(r"""(() => { const lin = v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, lum = c => lin(c[0]) * .2126 + lin(c[1]) * .7152 + lin(c[2]) * .0722, against = (a, b) => { const [p, q] = [lum(a), lum(b)].sort((x, y) => y - x); return (p + .05) / (q + .05); };
       const words = ["#1a1016", "#643c29", "#8a1f14", "#17492a", "#4a2470", "#5a2414"].map(rgb), out = {};
       for (const id of Object.keys(DESKS.D)) { dress(id); const faces = own.paper.slice(0, 4).map(rgb), seen = [...DESKS.THINGS[id].map(([w, h, f]) => { const g = YOU.leaf(w, h); f(g, 1.3, 5); return g; }), (() => { const G = DESKS.GUESTS[id], g = YOU.leaf(G.w, G.h); G.draw(g, 1.3); return g; })()].map(g => g.A.filter((v, i) => i % 4 === 3 && v).length);
-        out[id] = { paper: faces.map(f => Math.min(...words.map(w => against(w, f)))), seen }; }
+        const im = boards(9).im, rows = []; for (let y = 38; y < 50; y++) for (let x = 90; x < 640; x++) rows.push(against(rgb("#cbb79d"), im.data.subarray((y * 1400 + x) * 4, (y * 1400 + x) * 4 + 3)));
+        rows.sort((a, b) => a - b); out[id] = { keys: rows[rows.length * .05 | 0], paper: faces.map(f => Math.min(...words.map(w => against(w, f)))), seen }; }
       return out; })()""")
     assert len(desks) == 9
     for name, d in desks.items():
         assert all(n > 15 for n in d["seen"]), (name, d["seen"])
+        assert d["keys"] >= 5.8, (name, d["keys"])      # the names under the keys, on all but the brightest twentieth of the boards
         for new, old in zip(d["paper"], desks["archive"]["paper"]):      # the archive has the papers the game began with
             assert new >= old - .05, (name, d["paper"], desks["archive"]["paper"])
