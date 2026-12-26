@@ -336,7 +336,7 @@ class Relit(Game):
             self._graves = {}
             self._generate_depths(to, from_realm=here)
         for s in self.systems:                     # somewhere you have been is as you left it, only the sky has moved on
-            if again and s.name in ("weather", "narrator", "knowledge") or not again and not to.startswith(LAND):
+            if again and s.name in ("weather", "narrator", "knowledge") or not again and not to.startswith(LAND) and s.name != "structures":
                 s.on_floor_enter(self)
         for a in [a for a in self.actors if (a.x, a.y) == (self.player.x, self.player.y)]:
             self.actors.remove(a)
@@ -412,7 +412,7 @@ class Relit(Game):
         level = self.level
         rigs = level.rigs = {}
         level.pools, level.bodies, shards = set(), {}, self.system("structures").crystals
-        self.system("structures")._detonate = lambda game, reactions, c: self._burst(c)      # seen for a turn, like every blast
+        self.system("structures")._detonate = lambda game, reactions, c: self._burst(c, ride=False) if c in self.loads else None      # the one before may have set it off
         solid = level.walkable
         level.walkable = lambda x, y: (x, y) not in rigs and solid(x, y)
         busy = self._busy()
@@ -526,16 +526,17 @@ class Relit(Game):
                     stand[id(a)] = swept(stand[id(a)], {me, *stand.values()} - {stand[id(a)]})
                 if ride and me in tiles and (to := swept(me, {*stand.values()})) != me and self._lands(to, {*stand.values()}):
                     me = to
-        marks = {}
-        self._seeds(seeds)(marks)
-        now = (forecast(marks, self.wet(), self.law) or [{}])[0]
-        gain = sum(min(a.hp, now.get(stand[id(a)], (0,))[0]) for a in foes if self.hostile(self.player, a))
-        return dict(lit=lit, seeds=seeds, stand=stand, me=me, froze=froze, gain=gain, moved=sum(stand[id(a)] != (a.x, a.y) for a in foes))
+        # what it adds to the turn after this one, once whatever would trap you is left out of it
+        left, damp, _ = step(self.marks, self.wet(), self.law)
+        laid = self._fit(left, damp, me, self._seeds(seeds), {*stand.values()})
+        was, now = ((forecast(m, damp, self.law) or [{}])[0] for m in (left, left if laid is None else laid))
+        gain = sum(min(a.hp, now.get(stand[id(a)], (0,))[0]) - min(a.hp, was.get((a.x, a.y), (0,))[0]) for a in foes if self.hostile(self.player, a))
+        return dict(lit=lit, seeds=seeds, stand=stand, me=me, froze=froze, gain=max(0, gain), moved=sum(stand[id(a)] != (a.x, a.y) for a in foes))
 
     def _lands(self, at, full) -> bool:
         """You are only ever carried where you come to no harm this turn, and can still walk out."""
         left, wet, gone = step(self.marks, self.wet(), self.law)
-        return not gone.get(at, (0,))[0] and survivable(at, forecast(left, wet, self.law), lambda c: self.level.walkable(*c) and c not in full)
+        return at not in self.system("structures").traps and not gone.get(at, (0,))[0] and survivable(at, forecast(left, wet, self.law), lambda c: self.level.walkable(*c) and c not in full)
 
     def _burst(self, c, at=None, ride=True):
         self._let_go(self.goes(at or c, self.loads[c], c, ride), c)
@@ -544,6 +545,7 @@ class Relit(Game):
         for c in (*own, *(c for c, _ in would["lit"][1:])):
             self.system("structures").crystals.pop(c, None)
             self.system("decay").corpses.pop(c, None)
+            self.level.bodies.pop(c, None)
         self._sow("body", *would["seeds"])
         for a in list(self.actors):                # waking one can bring more
             if (to := would["stand"].get(id(a), (a.x, a.y))) != (a.x, a.y):
@@ -632,7 +634,7 @@ class Relit(Game):
     def take(self) -> bool:
         """Pick up the crystal you are standing on. You carry one: what you had is left in its place."""
         me, shards = (self.player.x, self.player.y), self.system("structures").crystals
-        if not self.dark_rules or me not in shards:
+        if not self.dark_rules or me not in shards or me in self.system("sacrifice").shrines:
             return False
         had, self.held = self.held, self.loads[me]
         if had is None:
@@ -873,6 +875,7 @@ class Relit(Game):
         p.x, p.y = next(c for c, _ in near if (c[1] >= self.level.below) == side and c not in self.steps and c not in self.ways and (c == (p.x, p.y) or self.actor_at(*c) is None))
         self.marks.clear()
         self.sown.clear()
+        self.fumes.clear()
         self.run = 0
         for a in self.actors:
             if getattr(a, "awake", False):
@@ -1128,7 +1131,8 @@ class Relit(Game):
 
     def _sow(self, kind, *seeds):
         """Marks of yours, to be laid once this turn's have gone off: so they are always seen first."""
-        self.sown.append((kind, self._seeds(seeds)))
+        if seeds:
+            self.sown.append((kind, self._seeds(seeds)))
 
     def _seeds(self, seeds):
         seeds, more = [*seeds], self._more()
@@ -1200,6 +1204,8 @@ class Relit(Game):
             return go(what)
         walk, self.tied = self.fair(), False
         sure, stood = walk or self.knotted(), {id(o): (o, o.x, o.y) for o in self.actors}
+        rot, shards, bodies = self.system("decay").corpses, self.system("structures").crystals, getattr(self.level, "bodies", {})
+        lay = [(d, dict(d)) for d in (rot, shards, bodies)]
         go(what)
         # a knot is only ever tied on purpose: nobody closes your way by where they happen to step
         still = lambda: self.fair() or not (walk and not self.tied) and self.knotted()
@@ -1208,6 +1214,9 @@ class Relit(Game):
                 o.x, o.y = x, y
             if not still():
                 self.actors[:] = [o for o in self.actors if id(o) in stood]
+            if not still():                        # nor does your one answer rot away, or go off by itself
+                for now, was in lay:
+                    now.update(was)
 
     def _act(self, a):
         if a.allegiance != "monster":
@@ -1407,7 +1416,7 @@ class Relit(Game):
     def _go_home(self, a):
         """Back to its own room, asleep, as if nobody had called."""
         x, y = a.stood
-        if self.actor_at(x, y) in (None, a) and (x, y) != (self.player.x, self.player.y):
+        if self.actor_at(x, y) in (None, a) and (x, y) != (self.player.x, self.player.y) and self.level.walkable(x, y):
             a.x, a.y = x, y
         a.awake, a.wind, a.open, a.commit, a.hp = False, None, 0, 0, a.max_hp
         a.post, a.guarded = None, a.kept
@@ -1452,7 +1461,7 @@ class Relit(Game):
         return True
 
     def _rouse(self, a):
-        if a.awake:
+        if getattr(a, "awake", True):              # one the engine sent has no such thing
             return
         a.awake = True
         if a.source in self.holders:
@@ -1543,7 +1552,8 @@ class Relit(Game):
                                    if (foe.x + i, foe.y + j) != (self.player.x, self.player.y)))
         if not hasattr(self.level, "bodies"):
             self.level.bodies = {}
-        self.level.bodies[foe.x, foe.y] = getattr(foe, "score", ((0, FIRE),))[0][1]      # what is left of it is still loaded
+        if (foe.x, foe.y) not in self.system("structures").crystals:
+            self.level.bodies[foe.x, foe.y] = getattr(foe, "score", ((0, FIRE),))[0][1]      # what is left of it is still loaded
         self.kill(foe, "melee", killer=self.player)
 
     def _wound(self, att, n, link=0):
@@ -1881,5 +1891,6 @@ class Relit(Game):
             elif a.allegiance == "monster":
                 self._arm(a, min(5, 1 + felled + self.relit // 8))
                 a._home = (a.x, a.y)
+        self.system("structures").on_floor_enter(self)
         self.furnish({i: {(x, y) for x in range(r.x, r.x + r.w) for y in range(r.y, r.y + r.h) if self.level.walkable(x, y)}
                       for i, r in enumerate(self.level.rooms)})

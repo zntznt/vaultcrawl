@@ -576,7 +576,7 @@ class Session:
         """What a burst would do, in as few words as will say it."""
         n, more = w["gain"], []
         if "seeds" not in w:
-            return "it goes off" + (f" for {n} next turn" if n else ", nobody near it")
+            return "it goes off" + (f" for {n} next turn" if n else ", hurts nobody")
         if len(w["lit"]) > 1:
             more.append(f"sets off {len(w['lit']) - 1} more")
         if w["froze"]:
@@ -585,7 +585,7 @@ class Session:
             more.append(f"{'washes' if any(e == 1 for _, e in w['lit']) else 'draws'} {w['moved']} {'back' if any(e == 1 for _, e in w['lit']) else 'in'}")
         if w["me"] != (self.game.player.x, self.game.player.y):
             more.append("carries you")
-        return ELEMENTS[w["element"]] + (f" for {n} next turn" if n else "") + "".join(", " + m for m in more) + ("" if n or more else ", nobody near it")
+        return ELEMENTS[w["element"]] + (f" for {n} next turn" if n else "") + "".join(", " + m for m in more) + ("" if n or more else ", hurts nobody")
 
     def throws(self) -> list:
         """What a piece of matter would hit from here, the most harmful first: [way, words, harm, worth doing now, where it hits]."""

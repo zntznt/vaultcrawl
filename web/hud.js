@@ -76,7 +76,7 @@ function use(name) { const a = art(name); if (!a) return; run = null; const why 
     return [d, { say: [foe ? short(foe.name) : "", w.me ? `hits you for ${w.me}` : !w.way ? "no way out" : w.hurt ? `does ${w.hurt}` : dueHere() ? "clear" : ""].filter(Boolean).join(", "), hot: w.hurt > standing() && !w.me && w.way, bad: w.me || !w.way, marks: w.marks, at: foe ? w.at : null }]; }))); }
 // shove, throw and build ask the same thing: which way, out of the ways that would do something. Each comes with its own words
 function which(verb, title, list, none) { run = null; if (!list.length) return refuse(verb === "toss" ? "throw" : verb, none); if (list.length === 1 && verb !== "build") return void send(verb, list[0][0]);
-  point(title, d => send(verb, d), Object.fromEntries(list.map(([d, say, n, hot, at]) => [d, { at, say: say.replace(/^(Shove|Throw scrap at|Throw your crystal at|Throw your crystal:) /, "").replace(", nobody near it", "").replace(/^Build an? (\w+), .*?(: |$)/, (_, k, s) => k + s), hot }]))); }
+  point(title, d => send(verb, d), Object.fromEntries(list.map(([d, say, n, hot, at]) => [d, { at, say: say.replace(/^(Shove|Throw scrap at|Throw your crystal at|Throw your crystal:) /, "").replace(", hurts nobody", "").replace(/^Build an? (\w+), .*?(: |$)/, (_, k, s) => k + s), hot }]))); }
 // ask for a direction. `ways` says what each would do; without it any will do
 let aiming = null;
 function point(title, go, ways) { aiming = { title, ways: ways || Object.fromEntries("hjklyubn".split("").map(d => [d, { say: "" }])) }; hover = null; peek = null;

@@ -77,8 +77,9 @@ def test_the_ground_never_lies_and_never_traps_you(play, name):
             reader(s, rng)
             if g.turn == turn:
                 g.wait()
+            yours = any(f["t"] in ("rig", "art") for f in g.fx)      # the way out of a knot can be to change this very turn
             for f in g.fx:
-                if f["t"] == "boom" and g.turn == turn + 1 and g.level is level:
+                if f["t"] == "boom" and g.turn == turn + 1 and g.level is level and not yours:
                     booms += 1
                     assert {tuple(t[:2]) for t in f["tiles"]} <= due.keys()
                     assert all(due[t[0], t[1]][0] == t[2] for t in f["tiles"])
@@ -656,3 +657,65 @@ def test_a_crystal_can_be_carried_and_thrown_somewhere_else(play):
     w = g.flung(1, 0)
     assert w["kind"] == "held" and id(a) in w["froze"] and w["gain"] == g.force()
     assert g.toss(1, 0) and g.held is None
+
+
+def test_one_loaded_thing_setting_off_another_in_the_weather_goes_off_once(play):
+    g, a, (x, y) = arena(play)
+    a.x, a.awake, me = x + 6, False, (g.player.x, g.player.y)
+    shards = g.system("structures").crystals
+    g.level.bodies = {(x + 3, y): 2, (x + 3, y + 1): 1}
+    shards.update(dict.fromkeys(g.level.bodies, 0))
+    for c in sorted(shards):
+        g.system("structures")._detonate(g, None, c)
+    assert not shards and not g.level.bodies and (g.player.x, g.player.y) == me and not getattr(g, "phased", False)
+
+
+def test_water_never_carries_you_onto_spikes(play):
+    g, a, (x, y) = arena(play)
+    a.x, a.awake = x + 6, False
+    lie(g, (x + 3, y), 1)
+    to = g.goes((x + 3, y), 1, (x + 3, y))["me"]
+    assert to != (x + 1, y)
+    g.system("structures").traps[to] = "spike"
+    assert g.goes((x + 3, y), 1, (x + 3, y))["me"] == (x + 1, y)
+
+
+def test_the_one_answer_to_a_knot_does_not_rot_away(play):
+    g, a, (x, y) = arena(play)
+    a.x, a.awake, g.sparks = x + 6, False, 0
+    rot = g.system("decay").corpses
+    for e in range(6):
+        g.marks = {}
+        for i in range(-3, 4):
+            for j in range(-3, 4):
+                add(g.marks, (x + 1 + i, y + j), 1, 5, 3)
+        lie(g, (x + 2, y), e)
+        if not g.fair() and g.knotted():
+            break
+    else:
+        raise AssertionError("nothing answers it")
+    g._mind_the_way(lambda _: rot.clear(), g)
+    assert rot and g.knotted()
+
+
+def test_what_a_throw_promises_is_what_the_ground_then_holds(play):
+    g, a, (x, y) = arena(play)
+    a.hp = a.max_hp = 9999
+    for e in range(6):
+        for at in range(2, 6):
+            for foe in range(2, 7):
+                g.marks, g.sown, g.fumes, a.x, a.y = {}, [], [], x + foe, y
+                g.player.x, g.player.y, g.phased = x + 1, y, False
+                lie(g, (x + at, y), e)
+                said = g.goes((x + at, y), e, (x + at, y))["gain"]
+                g._burst((x + at, y))
+                g._reap()
+                assert said == (g.ahead() or [{}])[0].get((a.x, a.y), (0,))[0], (e, at, foe)
+
+
+def test_the_warden_keeps_the_crystals_laid_in_its_rooms(play):
+    g = play().game
+    to = next(iter(g.lamps()), None) or next(t for t in g._gates.values() if not t.startswith(LAND))
+    g._go(to)
+    shards = g.system("structures").crystals
+    assert len(shards) > 3 and not set(shards) & set(g.rigs)
