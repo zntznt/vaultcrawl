@@ -103,10 +103,18 @@
 <div id="say" role="status"></div>
 <div id="menu" role="dialog" aria-modal="true" hidden></div>
 <script src="art.js"></script>
+<script src="kit.js"></script>
 <script src="lands.js"></script>
 <script src="shaders.js"></script>
 <script src="desk.js"></script>
 <script src="hud.js"></script>
+<script src="growth.js"></script>
+<script src="beasts.js"></script>
+<script src="objects.js"></script>
+<script src="you.js"></script>
+<script src="toys_country.js"></script>
+<script src="toys_locks.js"></script>
+<script src="toys_life.js"></script>
 <script>
   fetch("/act", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"hello":1}' })
     .then(r => r.json()).then(r => { window.FIRST = r; const s = document.createElement("script"); s.src = "game.js"; document.body.append(s); })

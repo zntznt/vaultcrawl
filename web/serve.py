@@ -32,13 +32,12 @@ from web.marks import ELEMENTS
 from web.ground import disc
 from web.places import PLACES, RIGS
 from web.relight import ARTS, BOONS, BUILD, LAND, ROLE, Relit, boon_line, gap, tag
+from web.toys import TOYS
 from web.worlds import HALL
 from web.worlds import plan as plan_worlds
 
 HERE = Path(__file__).parent
-FILES = {"/": ("index.html", "text/html"), "/art.js": ("art.js", "text/javascript"),
-         "/shaders.js": ("shaders.js", "text/javascript"), "/lands.js": ("lands.js", "text/javascript"), "/desk.js": ("desk.js", "text/javascript"),
-         "/hud.js": ("hud.js", "text/javascript"), "/game.js": ("game.js", "text/javascript")}
+FILES = {"/": ("index.html", "text/html"), **{f"/{p.name}": (p.name, "text/javascript") for p in sorted(HERE.glob("*.js"))}}
 TALK = ("Speak with it", "Ask its history", "Offer matter", "Confide a truth", "Seek a truce")
 # While you walk and fight, only what changes your fortunes is worth reading. The log (m) keeps it all.
 WALKING = {"", "new", "move", "goto", "explore", "wait", "dream"}
@@ -323,7 +322,7 @@ class Session:
             realm=self.realm_id(), turn=g.turn, region=g.region_name, room=g.room_at(p.x, p.y),
             me=dict(id=tag(p), x=p.x, y=p.y, hp=max(0, p.hp), max=p.max_hp, atk=p.atk, defense=p.defense),
             vis=self.flat(vis), actors=[self.actor(a) for a in g.actors if (a.x, a.y) in vis],
-            things=self.things(known),
+            things=self.things(known), toys={t.name: v for t in TOYS if (v := t.show(g, known)) is not None},
             props=[[*c, sorted(g.system("reactions").props.get(c, set()) | ({"wet"} if c in pools else set()))]
                    for c in sorted((g.system("reactions").props.keys() | pools) & known)],
             rigs=[[*c, kind, cool] for c, (kind, cool) in g.rigs.items() if c in known], push=self.push(),
@@ -547,6 +546,7 @@ class Session:
             k, wide = next(k for k, v in DIRS.items() if v == d), getattr(up, "open", 0) > 0
             out.append([k, "move", k, f"Close in on {up.name.split(' of ')[0]}" + (": it is open" if wide else ""), wide])
         if not awake and not ahead:
+            out += [o for t in TOYS for o in t.can(g)]
             if p.hp < p.max_hp and g._on_surface() and me in g._town_tiles:
                 out.append(["Space", "wait", None, "Rest in the light: 3 life a turn", p.hp * 2 < p.max_hp])
             if near_ := self.nearby():
@@ -759,7 +759,7 @@ class Session:
 
     def do_act(self, arg):
         g = self.game
-        if g.take():
+        if g.take() or not g.marks and any(t.act(g) for t in TOYS):
             return None
         pending = getattr(g, "_pending_sacrifice", None)
         if pending is None:

@@ -189,7 +189,7 @@ function paintWalls(L, M) {
 }
 
 // ---------------------------------------------------------------- sprites, packed in an atlas
-const ATLAS = 1024;
+const ATLAS = 2048;
 function buildAtlas(bloom) {
   const A = new Uint8Array(ATLAS * ATLAS * 4), E = new Uint8Array(ATLAS * ATLAS * 4), S = {}; let cx = 1, cy = 1, rowH = 0;
   const make = (name, w, h, draw) => {
@@ -461,6 +461,7 @@ function buildAtlas(bloom) {
     .forEach(([e, rows]) => make("sign" + e, 9, 9, g => { rows.split("|").forEach((r, y) => [...r].forEach((d, x) => d === "#" && g.r(1 + x, 1 + y, 1, 1, [255, 255, 255], 1))); g.outline([8, 6, 10]); }));
   for (let d = 0; d < 10; d++) make("n" + d, 12, 18, g => { FONT[16 + d].forEach((b, x) => { for (let y = 0; y < 8; y++) if (b >> y & 1) g.r(1 + x * 2, 1 + y * 2, 2, 2, [255, 255, 255], 1); }); g.outline([8, 6, 10]); });
   make("dot", 1, 1, g => g.p(0, 0, [255, 255, 255], 1));
-  furnishAtlas(make, tri);
+  furnishAtlas(make, tri); for (const more of MORE.sprites) more(make, tri, { dark, flame, hot });
+  if (cy + rowH > ATLAS) throw Error("the atlas is full");
   return { A, E, S };
 }

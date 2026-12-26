@@ -28,6 +28,7 @@ from web.ground import disc, hall, lap, lay
 from web.figures import CLOCK, KNOTS, LEAPS, OWN, REACH, SMALL, WIDE
 from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, ORTH, WATER, PLAIN, Law, add, beside, forecast, moved, pair, pile, step, survivable
 from web.places import COOL, KIND, PLACES, blown, printed, reach, spare
+from web.toys import TOYS
 from web.worlds import HALL
 
 HP, ATK = 30, 4                       # the player, before any room is lit
@@ -414,7 +415,8 @@ class Relit(Game):
         level.pools, level.bodies, shards = set(), {}, self.system("structures").crystals
         self.system("structures")._detonate = lambda game, reactions, c: self._burst(c, ride=False) if c in self.loads else None      # the one before may have set it off
         solid = level.walkable
-        level.walkable = lambda x, y: (x, y) not in rigs and solid(x, y)
+        shut = lambda c: any(c in t.solid(self) for t in TOYS)
+        level.walkable = lambda x, y: (x, y) not in rigs and solid(x, y) and not (level is self.level and shut((x, y)))
         busy = self._busy()
         for name, room in sorted(rooms.items(), key=lambda r: str(r[0])):
             rng, cells = random.Random(f"{self.seed}:rigs:{name}"), sorted(room)
@@ -446,6 +448,8 @@ class Relit(Game):
                     want -= 1
                     shards[c] = 0
                     level.bodies[c] = keys[want % len(keys)] if want % 2 and keys else rng.randrange(len(ELEMENTS))
+        for toy in TOYS:
+            toy.place(self, rooms)
 
     def _busy(self) -> set:
         """Tiles with something on them that a machine must not stand on."""
@@ -455,7 +459,12 @@ class Relit(Game):
                             ("sacrifice", "shrines"), ("structures", "crystals"), ("structures", "traps"), ("loci", "loci"),
                             ("sigils", "ground"), ("portals", "portals")):
             busy |= set(getattr(self.system(name), field, ()))
+        busy |= {c for held in getattr(self.level, "toys", {}).values() for c in held if isinstance(c, tuple)} | set(getattr(self.level, "rigs", ()))
         return busy
+
+    def pass_turn(self):
+        """What you did took a turn, and was neither a step nor a rest."""
+        super().wait(allow_heal=False)
 
     def planned(self, dx, dy) -> dict | None:
         """The machine you could raise on the tile that way, and what working it from here would do. None if not there."""
@@ -1778,6 +1787,8 @@ class Relit(Game):
         was, blows = (self.player.x, self.player.y), self.blows
         if (to := (was[0] + dx, was[1] + dy)) in self.rigs:
             return self.work(to, (dx, dy))
+        if (toy := next((t for t in TOYS if to in t.solid(self)), None)) and self.actor_at(*to) is None:
+            return toy.bump(self, to, (dx, dy))
         if self.loop and to in self.steps and not ((met := self.actor_at(*to)) and self.hostile(self.player, met)):
             x, y = self.steps[to]                  # the step is taken on the far side, where whatever lies there is
             self.player.x, self.player.y = x - dx, y - dy
@@ -1790,6 +1801,8 @@ class Relit(Game):
             elif self.alive and (to := self.steps.get((self.player.x, self.player.y))):
                 self._cross(to)
             me, own = (self.player.x, self.player.y), self.system("effects")
+            for toy in TOYS:
+                toy.entered(self, me)
             if getattr(self.level, "watcher", None) and max(map(abs, self.off(me, self.level.watcher))) < 6:
                 self.level.watcher, self.gone = None, self.gone + 1
             if me == self.gift:
@@ -1822,6 +1835,8 @@ class Relit(Game):
             self._sow("orrery", *(((p.x + 2 * i, p.y + 2 * j), LIGHT, 2 * self.boons["orrery"]) for i, j in
                                   (CLOCK[(self.turn + 8 * k // stars) % 8] for k in range(stars))))
         self._reap()
+        for toy in TOYS:
+            self._mind_the_way(toy.turn, self)
         super().enemies_act()
         self._come_round()
         # one that was talked round, or burned, has let go of its room all the same

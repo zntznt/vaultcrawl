@@ -1,0 +1,15 @@
+"use strict";
+// Where everything that is added to the picture plugs in, so that each kind of thing lives in a file of its own. Loaded right
+// after art.js. The files after it fill these in; whatever they leave empty is drawn the way it always was.
+const MORE = {
+  sprites: [],        // (make, tri, tools) => void     more drawings for the atlas. See `make` in art.js
+  body: null,         // (w, x, y, b, light) => true    a creature: w is one of `who`, x y its feet in pixels, b how high its hop is
+  you: null,          // (x, y, b, light) => true       you
+  lies: {},           // kind: (X, Y, v, light, cx, cy)  what lies about: put before LIE in game.js, and before THING's plain sprite
+  things: {},         // kind: [sprite, name, what to do, glow]      as THING in game.js
+  acts: {},           // kind: (fx, at) => void         something that happened, acted out. Put before ACT in game.js
+  toys: {},           // name: (data, light) => void    what web/toys/ sends as state().toys[name], drawn every frame
+  each: [],           // (light) => void                anything else, every frame, after the things on the ground
+  tips: [],           // (cx, cy) => [title, words]     what is under the pointer, by game tile. Asked first
+  help: [],           // () => [keys, name, words]      rows for the page behind the question mark
+};
