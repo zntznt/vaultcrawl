@@ -166,7 +166,7 @@ function paintWalls(L, M) {
       const endW = px < 2 && !wall(sx - 1, sy), endE = px > 13 && !wall(sx + 1, sy);
       for (let h = 0; h < WALL_H; h++) {
         const down = WALL_H - 1 - h; let c, nx = 0, ny = .92, k = 1;
-        if (mason) { const [m, turn, lit] = mason(x, h, sy); L.put(x, base - h + PAD, h < 2 ? m.map(v => v * .6) : m, h, turn, ny); if (lit) L.glow(x, base - h + PAD, m, lit); continue; }
+        const built = mason?.(x, h, sy); if (built) { const [m, turn, lit] = built; L.put(x, base - h + PAD, h < 2 ? m.map(v => v * .6) : m, h, turn, ny); if (lit) L.glow(x, base - h + PAD, m, lit); continue; }
         if (h < 3) c = ramp(PAL.wood, .5 - h * .08, x, h);
         else if (h > WALL_H - 4) { c = ramp(PAL.brass, h === WALL_H - 1 ? .75 : .32, x, h); ny = .6; }
         else if (h === 13 || h === 14) { c = PAL.wood[h === 14 ? 4 : 2]; }
@@ -331,27 +331,8 @@ function buildAtlas(bloom) {
   for (let s = 0; s < 6; s++) make("grass" + s, 13, 13, g => { const r = rngFrom(s * 77 + 5); for (let b = 0; b < 6 + s % 3; b++) { const x0 = 2 + r() * 9, l = 4 + r() * 8, lean = (r() - .5) * 5, t = r(); for (let j = 0; j < l; j++) g.p(x0 + lean * (j / l) * (j / l), 12 - j, ramp(PAL.moss, .3 + j / l * .5 + t * .2, 0, j)); } if (s === 4) { g.p(5, 2, V[5], .3); g.p(9, 4, V[5], .3); } });
   for (let s = 0; s < 3; s++) make("fern" + s, 26, 18, g => { for (let b = 0; b < 7; b++) { const a = Math.PI * (.08 + b / 6 * .84), l = 11 + hash(b, s) * 3; for (let j = 0; j < l; j++) { const q = j / l, x = 13 - Math.cos(a) * j, y = 17 - Math.sin(a) * j * 1.2 + q * q * 6; const c = ramp(PAL.moss, .4 + q * .35 + (b > 3 ? -.1 : .1), x, y); g.p(x, y, c); if (j > 2 && j % 2) { g.p(x - 1, y - 1, c); g.p(x + 1, y - 1, c); g.p(x, y + 1, PAL.moss[2]); } } } });
   for (let s = 0; s < 3; s++) make("page" + s, 7, 6, g => { const sh = [[0, 0, 5, 4], [1, 1, 5, 3], [1, 0, 3, 5]][s]; g.r(...sh, V[5]); g.r(sh[0] + 1, sh[1] + 1, sh[2] - 2, 1, V[4]); g.p(sh[0], sh[1] + sh[3] - 1, V[3]); });
-  // trees whose leaves are pages
-  for (let s = 0; s < 4; s++) make("tree" + s, 92, 104, g => {
-    const r = rngFrom(900 + s * 31), bark = R("#120f1c", "#241c2a", "#3d3038", "#6a5650");
-    for (let y = 40; y < 104; y++) { const q = (y - 40) / 64, w = 4 + Math.pow(q, 5) * 13 + (1 - q) * 1.5, mx = 46 + Math.sin(q * 3 + s) * 4 * (1 - q); for (let i = -w; i <= w; i++) g.p(mx + i, y, ramp(bark, .72 - (i + w) / (2 * w) * .6 + (hash((i + 40) | 0, y >> 3, s) - .5) * .3, i + 50, y)); }
-    const blobs = []; for (let i = 0; i < 13; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 27; blobs.push([46 + Math.cos(a) * d * 1.05, 34 + Math.sin(a) * d * .78, 11 + r() * 8]); } blobs.push([46, 30, 21]); blobs.sort((a, b) => a[1] - b[1]);
-    const leaf = R("#1c1a2c", "#3b2f3c", "#6f5a4a", "#a88d5f", "#dfc282", "#fff0c4");
-    for (const [bx, by, br] of blobs) for (let y = -br; y <= br; y++) for (let x = -br; x <= br; x++) {
-      const d = Math.hypot(x, y) / br + (hash((bx + x) >> 1, (by + y) >> 1, 7) - .5) * .4; if (d > .86) continue;
-      g.p(bx + x, by + y, leaf[hash((bx + x) >> 1, by + y, 3) > .7 ? 1 : 0]); }
-    // each leaf is a sheet: lit along its top edge, dark beneath, set at one of four angles
-    const sheets = []; for (const [bx, by, br] of blobs) for (let i = 0; i < br * 2.5; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * br * 1.08; sheets.push([bx + Math.cos(a) * d, by + Math.sin(a) * d, .60 - (Math.cos(a) * .40 + Math.sin(a) * .62) * d / br * .44 + (r() - .5) * .30, r() * 4 | 0]); }
-    sheets.sort((a, b) => a[1] - b[1]);
-    for (const [x, y, v, o] of sheets) { const w = [5, 4, 4, 3][o], h = [4, 5, 4, 5][o], sk = [0, .6, -.7, -.3][o];
-      for (let j = 0; j <= h; j++) for (let i = 0; i < w; i++) g.p(x + i + sk * j, y + j, leaf[clamp(Math.round((v + (j === 0 ? .16 : j === h ? -.42 : 0) - (i === w - 1 ? .10 : 0)) * 5), 0, 5)]); }
-  });
-  // things that grow thick enough to hide in: hedges of leaves, reeds
+  // reeds
   const leafy = R("#141a26", "#1d3536", "#2f5648", "#5c7f58", "#a5a86c", "#e6d59a");
-  for (let s = 0; s < 4; s++) make("bush" + s, 44, 38, g => { const r = rngFrom(500 + s * 17), P = [];
-    for (let i = 0; i < 150; i++) { const a = r() * 6.28, d = Math.sqrt(r()), x = 21 + Math.cos(a) * d * 18, y = 21 + Math.sin(a) * d * 14; P.push([x, y, .62 - Math.sin(a) * d * -.1 - (y - 8) / 60 - (x - 21) / 90 + (r() - .5) * .34, r() * 3 | 0]); }
-    P.sort((a, b) => a[1] - b[1]); for (let y = 12; y < 38; y++) for (let x = 5; x < 39; x++) if (Math.hypot((x - 21) / 17, (y - 24) / 13) < 1) g.p(x, y, leafy[0]);
-    for (const [x, y, v, o] of P) for (let j = 0; j < 4; j++) for (let i = 0; i < 4 - (o & 1); i++) g.p(x + i + (o - 1) * j * .5, y + j, leafy[clamp(Math.round((v + (j ? j === 3 ? -.3 : 0 : .18)) * 5), 0, 5)]); });
   for (let s = 0; s < 3; s++) make("reed" + s, 26, 34, g => { const r = rngFrom(600 + s * 13); for (let b = 0; b < 11; b++) { const x0 = 3 + r() * 20, l = 16 + r() * 16, lean = (r() - .5) * 7, t = r() * .3; for (let j = 0; j < l; j++) g.p(x0 + lean * (j / l) ** 2, 33 - j, ramp(leafy, .18 + j / l * .5 + t, 0, j)); if (b % 3 === 0) g.r(x0 + lean - .5, 33 - l, 2, 5, Wd[4]); } });
   for (let s = 0; s < 3; s++) make("scrap" + s, 28, 22, g => { const c = PAL.rust, n = 9 + s * 2, X = 13, Y = 11; for (let y = 0; y < 22; y++) for (let x = 0; x < 28; x++) { const d = Math.hypot(x - X, (y - Y) * 1.25), a = Math.atan2(y - Y, x - X), t = 9 + (Math.sin(a * n) > 0 ? 2.6 : 0); if (d < t && d > 3.2 && !(d > 5 && d < 7.4 && Math.abs(Math.sin(a * 2 + s)) > .55)) g.p(x, y, ramp(c, .72 - (x + y) / 62 + hash(x >> 1, y >> 1, s) * .25, x, y)); } g.r(20, 15 + s, 7, 3, PAL.iron[2]); g.r(20, 15 + s, 7, 1, PAL.iron[4]); g.outline(dark); });
   for (let s = 0; s < 3; s++) make("pillar" + s, 16, 40, g => { const top = [1, 12, 24][s]; g.r(1, 35, 14, 4, St[2]); g.r(1, 35, 14, 1, St[4]); for (let y = top; y < 35; y++) for (let x = 3; x < 13; x++) if (y > top + 3 || !s || hash(x >> 1, s) * 5 < y - top) g.p(x, y, ramp(St, .82 - (x - 3) / 12 * .6 + (x % 3 ? 0 : -.16) + hash(x, y >> 2, s) * .08, x, y)); if (!s) { g.r(1, 1, 14, 4, St[3]); g.r(1, 1, 14, 1, St[5]); } for (let i = 0; i < 9; i++) g.p(2 + hash(i, s) * 11, 30 + hash(i, s, 2) * 6, PAL.moss[4]); g.outline(dark); });
