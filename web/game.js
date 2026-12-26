@@ -98,11 +98,12 @@ function distance(mask, w, h, unit) { const d = new Float32Array(w * h), a = uni
 const roadAt = (x, y) => M.roadD[clamp(y | 0, 0, PH - 1) * PW + clamp(x | 0, 0, PW - 1)], wallAt = (x, y) => M.wallD[clamp(y | 0, 0, PH - 1) * PW + clamp(x | 0, 0, PW - 1)];
 
 // ---------------------------------------------------------------- what grows here, exactly where the game grew it
-const scenery = [], trunks = [];
+const scenery = grown, trunks = [];
 const lampAt = (x, y, road) => { const X = ((x >> 5) * 2 + 1.5) * T, Y = ((y >> 5) * 2 + 1.9) * T, k = idx(X / T | 0, Y / T | 0); if (!M.solid[k] && !taken(X / T - .5, Y / T - .5, 2.9) && !lamps.some(q => Math.hypot(q.x - X, q.y - Y) < 118)) lamps.push({ x: X, y: Y, r: road }); };   // never on a tile anyone can stand on
 for (const r of roads) for (let s = 70; s < r.len - 50; s += 128) { const [x, y] = along(r, s), [u, v] = along(r, s + 4), l = Math.hypot(u - x, v - y) || 1, side = hash(s, r.len) > .5 ? 1 : -1; lampAt(x - (v - y) / l * 26 * side, y + (u - x) / l * 26 * side, r); }
 if (S.depths) S.places.forEach(p => lampAt((p.at[0] * 2 + 3) * T, (p.at[1] * 2 - 2) * T));
-plant();   // the gardener is at the end of growth.js, and what it puts out is in `grown`
+plant();   // the gardener is at the end of growth.js
+const glows = grown.filter(g => g.t.mark || g.t.light);   // whoever furnishes a room may take scenery out of it, but not these
 
 // ================================================================ who is here
 const TINT = { blade: [1, .55, .28], frost: [.40, .82, 1], arc: [.62, .56, 1], decay: [.66, .92, .36], flame: [1, .46, .16], psychic: [.95, .42, .92], venom: [.46, 1, .48] }, BEAST = { grazer: 1, scavenger: 1, predator: 1 };
@@ -421,7 +422,7 @@ function draw(dt) {
   lie(); for (const q of props) { const f = .85 + .15 * Math.sin(time * 1.3 + q.x); const off = q.dim && q.note && !home.has(q.note), turn = off ? 0 : Math.floor(time * 3 + q.x) % 12; spr(q.s === "globe" ? "globe" + turn : q.s, q.x, q.y, { m: 1, seed: 1, ...(off ? { c: [.30, .33, .46], k: 0 } : {}) }); if (off) continue; light(q.x, q.y + 4, 22, 168, q.light, f); extras(q, q.light); }
   shaft = [0, 0, 0]; houses(light); things(light); marks(light);
   for (const l of lamps) { if (l.r && !home.has(l.r.a.id) && !home.has(l.r.b.id)) { spr("lamp", l.x, l.y, { c: [.34, .38, .52], k: 0 }); continue; } spr("lamp", l.x, l.y); light(l.x, l.y + 2, 28, 156, [1.0, .60, .24], 1.15 * fl(l.x)); }
-  for (const s of scenery) spr(s.s, s.x, s.y); tend(light);
+  tend(light);
   for (const [x, y, c] of ooze) light(x, y, 5, 92, c, .42 + .08 * Math.sin(time + x));
   for (const [x, y] of pyres) light(x, y, 18, 130, [1, .5, .16], 1.0 * fl(x + y));
   for (const [x, y] of fires) for (let i = 0; i < 7; i++) { const t = (time * (1.1 + hash(i, 3) * .7) + hash(x + i, y)) % 1; spr({ w: 6 - t * 4, h: 7 - t * 4 }, x + (hash(i, 1) - .5) * 24, y + (hash(i, 2) - .5) * 14 + 4, { m: 3, z: t * 22, c: [1, .62 - t * .4, .14], k: 1.5 - t }); }
