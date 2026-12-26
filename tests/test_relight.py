@@ -1,14 +1,16 @@
 """The relighting game: what it promises the player, held to by playing it."""
 import random
 import shutil
+from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from runtime.play import bfs_step
+from web.figures import CLOCK
 from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, ORTH, PLAIN, Law, add, forecast, survivable
-from web.relight import BOONS, CALL, CHAIN, LAND, SNAP, boon_line, gap
+from web.relight import BOONS, BUILD, CALL, CHAIN, KNOT, LAND, SCRAP, SNAP, boon_line, gap
 from web.serve import Session
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
@@ -37,6 +39,10 @@ def reader(s, rng):
     """Only ever do what the ground says is safe. Strike what is near, rest where it is lit, walk toward the dark."""
     g, p = s.game, s.game.player
     me = (p.x, p.y)
+    if g.marks and not g.fair():                   # no walk is left: whatever the game says would do
+        what, name, way = g.outs(most=1)[0]
+        return {"art": lambda: g.art(name, way), "shove": lambda: g.shove(*way), "toss": lambda: g.toss(*way) and g.wait()}.get(
+            what, lambda: g.try_move(*way))()
     foes = sorted((a for a in g.actors if getattr(a, "awake", False) and gap((a.x, a.y), me) <= 8),
                   key=lambda a: (gap((a.x, a.y), me), a.hp))
     if not safe(g, me):
@@ -67,12 +73,13 @@ def test_the_ground_never_lies_and_never_traps_you(play, name):
     for _ in range(2):
         while g.alive and not g.won and g.turn < 1500:
             due, turn, level = (g.ahead() or [{}])[0], g.turn, g.level
-            assert g.fair()
+            assert g.fair() or g.knotted()
             reader(s, rng)
             if g.turn == turn:
                 g.wait()
+            yours = any(f["t"] in ("rig", "art") for f in g.fx)      # the way out of a knot can be to change this very turn
             for f in g.fx:
-                if f["t"] == "boom" and g.turn == turn + 1 and g.level is level:
+                if f["t"] == "boom" and g.turn == turn + 1 and g.level is level and not yours:
                     booms += 1
                     assert {tuple(t[:2]) for t in f["tiles"]} <= due.keys()
                     assert all(due[t[0], t[1]][0] == t[2] for t in f["tiles"])
@@ -299,7 +306,7 @@ def test_no_stack_of_powers_breaks_the_promise(play, seed):
         g._grant(kind, 1)
     while g.alive and not g.won and g.turn < 400:
         due, turn, level = (g.ahead() or [{}])[0], g.turn, g.level
-        assert g.fair()
+        assert g.fair() or g.knotted()
         reader(s, rng)
         if g.turn == turn:
             g.wait()
@@ -315,6 +322,7 @@ def test_no_stack_of_powers_breaks_the_promise(play, seed):
 def called(g):
     """A room's worth of light, then a keeper whose note links to another dark one, half dead and you beside it."""
     g.relit = 1
+    g.system("structures").crystals.clear()        # what this keeper does with its own hands
     a = next(a for _, a in sorted(g.holders.items()) if g._friend(a))
     g.actors[:] = [a, *(b for b in g.holders.values() if b is not a)]
     g.player.x, g.player.y = next((x, y) for (x, y), n in sorted(g._reach((a.x, a.y)).items(), key=lambda c: c[1])
@@ -423,3 +431,291 @@ def test_nobody_calls_before_you_know_the_ground(play):
     a, _ = called(g)
     g.relit = 0
     assert not until(g, "call", 4)
+
+
+def arena(play):
+    """You and one keeper in the open, two tiles apart on one line, with nothing else about: (game, you, keeper, the way to it)."""
+    g = play().game
+    a = next(iter(sorted(g.holders.items())))[1]
+    g.actors[:] = [a]
+    for note in [n for n, o in g.holders.items() if o is not a]:       # or their rooms would light, and sweep the ground clean
+        del g.holders[note]
+    g.system("structures").crystals.clear()
+    g.system("structures").traps.clear()
+    g.level.rigs.clear()
+    free = lambda c: g.level.walkable(*c) and c not in g._gates and c not in g.steps
+    x, y = next(c for c in sorted((x, y) for x in range(g.level.w) for y in range(g.level.h)) if all(free((c[0] + i, c[1] + j)) for i in range(7) for j in (-1, 0, 1)))
+    g.player.x, g.player.y, a.x, a.y, a._home = x + 1, y, x + 3, y, (x + 3, y)
+    g._arrive()
+    g._eyes = {(i, j) for i in range(g.level.w) for j in range(g.level.h)}
+    a.awake, a.hp, a.max_hp, a.open, g.player.hp, g.player.max_hp = True, 200, 200, 9, 999, 999
+    return g, a, (x, y)
+
+
+def lie(g, at, element):
+    g.level.bodies = {at: element}
+    g.system("decay").corpses[at] = 12
+
+
+def test_what_falls_is_loaded_and_bursts_on_whoever_it_is_shoved_into(play):
+    g, a, (x, y) = arena(play)
+    lie(g, (x + 2, y), 0)
+    w = g.heft(1, 0)
+    assert (w["kind"], w["foe"], w["gain"]) == ("body", a, g.force()) and g.heft(-1, 0) is None
+    g.shove(1, 0)
+    assert a.hp == 200 and g.ahead()[0][a.x, a.y][0] == g.force() and not g.loads      # seen for a turn first
+    g.wait()
+    assert a.hp == 200 - g.force()
+
+
+def test_winning_a_room_wakes_nothing_that_was_shown_as_harmless(play):
+    g, a, (x, y) = arena(play)
+    add(g.marks, (x + 5, y), 5, 5, 1)
+    add(g.marks, (x + 6, y + 1), 4, 5, 1)
+    assert g.ahead()[0][x + 5, y][0] == 0          # light and acid undo each other
+    g._sweep({(x + 6, y + 1)})
+    assert not g.marks
+
+
+def test_a_body_with_nowhere_to_go_is_not_offered(play):
+    g, a, (x, y) = arena(play)
+    a.x, a.allegiance = x + 3, "npc"
+    lie(g, (x + 2, y), 0)
+    assert g.heft(1, 0) is None
+
+
+def test_a_blast_with_no_room_for_it_waits_instead_of_being_lost(play):
+    g, a, (x, y) = arena(play)
+    lie(g, (x + 4, y), 0)
+    fit, g._fit = g._fit, lambda *_: None
+    g._burst((x + 4, y))
+    g._reap()
+    assert g.sown and not g.marks
+    g._fit = fit
+    g._reap()
+    assert g.marks and not g.sown
+
+
+def test_a_blast_beside_a_body_sets_it_off(play):
+    g, a, (x, y) = arena(play)
+    lie(g, (x + 4, y), 4)
+    add(g.marks, (x + 5, y), 2, 3, 1)
+    g.wait()
+    assert not g.loads and (x + 4, y) in g.marks
+
+
+def test_what_stops_a_shove_decides_what_it_does(play):
+    g, a, (x, y) = arena(play)
+    a.x = x + 2
+    wall, solid = (x + 3, y), g.level.walkable
+    g.level.walkable = lambda i, j: (i, j) != wall and solid(i, j)
+    assert g.heft(1, 0)["kind"] == "wall"
+    g.shove(1, 0)
+    assert a.hp == 200 - g.might() // 2 and a.slammed and not g.heft(1, 0)["winds"]     # but never two turns running
+    g.level.walkable = solid
+    b = type(a)(x=x + 3, y=y, glyph="w", name="another", hp=50, max_hp=50, atk=2, source=a.source)
+    g._arm(b, 1)
+    b.awake, b.hp, b.open = True, 50, 9
+    g.actors.append(b)
+    was = a.hp
+    g.shove(1, 0)
+    assert (a.hp, b.hp) == (was - g.might(), 50 - g.might())
+
+
+def test_scrap_sets_things_off_from_afar_and_matter_builds_machines(play):
+    from runtime.components import inv
+    g, a, (x, y) = arena(play)
+    inv(g.player).add({"scrap": BUILD + 2})
+    assert g.flung(1, 0)["kind"] == "foe" and g.toss(1, 0) and a.hp == 200 - SCRAP
+    lie(g, (x + 2, y), 0)
+    assert g.toss(1, 0) and not g.loads
+    assert g.toss(1, 0) is False or g.system("salvage").inventory(g).total() >= BUILD - 1
+    inv(g.player).add({"scrap": BUILD})
+    plan, had = g.planned(1, 0), g.system("salvage").inventory(g).total()
+    assert plan and g.build(1, 0) and g.rigs[x + 2, y][0] == plan["kind"] and g.system("salvage").inventory(g).total() == had - BUILD
+
+
+def test_every_dark_room_worth_a_fight_has_something_loaded_in_it(play):
+    g = play().game
+    rooms = [set(g._room(n)) for n in g.holders]
+    big = [r for r in rooms if len(r) >= 40]
+    assert big and all(r & set(g.loads) for r in big) and len(set(g.loads.values())) > 2
+
+
+def test_a_foe_throws_a_body_at_you_and_leaves_you_a_way_out(play):
+    g, a, (x, y) = arena(play)
+    a.open, a.x = 0, x + 4
+    lie(g, (x + 3, y), 0)
+    assert g._hurl(a) and (g.player.x, g.player.y) in g.marks and g.fair() and not g.loads
+
+
+def test_a_knot_is_only_tied_where_something_gets_you_out(play):
+    """Late on, the strong close the ground further than you can walk: never without an answer, and never early."""
+    seen = Counter()
+    for seed in range(3):
+        s = play("world_mega")
+        g, rng = s.game, random.Random(seed)
+        for a in g.holders.values():
+            g._arm(a, 4 + seed % 2)
+        while g.alive and not g.won and g.turn < 300:
+            g.relit = max(g.relit, KNOT) if seed else min(g.relit, KNOT - 1)
+            turn, g.fx = g.turn, []
+            if g.marks and not g.fair():
+                assert g.knotted()
+            if g.marks and not g.fair(ways=CLOCK):
+                assert seed
+                seen[g.outs(most=1)[0][0]] += 1
+            reader(s, rng)
+            if g.turn == turn:
+                g.wait()
+            assert not any(f["t"] == "hit" and f["b"] == g.player._tag for f in g.fx)
+    assert sum(seen.values()) > 3
+
+
+def test_opposites_make_the_ground_you_stand_on_safe(play):
+    g, a, (x, y) = arena(play)
+    a.awake, a.x = False, x + 6
+    me = g.player.x, g.player.y
+    for i in range(-4, 5):
+        for j in range(-4, 5):
+            if abs(i) + abs(j) < 5 and g.level.walkable(me[0] + i, me[1] + j):
+                add(g.marks, (me[0] + i, me[1] + j), 5, 6, 2)
+    g.sparks = 0
+    assert not g.fair() and not g.outs()
+    lie(g, (x + 2, y), 4)
+    g.system("salvage").inventory(g).add({"scrap": 2})
+    assert ["toss", "", (1, 0)] in g.outs()        # acid on light
+    assert g.toss(1, 0)
+    g.wait()
+    g.wait()
+    assert g.player.hp == g.player.max_hp
+
+
+def test_each_element_does_its_own_thing_to_the_room(play):
+    """And all of it is exactly what was said beforehand."""
+    def burst(element, **more):
+        g, a, (x, y) = arena(play)
+        a.x = x + 4
+        lie(g, (x + 5, y), element)
+        for at, e in more.items():
+            g.level.bodies[x + int(at[1:]), y + 1] = e
+            g.system("decay").corpses[x + int(at[1:]), y + 1] = 12
+        said = g.goes((x + 5, y), element, (x + 5, y))
+        g._burst((x + 5, y))
+        assert (a.x, a.y) == said["stand"][id(a)] and (g.player.x, g.player.y) == said["me"]
+        g._reap()
+        return g, a, x, y, said
+    g, a, x, y, said = burst(1)
+    assert a.x == x + 2 or a.x == x + 3            # water carries it off, as far as there is room
+    g, a, x, y, said = burst(5)
+    assert a.x == x + 5                            # and light draws it in
+    g, a, x, y, said = burst(3)
+    assert a._staggered == 1
+    g, a, x, y, said = burst(0)
+    assert (x + 2, y) in g.marks                   # fire reaches a step further
+    g, a, x, y, said = burst(2, t3=0)
+    assert len(said["lit"]) == 2 and not g.loads and {f["what"] for f in g.fx if f["t"] == "burst"} == {0, 2}
+    g, a, x, y, said = burst(4)
+    a.hp = a.max_hp = 9999
+    for _ in range(2):
+        g._tick()
+        g._reap()
+        assert (x + 5, y) in g.marks
+    g._tick()
+    g._reap()
+    assert not g.marks and not g.fumes
+
+
+def test_water_never_carries_you_into_harm(play):
+    g, a, (x, y) = arena(play)
+    a.x, a.awake = x + 6, False
+    lie(g, (x + 2, y), 1)
+    assert g.goes((x + 2, y), 1, (x + 2, y))["me"] != (x + 1, y)
+    for i in range(-3, 4):
+        for j in range(-3, 4):
+            if (i, j) != (0, 0):
+                add(g.marks, (x + 1 + i, y + j), 0, 5, 1)
+    assert g.goes((x + 2, y), 1, (x + 2, y))["me"] == (x + 1, y)
+
+
+def test_a_blast_that_sets_off_water_does_not_move_you(play):
+    g, a, (x, y) = arena(play)
+    a.x, a.awake, me = x + 6, False, (g.player.x, g.player.y)
+    lie(g, (x + 2, y), 1)
+    assert g.goes((x + 2, y), 1, (x + 2, y))["me"] != me       # it would, if you burst it
+    add(g.marks, (x + 3, y), 2, 3, 1)
+    g._tick()
+    assert not g.loads and (g.player.x, g.player.y) == me
+
+
+def test_a_crystal_can_be_carried_and_thrown_somewhere_else(play):
+    g, a, (x, y) = arena(play)
+    a.x, me = x + 4, (g.player.x, g.player.y)
+    g.system("structures").crystals[me] = 0
+    g.level.bodies = {me: 3}
+    assert g.take() and g.held == 3 and not g.loads
+    w = g.flung(1, 0)
+    assert w["kind"] == "held" and id(a) in w["froze"] and w["gain"] == g.force()
+    assert g.toss(1, 0) and g.held is None
+
+
+def test_one_loaded_thing_setting_off_another_in_the_weather_goes_off_once(play):
+    g, a, (x, y) = arena(play)
+    a.x, a.awake, me = x + 6, False, (g.player.x, g.player.y)
+    shards = g.system("structures").crystals
+    g.level.bodies = {(x + 3, y): 2, (x + 3, y + 1): 1}
+    shards.update(dict.fromkeys(g.level.bodies, 0))
+    for c in sorted(shards):
+        g.system("structures")._detonate(g, None, c)
+    assert not shards and not g.level.bodies and (g.player.x, g.player.y) == me and not getattr(g, "phased", False)
+
+
+def test_water_never_carries_you_onto_spikes(play):
+    g, a, (x, y) = arena(play)
+    a.x, a.awake = x + 6, False
+    lie(g, (x + 3, y), 1)
+    to = g.goes((x + 3, y), 1, (x + 3, y))["me"]
+    assert to != (x + 1, y)
+    g.system("structures").traps[to] = "spike"
+    assert g.goes((x + 3, y), 1, (x + 3, y))["me"] == (x + 1, y)
+
+
+def test_the_one_answer_to_a_knot_does_not_rot_away(play):
+    g, a, (x, y) = arena(play)
+    a.x, a.awake, g.sparks = x + 6, False, 0
+    rot = g.system("decay").corpses
+    for e in range(6):
+        g.marks = {}
+        for i in range(-3, 4):
+            for j in range(-3, 4):
+                add(g.marks, (x + 1 + i, y + j), 1, 5, 3)
+        lie(g, (x + 2, y), e)
+        if not g.fair() and g.knotted():
+            break
+    else:
+        raise AssertionError("nothing answers it")
+    g._mind_the_way(lambda _: rot.clear(), g)
+    assert rot and g.knotted()
+
+
+def test_what_a_throw_promises_is_what_the_ground_then_holds(play):
+    g, a, (x, y) = arena(play)
+    a.hp = a.max_hp = 9999
+    for e in range(6):
+        for at in range(2, 6):
+            for foe in range(2, 7):
+                g.marks, g.sown, g.fumes, a.x, a.y = {}, [], [], x + foe, y
+                g.player.x, g.player.y, g.phased = x + 1, y, False
+                lie(g, (x + at, y), e)
+                said = g.goes((x + at, y), e, (x + at, y))["gain"]
+                g._burst((x + at, y))
+                g._reap()
+                assert said == (g.ahead() or [{}])[0].get((a.x, a.y), (0,))[0], (e, at, foe)
+
+
+def test_the_warden_keeps_the_crystals_laid_in_its_rooms(play):
+    g = play().game
+    to = next(iter(g.lamps()), None) or next(t for t in g._gates.values() if not t.startswith(LAND))
+    g._go(to)
+    shards = g.system("structures").crystals
+    assert len(shards) > 3 and not set(shards) & set(g.rigs)

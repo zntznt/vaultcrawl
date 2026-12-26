@@ -244,12 +244,19 @@ for good; its centerpiece becomes a power you keep, and copies stack. Powers lay
 the law of the ground, so they feed each other. Foes mark the ground, and the
 ground goes off on whoever is standing there: damage is all the power on a tile times the number of
 elements in it, each element has one habit (`web/marks.py`), and you can swap with a foe, or hurry,
-turn, slide and repeat the marks themselves. Each of the eight kinds of country looks its own way
+turn, slide and repeat the marks themselves. **Whatever lies in the room is ammunition**: a fallen body keeps
+its creature's element until it rots, and dark rooms hold crystals with one of their own. Shove either (`p`) or hit it with scrap (`z`, 1 matter)
+and it bursts, and foes throw them back. Each element
+does its own thing to the room: fire reaches further, water washes everyone back and light draws them in, charge leaps to whatever else
+is loaded, ice stops whoever is near and acid goes on burning. `a` picks a crystal up, to be thrown where you like. What stops a shove decides what it does: a mark, a wall, another creature or a machine. `r` raises the
+country's machine beside you for 4 matter. Each of the eight kinds of country looks its own way
 (`web/lands.js`), bends one rule of the ground, and has a machine standing in it that you work by walking into it
 (`web/places.py`). Every kind of creature has a figure of its own
 (`web/figures.py`), and a warden's fill the whole room. The page shows exactly what will happen, says what you
 can do from where you stand and what it would do (`web/hud.js`, drawn as things on your desk by `web/desk.js`), and no foe may
-do anything that leaves you without a way through. Lit rooms light the lamps around each way down; wardens
+do anything that leaves you without a way through. At first that way is always a walk. Once you have lit a few rooms the strong
+ones may tie a **knot**, ground you cannot walk out of, but only where the game has worked out that something you hold, or something
+lying in the room, gets you out. Lit rooms light the lamps around each way down; wardens
 wait below. The terminal game, the evals and the agent brain keep the engine's own rules.
 
 **The interactive UI** is colored and composed: the map sits in a framed viewport whose

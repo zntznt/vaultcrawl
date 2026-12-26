@@ -1,7 +1,7 @@
 """The arithmetic of marked ground: what it promises, checked on thousands of random boards."""
 import random
 
-from web.figures import OWN, REACH, SMALL, WIDE
+from web.figures import CLOCK, KNOTS, OWN, REACH, SMALL, WIDE
 from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, ORTH, WATER, add, forecast, moved, step, survivable
 
 
@@ -104,9 +104,9 @@ def test_every_creature_can_draw_what_is_its_own():
             if you in late:
                 marks = {}
                 for c, n in late.items():
-                    add(marks, c, CHARGE, 2, 1 + n)
-                used += survivable(you, forecast(marks, set()), lambda c: c != foe)
-        assert used >= 8, name
+                    add(marks, c, CHARGE, 2, (3 if name in KNOTS else 1) + n)
+                used += survivable(you, forecast(marks, set()), lambda c: c != foe, CLOCK if name in KNOTS else ORTH)
+        assert used == 0 if name in KNOTS else used >= 8, name      # a knot is what you cannot walk out of, even with three turns
     assert set(OWN.values()) <= SMALL.keys()
 
 

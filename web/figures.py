@@ -59,6 +59,18 @@ def swarm(foe, you, trail):
     return {you: 0, **{c: 0 for c in near if zlib.crc32(repr((foe, c)).encode()) % 5 < 2}}
 
 
+def snare(foe, you, trail):
+    """Everything within three steps of you, corners too."""
+    return {(you[0] + i, you[1] + j): 0 for i in range(-3, 4) for j in range(-3, 4)}
+
+
+def vice(foe, you, trail):
+    """A broad band across you: too long to run along, and too thick to cross."""
+    dx, dy = you[0] - foe[0], you[1] - foe[1]
+    return {(you[0] + (k if abs(dx) < abs(dy) else d), you[1] + (d if abs(dx) < abs(dy) else k)): 0
+            for k in range(-4, 5) for d in range(-3, 4)}
+
+
 def answer(foe, you, trail):
     """Where you are, and then the same on its other side."""
     five = ((0, 0), (1, 1), (1, -1), (-1, 1), (-1, -1))
@@ -189,9 +201,10 @@ def _far(a, b):
     return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
 
 
-SMALL = {f.__name__: f for f in (jab, wall, sweep, lance, leap, swarm, answer, spiral, flicker, ripple, tread, cage, piston,
+SMALL = {f.__name__: f for f in (jab, wall, sweep, lance, leap, swarm, snare, vice, answer, spiral, flicker, ripple, tread, cage, piston,
                                  scythe, beam, script, saltire, verse, knights, scent, cross, star)}
 WIDE = {f.__name__: f for f in (tide, closing, opening, hours, tiles, rain)}
+KNOTS = {"snare", "vice"}              # you cannot walk out of these in time. They are only drawn if something else gets you out
 LEAPS = {"leap", "knights"}            # after these it lands where you were
 OWN = {"swarm": "swarm", "echo": "answer", "drifter": "spiral", "myriad": "flicker", "golem": "ripple", "colossus": "tread",
        "gloom": "cage", "construct": "piston", "revenant": "scythe", "sentinel": "beam", "scribe": "script",
