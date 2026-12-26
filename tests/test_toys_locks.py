@@ -59,9 +59,10 @@ def play(s, c):
         if did != "stand" and c.lamps:                           # and step out of the light to see what it did
             s0 = c.lay
             lit = {q for a, b, _, _ in L.light(c, dict(s0.things), dict(s0.gems), s0.up, s0.done, ())[0] for q in L.between(a, b)}
-            ground = L.walk(c, dict(s0.things), s0.up, s0.done, c.tile((g.player.x, g.player.y)), True)
+            at = c.tile((g.player.x, g.player.y))
+            ground = L.walk(c, dict(s0.things), s0.up, s0.done, at, True)
             clear = [q for q in sorted(c.floor) if ground >> q & 1 and q not in lit and q not in c.plates and q not in c.slabs]
-            assert not clear or walk(s, c.xy(clear[0]))
+            assert not clear or walk(s, c.xy(min(clear, key=lambda q: abs(q % L.W - at % L.W) + abs(q // L.W - at // L.W)))), (c.kind, c.plan, did)
     assert walk(s, c.xy(c.door - c.out)) and c.open, (c.kind, c.plan)
     assert walk(s, c.xy(c.door)) and walk(s, c.xy(c.vault[0]))
     assert c.over
