@@ -432,7 +432,7 @@ MORE.body = (w, x0, y0, b, light) => {
   else {
     // the light round it is its element. When it is about to strike there is a good deal more of it
     if (rimK) for (const [c, x, y, how] of P.out) for (const [dx, dz] of how.thin ? [[1, 0], [-1, 0]] : wound ? [[2, 0], [-2, 0], [0, 2], [0, -1], [1, 1], [-1, 1]] : [[1, 0], [-1, 0], [0, 1]]) put(c, x, y, how, { m: 6, seed: .999, c: rim, k: rimK, dx, dz });
-    if (P.is?.ring && !w.asleep) for (const d of [2, 1]) for (const [c, x, y, how] of P.out) put(c, x, y, how, { m: 6, seed: .42 - d * .12, c: tint, k: .5, dx: -w.face * d * (5 + (wound ? 3 : 0)) });       // an echo is there more than once
+    if (P.is?.ring && !w.asleep) for (const d of wound ? [1] : [2, 1]) for (const [c, x, y, how] of P.out) put(c, x, y, how, { m: 6, seed: .42 - d * .12, c: tint, k: .5, dx: -w.face * d * (5 + (wound ? 3 : 0)) });       // an echo is there more than once
     const wear = w.asleep ? .6 : q === "o" && w.open > 0 ? .74 : 1, shade = [wear * (.94 + own * .12), wear, wear * (1.06 - own * .12)], shut = !calm && (time * .23 + w.seed * 7) % 1 < .03;
     for (const [c, x, y, how] of P.out) { put(c, x, y, how, { flash: w.flash, c: shade, k: hot ? 1.5 : 1 }); if (c.lit && !w.asleep && !(how.blink && shut)) { const l = c.lit, f = how.own ? how.own * w.face : w.face; spr(l.s, X + laid(l, round(x), f, w.face), Y, { flip: f, sway: how.sway || 0, z: Z - round(y) - l.b, flash: w.flash, c: hot ? hot.map(v => v * (.8 + beat * .5)) : tint, k: q === "o" ? .35 : hot ? 1.8 : 1.1 }); } } }
   const f = w.face, dot = (x, y, s, c, k) => spr({ w: s, h: s }, X + x * f, Y, { m: 3, z: Z - y, c, k });
