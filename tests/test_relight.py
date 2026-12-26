@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from runtime.play import bfs_step
+from web.figures import CLOCK
 from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, ORTH, PLAIN, Law, add, forecast, survivable
 from web.relight import BOONS, BUILD, CALL, CHAIN, KNOT, LAND, SCRAP, SNAP, boon_line, gap
 from web.serve import Session
@@ -559,7 +560,9 @@ def test_a_knot_is_only_tied_where_something_gets_you_out(play):
             g.relit = max(g.relit, KNOT) if seed else min(g.relit, KNOT - 1)
             turn, g.fx = g.turn, []
             if g.marks and not g.fair():
-                assert seed and g.knotted()
+                assert g.knotted()
+            if g.marks and not g.fair(ways=CLOCK):
+                assert seed
                 seen[g.outs(most=1)[0][0]] += 1
             reader(s, rng)
             if g.turn == turn:

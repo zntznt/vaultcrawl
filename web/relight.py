@@ -964,14 +964,14 @@ class Relit(Game):
         """Where not to be standing when this turn ends."""
         return {c for c, gone in (self.ahead() or [{}])[0].items() if gone[0]}
 
-    def fair(self, marks=None) -> bool:
-        """Is there still a way for you to come through all of it untouched?"""
+    def fair(self, marks=None, ways=ORTH) -> bool:
+        """Is there still a way for you to walk through all of it untouched? Straight steps are enough, unless told."""
         marks, p = self.marks if marks is None else marks, self.player
         if not marks:
             return True
         full = {(a.x, a.y) for a in self.actors}
         return survivable((p.x, p.y), forecast(marks, self.wet(), self.law),
-                          lambda c: self.level.walkable(*c) and c not in full)
+                          lambda c: self.level.walkable(*c) and c not in full, ways)
 
     def outs(self, marks=None, most=99) -> list:
         """What gets you through when no walk does: everything you could do from this very tile that leaves you untouched
@@ -1301,7 +1301,7 @@ class Relit(Game):
         for n in range(len(a.kinds) * 2):          # its own elements, in both shapes
             knot = sorted(KNOTS)[(first + n) % 2], a.kinds[(first // 2 + n // 2) % len(a.kinds)]
             marks = self._inked(a, knot, LEAD)
-            ways = self.outs(marks, 99 if a.danger > 4 else 1) if marks and not self.fair(marks) else []
+            ways = self.outs(marks, 99 if a.danger > 4 else 1) if marks and not self.fair(marks, CLOCK) else []      # not even by the corners
             if ways:                               # an answer lying in the room beats a spark, and the strongest leave you the fewest
                 rank = (all(w[0] == "art" for w in ways), len(ways) if a.danger > 4 else 0, n)
                 best = min(best or (rank, knot), (rank, knot))

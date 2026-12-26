@@ -27,7 +27,7 @@ from runtime.sigils import base_ability
 from runtime.stack import build_systems, register_brains, reset_run_state
 from vaultcrawl.ingest import load_vault
 from web.about import about, blueprint, written
-from web.figures import SMALL, WIDE, plan
+from web.figures import CLOCK, SMALL, WIDE, plan
 from web.marks import ELEMENTS
 from web.ground import disc
 from web.places import PLACES, RIGS
@@ -405,7 +405,7 @@ class Session:
     def knot(self) -> list:
         """When you cannot walk out of what is coming: which tools would get you out from here. How is yours to find."""
         g = self.game
-        return sorted({what if what == "step" else name or what for what, name, _ in g.outs()}) if g.marks and not g.fair() else []
+        return sorted({what if what == "step" else name or what for what, name, _ in g.outs()}) if g.marks and not g.fair(ways=CLOCK) else []
 
     def safe(self, ahead) -> list:
         """If the ground under you is about to go off: where one step would take you clear of it."""

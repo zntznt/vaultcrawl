@@ -60,8 +60,8 @@ def swarm(foe, you, trail):
 
 
 def snare(foe, you, trail):
-    """Everything within four steps of you."""
-    return {(you[0] + i, you[1] + j): 0 for i in range(-4, 5) for j in range(-4, 5) if abs(i) + abs(j) < 5}
+    """Everything within three steps of you, corners too."""
+    return {(you[0] + i, you[1] + j): 0 for i in range(-3, 4) for j in range(-3, 4)}
 
 
 def vice(foe, you, trail):
