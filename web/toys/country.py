@@ -223,7 +223,7 @@ class Sluice(Plaything):
 
 # ---------------------------------------------------------------- garden
 class Pod(Plaything):
-    who, no = "the throwing flower", "It wants matter, or water."
+    who, no = "the throwing flower", "It is not open. It takes matter, or water, and then a moment."
 
     def lay(self, g, at, rng, path, n):
         walked = set(at["walked"])
@@ -266,7 +266,7 @@ class Pod(Plaything):
             else:
                 _spend_matter(have, 1)
             g.fx.append(dict(t="feed", at=list(c), wet=wet))
-        return dict(say="Give the bulb your water: it opens at once" if g.held == WATER else "Feed the bulb 1 matter: it grows into something that throws you", do=feed)
+        return dict(say="Give the bulb your water: it opens at once" if g.held == WATER else "Feed the bulb 1 matter: in 2 turns it is a flower that throws you", do=feed)
 
     def turn(self, g, at, p):
         if 0 < p["stage"] < 3:
