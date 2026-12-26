@@ -464,7 +464,7 @@ function draw(dt) {
     const kept = w.foe ? Math.ceil(w.motes * w.hp / w.max) : w.motes; for (let i = 0; i < kept; i++) { const s = hash(i, 5) * 6.28, r = big * .47 + hash(i, 6) * 13 + 3 * Math.sin(time * 1.9 + i), a = s + time * (.7 + hash(i, 7) * .9) * (i & 1 ? 1 : -1); glyph(w.text.charCodeAt(i % w.text.length), x + Math.cos(a) * r, y + Math.sin(a) * r * .5, { z: 6 + hash(i, 8) * big * .75 + 3 * Math.sin(time * 2 + i), c: w.tint, k: .55 + .45 * Math.sin(a) }); }
     if (w.hp < w.max || (w.foe && !w.asleep)) { const n = Math.max(1, Math.ceil(w.hp / w.max * 9)); for (let i = 0; i < 9; i++) spr("dot", x - 8 + i * 2, y + 6, { m: 6, c: i < n ? w.tint : [.2, .2, .24], k: i < n ? 1.2 : .3 }); } }
   { bodies.push([mx, my, 5, 0]); spr({ w: 16, h: 7 }, mx, my + 3, { m: 4 }); const f = me.mt < 1 ? (me.step & 1 ? 1 : 3) : 0; if (st.alive && !MORE.you?.(mx, my, mb, light)) spr("you" + (st.worn || "") + f, mx, my + 1, { z: mb + (st.worn === "drift" ? 9 + 3 * Math.sin(time * 2) : 0), flip: me.face, flash: me.flash, sway: 0 });
-    if (st.held && st.alive) { spr("crystal", mx + 13, my + 2, { z: mb + 15 + (calm ? 0 : 2 * Math.sin(time * 2.4)), w: 11, h: 15, c: EL[st.held].map(q => .3 + q * .85) }); light(mx + 13, my, 16, 60, EL[st.held], .5); } }
+    if (st.held && st.alive && !MORE.you) { spr("crystal", mx + 13, my + 2, { z: mb + 15 + (calm ? 0 : 2 * Math.sin(time * 2.4)), w: 11, h: 15, c: EL[st.held].map(q => .3 + q * .85) }); light(mx + 13, my, 16, 60, EL[st.held], .5); } }
   for (const [k, v] of Object.entries(st.toys)) MORE.toys[k]?.(v, light); for (const f of MORE.each) f(light);
   threats(light); stars(); overlay();
   // the words of each link, walking its road: from a lit room toward the next dark one
