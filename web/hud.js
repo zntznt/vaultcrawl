@@ -120,6 +120,7 @@ const LESSONS = [
   ["carry", s => s.can.some(c => c[1] === "act" && /crystal/.test(c[3])), "You can take this with you", "Press A to pick the crystal up. You can carry one, as far as you like, and Z throws it where you want it."],
   ["shove", s => s.shoves.some(w => w[3]), "Shove it into something", "What stops a shove decides what it does: a mark, a wall, another creature, a machine. The words at the bottom say what this one would do. Press P."],
   ["build", s => s.can.some(c => c[1] === "build"), "You can build that here", "Scrap is for more than sigils. Press R to raise a machine beside you for 4 matter, then walk into it to work it."],
+  ["court", s => (s.toys.locks || []).some(c => c.inside && !c.over), "The door wants something", "What it wants hangs over it, and lights up once it has it. Walk into what stands here to turn, push or roll it. The cord by the way in puts everything back."],
   ["rig", s => Object.keys(s.push).length, "This is a machine", "Walk into it to work it. Which side you push from decides which way it goes, and it goes off this turn. A blast beside one sets it off as well."],
   ["mix", s => s.marks.some(m => m[3] && mixOf(m[4]).length > 1), "Two elements on one tile", "Marks on the same tile add up, then multiply by how many elements are there. Point at any marked tile to see the sum."],
   ["kept", s => s.boons.length, "You keep something from every room", "Each lit room gives you a power, and its things stand on your desk. Point at one to read it. Powers work by themselves and stack."],
