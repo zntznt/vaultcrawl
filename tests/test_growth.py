@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGE = r"""
 const fs = require("fs"), here = JSON.parse(fs.readFileSync(0)), web = process.argv[1] + "/web/", read = f => fs.readFileSync(web + f, "utf8").replace(/^"use strict";/, "");
 const game = read("game.js"), top = game.slice(0, game.indexOf("// ================================================================ who is here"));
-const grow = FIRST => new Function("window", "document", "matchMedia", ["art.js", "kit.js", "lands.js", "growth.js"].map(read).join("\n") + top + `
+const grow = FIRST => new Function("window", "document", "matchMedia", ["art.js", "kit.js", "lands.js", "growth.js", "form.js", "tiles.js", "archive.js"].map(read).join("\n") + top + `
   const at = buildAtlas([255, 200, 100]).S, W = g => g.t.w / 2, behind = (X, Y, m = 0) => grown.filter(g => g.t.h > 36 && !g.t.hung && !g.t.flat && !g.t.far && Math.abs(nigh(g.x - X, LX)) < W(g) + m && nigh(g.y - Y, LY) > 0 && nigh(g.y - Y, LY) < g.t.h).map(g => g.s);
   return { biome: HERE.biome, plan: grown.map(g => [g.s, g.i, g.x | 0, g.y | 0]), px: Object.values(at).reduce((n, s) => n + (s.w + 1) * (s.h + 1), 0),
     missing: [...new Set(grown.flatMap(g => Array.from({ length: g.t.n }, (_, i) => g.s + i)))].filter(n => !at[n]),

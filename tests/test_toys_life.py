@@ -133,7 +133,7 @@ def test_a_chain_by_itself(start):
     f = alone(g, "silverfish", at=4)
     s = LIFE.at(g)
     w = life.Turn(g, s).begin()
-    c = next(c for c in sorted(w.mine()) if w.gap(c, w.me) == 5 and w.gap(c, f["at"]) <= 3 and w.bare(c))
+    c = next(c for c in sorted(w.mine()) if w.gap(c, w.me) == 5 and w.field(c).get(f["at"], 99) <= 4 and w.bare(c))
     g.system("decay").corpses[c] = 40
     g.level.bodies[c] = ACID
     for _ in range(12):
