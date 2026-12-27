@@ -221,7 +221,7 @@ class Session:
             regions=lands, land=next(i for i, r in enumerate(lands) if r["id"] == g.land),
             figures={s: plan(s) for s in (*SMALL, *WIDE)}, places=places, weed=g.system("flora").weed or "",
             rigs=RIGS, wrong=[[i, b] for i, p in enumerate(places) if (b := g.lands.get(g.land, {}).get("wrong", {}).get(p["id"])) and surface],
-            clear=self.flat([*(disc(g.gift, 3) if g.gift else ()), *self.ways(), *g.rigs, *g._gates, *getattr(g.level, "spots", {}).values(), *g.system("machines").fabricators,
+            clear=self.flat([*(disc(g.gift, 3) if g.gift else ()), *self.ways(), *g.rigs, *g._gates, *(c for held in getattr(g.level, "toys", {}).values() for c in held if isinstance(c, tuple)), *getattr(g.level, "spots", {}).values(), *g.system("machines").fabricators,
                              *g.system("machines").terminals, *g.system("sacrifice").shrines]),
             chests=self.stood.setdefault(self.realm_id(), self.flat(
                 [*g.system("caches").caches, *g.system("salvage").heaps])),
@@ -678,12 +678,14 @@ class Session:
             return None
         here, goal = (g.player.x, g.player.y), tuple(arg)
         goal = next((at for at in getattr(g.level, "fronts", {}).values() if abs(at[0] - goal[0]) < 3 and 0 <= at[1] - goal[1] < 5), goal)    # a house is its door
-        if goal in g.rigs:                         # walk up to a machine; from right beside it, work it
-            if gap(here, goal) == 1:
+        toy = goal != here and any(goal in t.solid(g) for t in TOYS)
+        if goal in g.rigs or toy:                  # walk up to a machine; from right beside it, work it. A toy is worked from its four sides
+            sides = [d for d in DIRS.values() if not toy or 0 in d]
+            if (goal[0] - here[0], goal[1] - here[1]) in sides:
                 g.try_move(goal[0] - here[0], goal[1] - here[1])
                 return dict(arrived=True)
             far = g._reach(here)
-            goal = min((c for i, j in DIRS.values() if (c := (goal[0] + i, goal[1] + j)) in far), key=lambda c: (far[c], c), default=here)
+            goal = min((c for i, j in sides if (c := (goal[0] + i, goal[1] + j)) in far), key=lambda c: (far[c], c), default=here)
         if max(abs(goal[0] - here[0]), abs(goal[1] - here[1])) == 1 and g.level.walkable(*goal):
             step = (goal[0] - here[0], goal[1] - here[1])
         else:

@@ -857,12 +857,13 @@ class Relit(Game):
         if goal == me:
             return 0, 0
         first, q = {me: None}, deque([me])
+        yours = self.level.__dict__.get("yours", ())        # bars only your own weight holds down: no way through unless you step straight onto them
         while q:
             c = q.popleft()
             for d in ORTH:
                 n = (c[0] + d[0], c[1] + d[1])
                 to = self.steps.get(n, n)
-                if n in first or not self.level.walkable(*n) or (n in avoid or to in avoid) and goal not in (n, to):
+                if n in first or not self.level.walkable(*n) or n in yours and c != me or (n in avoid or to in avoid) and goal not in (n, to):
                     continue
                 first[n] = first[c] or d
                 if goal in (n, to):
