@@ -62,7 +62,8 @@ class Toy:
 
 
 from web.toys.country import TOYS as COUNTRY  # noqa: E402
+from web.toys.growth import TOYS as GROWTH  # noqa: E402
 from web.toys.life import TOYS as LIFE  # noqa: E402
 from web.toys.locks import TOYS as LOCKS  # noqa: E402
 
-TOYS = [t() for t in (*COUNTRY, *LOCKS, *LIFE)]
+TOYS = [t() for t in (*COUNTRY, *LOCKS, *GROWTH, *LIFE)]

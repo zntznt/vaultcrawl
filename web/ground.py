@@ -13,7 +13,6 @@ from runtime.arch.carve import _ensure_connected
 from runtime.arch.interiors import CATALOGUE
 from runtime.arch.model import Center
 from runtime.dungeon import Level
-from web.places import spare
 
 ORTH = ((1, 0), (-1, 0), (0, 1), (0, -1))
 ROAD = "░"
@@ -288,20 +287,6 @@ def whole(tiles, cells, start):
                 tiles[y][x] = part[y][x]
 
 
-def grown(tiles, rng, keep, rooms, below):
-    """What grows here stands in the way, a clump at a time, wherever that cuts nobody off."""
-    w, h = len(tiles[0]), min(len(tiles), below)
-    open_ = lambda x, y: 0 <= x < w and 0 <= y < h and tiles[y][x] != "#"
-    bare = [(x, y) for y in range(2, h - 2) for x in range(2, w - 2) if tiles[y][x] == "." and (x, y) not in rooms and all(max(abs(x - i), abs(y - j)) > 2 for i, j in keep)]
-    free = set(bare)
-    for _ in range(len(bare) // 28):
-        x, y = rng.choice(bare)
-        for i in range(-2, 3):
-            for j in range(-1, 2):
-                if (c := (x + i, y + j)) in free and rng.random() < .55 and tiles[c[1]][c[0]] == "." and spare(c, open_):
-                    tiles[c[1]][c[0]] = "#"
-
-
 def settle(g: Ground, start, nodes, spots, seed="") -> tuple:
     """Put the ground on a grid, dress the rooms, and make sure all of it is one piece."""
     free = (g.open - g.wall).union(*(c for c, _ in g.apart))
@@ -328,8 +313,6 @@ def settle(g: Ground, start, nodes, spots, seed="") -> tuple:
     steps = {to(a): to(b) for a, b in g.steps.items()}
     for x, y in [*steps, *steps.values()]:
         tiles[y][x] = "."
-    if nodes:
-        grown(tiles, random.Random(f"{seed}:grown"), [to(start), *spots, *steps, *steps.values(), *(to(c) for c in g.fronts.values())], set().union(*(c.footprint for c in rooms)), h if g.below is None else g.below - y0)
     apart = [({to(c) for c in cells}, to(mat)) for cells, mat in g.apart]
     whole(tiles, {(x, y) for x in range(w) for y in range(h)}.difference(*(c for c, _ in apart)), to(start))
     for cells, mat in apart:

@@ -11,7 +11,7 @@ const sheetOf = (n, f) => Array.from({ length: n }, (_, v) => tile((x, y) => f(x
 
 // ---- how a tile joins the ones round it. like(i, j) says whether the neighbour that way is the same thing. Each quarter of the tile looks at
 // its own two sides and its corner, which makes the forty seven pieces of a set. Returns how deep inside the shape a pixel is: under 0 is outside
-const joined = like => { const n = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([i, j]) => like(i, j));
+const depthIn = like => { const n = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([i, j]) => like(i, j));
   return (x, y, inset = 4) => { const W = x < 16, N = y < 16, a = W ? n[3] : n[1], b = N ? n[0] : n[2], d = n[N ? W ? 7 : 4 : W ? 6 : 5], ex = W ? x : 31 - x, ey = N ? y : 31 - y;
     if (a && b) return d ? 16 : Math.max(ex, ey) - inset; if (a) return ey - inset; if (b) return ex - inset; return Math.min(ex, ey, (ex + ey) * .8 - 2) - inset; }; };
 
@@ -24,9 +24,9 @@ function survey() { S.places.forEach((p, i) => p.cells.forEach(([x, y]) => ROOME
 function layTiles(L) { survey(); const set = TILES[HERE.biome], once = (x, y) => [tileX(2 * x) >> 1, tileY(2 * y) >> 1], q = (x, y) => quarterAt(2 * x * T, 2 * y * T);
   const from = (l, x, y, s) => { const r = hash(x, y, s), plain = l.plain || Math.min(3, l.length); return l[r < .84 || l.length === plain ? r * 97 % plain | 0 : plain + (r * 613 % (l.length - plain) | 0)]; };
   for (let cy = 0; cy <= CH; cy++) for (let cx = 0; cx <= CW; cx++) { const [x, y] = once(cx, cy), what = cellIs(x, y); if (!what) continue;
-    const mine = q(x, y), room = ROOMED.get(y * CW + x), road = PAVED.has(y * CW + x), under = from(set.ground[0], x, y, 1), own = mine ? from(set.ground[mine], x, y, 2) : null, ownIn = mine ? joined((i, j) => q(x + i, y + j) === mine) : null;
-    const style = room && M.floors[room - 1], floor = room ? from(FLOORS[style] || set.room, x, y, 3) : null, floorIn = room ? joined((i, j) => ROOMED.get((y + j) * CW + x + i) === room || cellIs(x + i, y + j) === 1) : null;
-    const way = road ? set.road[mine] : null, top = way ? from(way, x, y, 4) : null, topIn = way ? joined((i, j) => PAVED.has((y + j) * CW + x + i)) : null, shade = cellIs(x, y - 1) === 1, sides = [cellIs(x - 1, y) === 1, cellIs(x + 1, y) === 1];
+    const mine = q(x, y), room = ROOMED.get(y * CW + x), road = PAVED.has(y * CW + x), under = from(set.ground[0], x, y, 1), own = mine ? from(set.ground[mine], x, y, 2) : null, ownIn = mine ? depthIn((i, j) => q(x + i, y + j) === mine) : null;
+    const style = room && M.floors[room - 1], floor = room ? from(FLOORS[style] || set.room, x, y, 3) : null, floorIn = room ? depthIn((i, j) => ROOMED.get((y + j) * CW + x + i) === room || cellIs(x + i, y + j) === 1) : null;
+    const way = road ? set.road[mine] : null, top = way ? from(way, x, y, 4) : null, topIn = way ? depthIn((i, j) => PAVED.has((y + j) * CW + x + i)) : null, shade = cellIs(x, y - 1) === 1, sides = [cellIs(x - 1, y) === 1, cellIs(x + 1, y) === 1];
     for (let v = 0; v < CELL; v++) for (let u = 0; u < CELL; u++) { const X = edgeOf(cx) + u, Y = edgeOf(cy) + v; if (X < 0 || Y < 0 || X >= PW || Y >= PH) continue;
       let t = under, k = 1, d; if (own && (d = ownIn(u, v, 3 + (hash(u >> 1, v >> 1, 5) * 3 | 0))) >= 0) { t = own; if (d < 1) k = .7; }
       if (floor) { d = floorIn(u, v, 0); t = floor; if (d < 3) k = d < 1 ? .45 : d < 2 ? 1.5 : .8; }
@@ -36,7 +36,7 @@ function layTiles(L) { survey(); const set = TILES[HERE.biome], once = (x, y) =>
       L.put(X, Y + PAD, c, 0, clamp(-R1 * .16, -.7, .7), clamp(-D1 * .16, -.7, .7)); if (t.g[i]) L.glow(X, Y + PAD, c, t.g[i]); } } }
 // a wall with open ground to the south shows its face; any other shows its top. Both fill the tile, and neither hides the ground behind
 function layWalls(L) { const set = TILES[HERE.biome]; for (let cy = 0; cy < CH; cy++) for (let cx = 0; cx < CW; cx++) { if (cellIs(cx, cy) !== 1) continue; const x = tileX(2 * cx) >> 1, y = tileY(2 * cy) >> 1, w = (i, j) => { const k = cellIs(x + i, y + j); return k === 1 || !k; }, mine = quarterAt(2 * x * T, 2 * (y + 1) * T);
-  const face = !w(0, 1), lone = !face && [-1, 0, 1].every(i => [-1, 0, 1].every(j => w(i, j) )), into = joined((i, j) => w(i, j) && (j < 1 || !(!w(i, j + 1)) || i === 0)), kind = set.wall[mine], n = hash(x, y, 9);
+  const face = !w(0, 1), lone = !face && [-1, 0, 1].every(i => [-1, 0, 1].every(j => w(i, j) )), into = depthIn((i, j) => w(i, j) && (j < 1 || !(!w(i, j + 1)) || i === 0)), kind = set.wall[mine], n = hash(x, y, 9);
   for (let v = 0; v < CELL; v++) for (let u = 0; u < CELL; u++) { const X = edgeOf(cx) + u, Y = edgeOf(cy) + v, up = 31 - v; if (X < 0 || Y < 0 || X >= PW || Y >= PH) continue;
     if (lone) { L.put(X, Y + PAD, [9, 8, 14], CELL); continue; }
     if (!face) { const d = into(u, v, 0), t = set.cap[n * set.cap.length | 0], q = (v * CELL + u) * 3, c = d < 1 ? toned(set.trim, .25) : d < 2 ? toned(set.trim, .8) : d < 3 ? toned(set.trim, .55) : d < 5 ? [t.c[q] * .45, t.c[q + 1] * .45, t.c[q + 2] * .45] : [t.c[q], t.c[q + 1], t.c[q + 2]]; L.put(X, Y + PAD, c, CELL, 0, d < 3 ? -.3 : 0); continue; }
