@@ -62,7 +62,7 @@ void main(){
   x+=a.w==8.?(1.-q.y)*d.x:floor((1.-q.y)*d.x*sin(time*1.4+a.x*.045+a.y*.03)+.5);
   P=q*b.xy; vb=b;vc=c;vd=d;mode=a.w;base=a.z;gy=a.y;gx=a.x;
   vec2 s=vec2(floor(x+.5),floor(y+.5))-cam; sx=s.x; sy=s.y;
-  gl_Position=vec4(s/res*2.-1.,(1.-(a.y-cam.y+200.)/span)*2.-1.,1);
+  gl_Position=vec4(s/res*2.-1.,(1.-(a.y+(a.w==9.?8.:0.)-cam.y+200.)/span)*2.-1.,1);     // a creature is a hair nearer than the furniture of its own row
 }`;
 GLSL.spriteF = GLSL.head + `
 in vec2 P; flat in vec4 vb,vc,vd; flat in float mode,base,gy,gx; in float sx,sy;
