@@ -197,9 +197,9 @@ void main(){
     float w=.75+.25*sin(time*1.6+P.x*.05+P.y*.09); c+=(vec3(1.,.68,.24)*(rd*.95*w+ring+after+.30*dawn*w)+vec3(.05,.045,.03))*(1.-dusk); }
   // low mist, lit by whatever burns inside it
   float thick=haze*.17+rain*.10+cold*.05, m=smoothstep(.46-thick,.86-thick*.6,fbm(P*.011+vec2(time*.035,time*.012))*.75+fbm(P*.035-vec2(time*.06,0.))*.35)*smoothstep(30.,0.,h*(1.-.7*haze));
-  c+=m*(vec3(.030,.052,.075)*air+lit*.10);
+  c+=m*(vec3(.030,.052,.075)*air+min(lit,vec3(1.4))*(paint>.5?.03:.10));
   if(haze>.01){ float hz=m*haze; c=mix(c,vec3(.070,.088,.018)*(1.+lit*1.9),hz*(.34+.34*fbm(P*.021-vec2(time*.05,time*.03)))); c=mix(c,c*vec3(.98,1.02,.86),haze*.7); }
-  if(sky.w>.01){ float q=dot(P-vec2(0.,h*1.2),vec2(.80,-.60)),bm=smoothstep(.54,.80,vn(vec2(q/31.,time*.05))*.72+vn(vec2(q/11.+9.,time*.08))*.34)*open*sky.w; c+=bm*(1.-.8*paint)*(vec3(.17,.125,.05)*(.5+.8*vn(P*.03+time*.1))+alb*vec3(1.25,.95,.45)*(moon*.7+.1)); } c+=halo*(.65+m*.8)*(1.-.65*paint);      // light may colour a painted thing, never bleach it
+  if(sky.w>.01){ float q=dot(P-vec2(0.,h*1.2),vec2(.80,-.60)),bm=smoothstep(.54,.80,vn(vec2(q/31.,time*.05))*.72+vn(vec2(q/11.+9.,time*.08))*.34)*open*sky.w; c+=bm*(1.-.8*paint)*(vec3(.17,.125,.05)*(.5+.8*vn(P*.03+time*.1))+alb*vec3(1.25,.95,.45)*(moon*.7+.1)); } c+=halo/(1.+max(halo.r,max(halo.g,halo.b))*16.*paint)*(.65+m*.8)*(1.-.65*paint);      // light may colour a painted thing, never bleach it
 
   if(shaft.z>0.){ vec2 v=scr-shaft.xy; v.y*=-1.; float w=15.+v.y*.10,b=(1.-pow(abs(v.x+sin(v.y*.05)*1.5)/w,2.)); if(b>0.&&v.y>-16.) c+=vec3(1.,.90,.66)*b*(.45+.55*vn(vec2(v.x*.35+9.,time*.3)))*smoothstep(150.,20.,v.y)*smoothstep(-16.,2.,v.y)*shaft.z; }
   if(a.a<.1) c=alb*(lit*1.7+vec3(.05,.07,.12))+e.rgb*1.6;     // the well keeps its own dark
@@ -227,7 +227,7 @@ void main(){
   vec2 w=p+off;
   if(pulse.w>0.){ vec2 v=w+cam-vec2(0,48)-pulse.xy; float d=length(v); w-=v/max(d,1.)*smoothstep(26.,0.,abs(d-pulse.z))*7.*pulse.w; }
   vec3 c=texelFetch(A,ivec2(clamp(w,vec2(0),s-1.)),0).rgb;
-  vec2 t=w/s; c+=texture(B1,t).rgb*.34+texture(B2,t).rgb*.42;
+  vec2 t=w/s; vec3 b=texture(B1,t).rgb*.34+texture(B2,t).rgb*.42; float bm=max(b.r,max(b.g,b.b)); b*=min(1.,.22/max(.001,bm))*.5+.5*min(1.,.10/max(.001,bm)); c+=b;      // a glow is a rim round a bright thing: however many go off, it never becomes a fog
   vec2 q=gl_FragCoord.xy/res-.5; c*=1.-dot(q,q)*.95;
   c+=vec3(.55,.03,.02)*hurt*smoothstep(.18,.6,length(q));
   c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);              // filmic

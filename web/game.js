@@ -450,7 +450,7 @@ function draw(dt) {
   for (const f of flies) { if (f.y > S.below * 32) continue; const x = f.x + Math.sin(time * .5 + f.s) * 34 + Math.sin(time * 1.3 + f.s * 2) * 9, y = f.y + Math.cos(time * .43 + f.s) * 24, on = Math.max(0, Math.sin(time * 1.1 + f.s)) * (1 - Math.max(sky.rain, sky.snow, sky.haze, sky.storm)); if (on > .1) { spr({ w: 2, h: 2, u: atlas.S.dot.u, v: atlas.S.dot.v }, x, y, { m: 3, z: 9 + 6 * Math.sin(time * .9 + f.s), c: [.75, 1, .45], k: on * 1.6 }); } }
   for (const f of leaves) { if (f.y > S.below * 32) continue; const t = sky.t * 9 + f.s * 40, z = 74 - (t % 74), x = f.x + Math.sin(time * .9 + f.s) * 15 + (t % 74) * (.35 + sky.storm * 2.4), i = (time * 3 + f.s | 0) % 3; spr("page" + i, x, f.y, { z, flip: i & 1 ? 1 : -1 }); }
   for (const b of bits) { const q = 1 - b.t / b.life, c = b.c.map(v => v * q); b.ch ? glyph(b.ch, b.x, b.y, { z: b.h, c, k: b.k }) : spr({ w: 2, h: 2 }, b.x, b.y, { m: 3, z: b.h, c, k: b.k * q * 1.5 }); }
-  for (const f of flashes) light(f.x, f.y + 3, 16, 150, f.c, 1.0 * Math.pow(1 - Math.max(0, f.t), 2));
+  const many = 1 / Math.sqrt(Math.max(1, flashes.length)); for (const f of flashes) light(f.x, f.y + 3, 16, 150, f.c, many * Math.pow(1 - Math.max(0, f.t), 2));
   const pu = pulse ? [...image(pulse.x, pulse.y), pulse.t * 210, Math.pow(1 - pulse.t / 1.9, 1.2) * (pulse.thin ? .45 : 1)] : [0, 0, 0, 0]; if (pulse) light(pulse.x, pulse.y, 20, 60 + pu[2], [1, .74, .34], pu[3] * .55);
   if (L.length > 32) { L.sort((a, b) => Math.hypot(a[0] - mx, a[1] - my) - Math.hypot(b[0] - mx, b[1] - my)); L.length = 32; }
 
