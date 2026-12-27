@@ -78,8 +78,8 @@ void main(){
     vec4 c=texelFetch(sA,ivec2(vb.zw+t),0); if(c.a<.5)discard;
     if(mode==1.){ seen=.72+.26*texture(fog,home(vec2(gx,gy-50.))/map).r;   // a tree is seen whole or not at all; a centerpiece (seed>0) only opens a peephole
       float d=length((vec2(sx,sy)+cam-me+vec2(0,8))*vec2(.85,1.)); if(gy>me.y+2.&&(vd.y>0.?smoothstep(7.,22.,d):smoothstep(26.,60.,d))<bayer(gl_FragCoord.xy))discard; n=normalize(vec3((p.x+.5)/vb.x*1.6-.8,(p.y/vb.y-.45)*1.1,.7)); }
-    if(mode<1.5&&distance(vec2(gx,gy),me)>12.) for(int i=0;i<nf;i++){ vec2 k=floor(vec2(sx,sy)-F[i].xy); if(k.x<0.||k.y<0.||k.x>=F[i].z||k.y>=F[i].w)continue;      // whatever stands in front of a creature is thin where the creature is, so nothing strikes from behind a chimney; in its own row it stands in front
-      if(G[i].z<0.)k.x=F[i].z-1.-k.x; if(texelFetch(sA,ivec2(G[i].xy+k),0).a>.5&&(gy<G[i].w+9.||bayer(gl_FragCoord.xy)<.62))discard; }
+    if(mode<1.5&&distance(vec2(gx,gy),me)>12.) for(int i=0;i<nf;i++){ vec2 k=floor(vec2(sx,sy)-F[i].xy); if(gy<=G[i].w+2.||k.x<0.||k.y<0.||k.x>=F[i].z||k.y>=F[i].w)continue;      // whatever stands in front of a creature is thin where the creature is, so nothing strikes from behind a chimney
+      if(G[i].z<0.)k.x=F[i].z-1.-k.x; if(texelFetch(sA,ivec2(G[i].xy+k),0).a>.5&&bayer(gl_FragCoord.xy)<.62)discard; }
     if(mode==9.) seen=.02+.26*texture(fog,home(vec2(gx,gy-50.))/map).r;       // a creature is seen as well as the square it stands on, all of it
     if(mode==5.){ if(vd.y>0.&&vn(p*.33+vb.zw)*.55+h21(p+vb.zw)*.45<vd.y)discard; hgt=0.; n=vec3(0,0,1); gl_FragDepth=1.-(sy+200.)/span; }
     if(mode==6.) seen=.5;                                   // shines through what you have not read
