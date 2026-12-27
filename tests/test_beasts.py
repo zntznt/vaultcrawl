@@ -16,7 +16,7 @@ const src = ["kit.js", "art.js", "lands.js", "beasts.js", "alebrijes.js", "creat
   const names = {}, size = 2048; let area = 0; globalThis.atlas = { S: names, A: new Uint8Array(size * size * 4) };
   const make = (n, w, h, f) => { if (names[n]) throw Error("twice: " + n); if (!(w > 0 && h > 0)) throw Error("empty: " + n); names[n] = { u: 0, v: 0, w, h }; area += (w + 1) * (h + 1); f({ w, h, p() {}, r() {} }); };
   // the video card, as far as a creature is concerned: somewhere to put a picture, which must be inside the room kept for it
-  const kept = () => names.creatures, put = []; globalThis.tx = {}; globalThis.gl = { bindTexture() {}, pixelStorei() {}, texSubImage2D(t, l, x, y, w, h, f, k, d) { const a = kept(); if (x < a.u || y < a.v || x + w > a.u + a.w || y + h > a.v + a.h || d.length !== w * h * 4) throw Error("painted outside its place"); put.push(x + "," + y); } };
+  const kept = w => w === 94 ? names.wardens : names.creatures, put = []; globalThis.tx = {}; globalThis.gl = { bindTexture() {}, pixelStorei() {}, texSubImage2D(t, l, x, y, w, h, f, k, d) { const a = kept(w); if (x < a.u || y < a.v || x + w > a.u + a.w || y + h > a.v + a.h || d.length !== w * h * 4) throw Error("painted outside its place"); put.push(x + "," + y); } };
   for (const f of MORE.sprites) f(make); let now = 0, bad = 0; const drew = {}, seen = new Set();
   globalThis.spr = (s, x, y, o = {}) => { now++; if (typeof s === "string" && s !== "dot" && s !== "signlight" && !names[s]) throw Error("no sprite " + s); if (typeof s === "string") seen.add(s); for (const v of [x, y, o.z ?? 0, o.k ?? 1, ...(o.c || [])]) if (!Number.isFinite(v)) bad++; }; globalThis.glyph = (c, x, y, o) => spr({}, x, y, o);
   const poses = [{}, { mt: .5, step: 1 }, { mt: .5, step: 2 }, { wind: true, due: 1 }, { lt: .3 }, { open: 2 }, { asleep: true }, { flash: 1 }];
@@ -26,11 +26,11 @@ const src = ["kit.js", "art.js", "lands.js", "beasts.js", "alebrijes.js", "creat
     const s = Beasts.still({ ...base, ...who }); if (!(s.w > 4 && s.h > 4)) bad++; drew[who.arch + (who.small ? " small" : who.boss ? "!" : who.beast || who.side || "")] = looks.size; }
   // a crowd of every kind in every element: the places run out, and nobody is left holding a picture that has been painted over
   let clash = 0; const crowd = arches.flatMap((arch, i) => ["fire", "ice", "acid"].map((el, j) => ({ ...base, ...{ id: i * 3 + j, arch, score: [["lance", el]] } }))); put.length = 0;
-  for (let n = 0; n < 40; n++) { globalThis.time = n * .13; for (const f of MORE.each) f(); for (const w of crowd.slice(n, n + 12)) MORE.body(w, 100, 100, 0, () => {}); const live = Object.entries(names).filter(([k]) => k.startsWith("al|")).map(([, a]) => a.u + "," + a.v); if (new Set(live).size !== live.length || live.length > 140) clash++; if (put.length / 2 > 3 * (n + 1) + 2 * (n + 12)) clash++; }
+  for (let n = 0; n < 40; n++) { globalThis.time = n * .13; for (const f of MORE.each) f(); for (const w of crowd.slice(n, n + 12)) MORE.body(w, 100, 100, 0, () => {}); const live = Object.entries(names).filter(([k]) => k.startsWith("al|") && k.split("|")[1] !== HERE.biome).map(([, a]) => a.u + "," + a.v); if (new Set(live).size !== live.length || live.length > 140) clash++; if (put.length / 2 > 3 * (n + 1) + 2 * (n + 12)) clash++; }
   return { area, bad, clash, painted: put.length, looks: drew, most };
 }).toString().replace(/^\(\) =>/, "(() =>") + ")()";
 // the creatures are the same in every country, so they are looked at once
-for (const biome of JSON.parse(process.argv[3])) said[biome] = vm.runInContext(src, vm.createContext({ console, Math, performance, arches: Object.keys(said).length ? [] : arches, HERE: { biome }, S: { houses: [], rows: [""] }, LX: 0, calm: false, time: 0, seedOf: t => [...t].reduce((h, c) => h * 31 + c.charCodeAt(0) | 0, 7), EL: { fire: [1, 0, 0], ice: [0, 1, 1] }, ATLAS: 2048 }));
+for (const biome of JSON.parse(process.argv[3])) said[biome] = vm.runInContext(src, vm.createContext({ console, Math, performance, arches: Object.keys(said).length ? [] : arches, HERE: { biome }, S: { depths: true, houses: [], rows: [""] }, LX: 0, calm: false, time: 0, seedOf: t => [...t].reduce((h, c) => h * 31 + c.charCodeAt(0) | 0, 7), EL: { fire: [1, 0, 0], ice: [0, 1, 1] }, ATLAS: 2048 }));
 console.log(JSON.stringify(said));
 """
 
