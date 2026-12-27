@@ -26,6 +26,18 @@ class Toy:
         """The tiles nobody can walk onto. Walking into one calls `bump`."""
         return set()
 
+    def skirt(self, g) -> set:
+        """The tiles that carry you off when you step on them. A walk to somewhere else goes round them if it can."""
+        return set()
+
+    def slick(self, g) -> set:
+        """The tiles on which whatever is shoved goes on sliding."""
+        return set()
+
+    def strike(self, g) -> list:
+        """As `can`, but in a fight: only what would do somebody else harm right now."""
+        return []
+
     def bump(self, g, c, way) -> bool:
         """You walked into it, going `way`. True if that took your turn; you must then have spent it (`g.pass_turn()`)."""
         return False

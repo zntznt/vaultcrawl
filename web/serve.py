@@ -511,6 +511,7 @@ class Session:
                 out.append([k, "move", k, f"{w['say']}: does {w['hurt']}" + (f", but hits you for {w['me']}" if w["me"] else ""), not w["me"]])
             elif not awake and not ahead:
                 out.append([k, "move", k, f"{w['say']}: {RIGS[w['kind']][1]}", False])
+        out += [o for t in TOYS for o in t.strike(g)] if awake or ahead else []
         for k, words, gain, hot, _ in self.throws()[:1]:
             if (gain > 0 or hot) and awake and not (foes and not hot):
                 out.append(["z " + k, "toss", k, words, hot])
@@ -546,10 +547,11 @@ class Session:
             k, wide = next(k for k, v in DIRS.items() if v == d), getattr(up, "open", 0) > 0
             out.append([k, "move", k, f"Close in on {up.name.split(' of ')[0]}" + (": it is open" if wide else ""), wide])
         if not awake and not ahead:
-            out += [o for t in TOYS for o in t.can(g)]
+            near_ = self.nearby()                  # one walk is offered at a time
+            out += [o for t in TOYS for o in t.can(g) if o[1] != "goto" or not (near_ or any(q[1] == "goto" for q in out))]
             if p.hp < p.max_hp and g._on_surface() and me in g._town_tiles:
                 out.append(["Space", "wait", None, "Rest in the light: 3 life a turn", p.hp * 2 < p.max_hp])
-            if near_ := self.nearby():
+            if near_:
                 out.append(["g", "goto", list(near_[0]), near_[2], False])
             if can_forge := self.forgeable():
                 out.append(["f", "forge", None, f"Forge a sigil: it pays for {' or '.join(can_forge[:2])}" + (" and more" if len(can_forge) > 2 else ""), False])
@@ -695,7 +697,7 @@ class Session:
             return dict(arrived=True)
         land = g._realm
         g.try_move(*step)
-        return dict(arrived=(g.player.x, g.player.y) == goal or g._realm != land)
+        return dict(arrived=(g.player.x, g.player.y) == goal or g._realm != land or any(f["t"] == "ride" for f in g.fx))
 
     def do_explore(self, _):
         """One step toward whatever is still dark: the nearest held room, an open way down, or the way back."""
