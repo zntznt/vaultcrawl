@@ -1,6 +1,6 @@
 "use strict";
-// What the creatures look like. The kind of creature decides its build and how it holds itself. The country decides what it is made
-// of, what it has for a head, and what it holds. Its own number decides the rest. Words still come off it, one letter at a time.
+// What wardens, animals, Keepers and the small ones that are called for look like. The country decides what each is made of. The
+// creatures themselves are in creatures.js. Words still come off all of them, one letter at a time.
 const Beasts = {};
 {
 const dark = rgb("#0a0d16"), PIT = rgb("#07060c"), UP = -Math.PI / 2, TAU = Math.PI * 2, { sin, cos, abs, hypot, round, floor, max, min, PI } = Math;
@@ -202,103 +202,7 @@ const MORE_OF = {
     stone: (a, x, y, w, h, k = 0) => { a.ball(x, y + h * .1, w, h * .95, flat(CLAY, k)); a.r(x - w * .6, y - h * 1.05, w * 1.2, h * .35, flat(CLAY, .1 + k)); for (let i = 0; i < w * 1.7; i++) a.p(x - w * .85 + i, y + (i >> 1 & 1 ? 1 : -1), BANDAGE[4]); } },
 };
 for (const [n, m] of Object.entries(MORE_OF)) Object.assign(K[n], m);
-// ---------------------------------------------------------------- the builds. One for each kind the notes can turn into
-// Each is drawn in seven poses: i standing, s and t a step, w about to strike, h striking, o open and spent, z asleep. It answers with where
-// its heads go [x, y, size, lean, which], where the blow gathers (tip), and how it carries itself (fly, sway)
-const arm = (a, M, x, y, a1, l1, a2, l2, w, S) => { const e = go(x, y, a1, l1), h = go(...e, a2, l2); a.limb([[x, y], e, h], w, w * .75, M); a.ball(...h, w * .95 + .6, w * .95 + .6, S || M, .12); return h; };
-const leg = (a, k, hx, hy, fx, fy, w, bend = 2) => { a.limb([[hx, hy], mid([hx, hy], [fx, fy], bend), [fx, fy - 2]], w, w * .72, k.hard); k.foot(a, fx, fy, w); };
-const STEP = { s: 1, t: -1 }, D = { o: 1, z: 1 };
-const FORM = {
-  // bent over his board, with a pen as long as he is
-  scribe(a, k, q) { const d = q === "o" ? 6 : q === "z" ? 8 : q === "h" ? 2 : 0, st = STEP[q] || 0, H = { w: [-7, -33], h: [19, -17], o: [13, -5], z: [15, -13] }[q] || [15, -20], T = { w: UP - .75, h: .18, o: .06, z: UP + .5 }[q] ?? UP + .12 + st * .05;
-    a.hang = [-10, -28 + d]; a.limb([[-3, -23 + d], [-1, -15 + d * .7], [9, -14 + d * .5]], 2.6, 2, k.cloth, -.15);
-    a.gown(-2, -27 + d, 13, st * 1.5, -1, 25, k.cloth, { folds: 3, torn: 3, belly: 1.3 }); a.ball(-6, -26 + d, 10, 8.5, k.cloth, .04); a.gown(3, -26 + d, 6, 7, -9 + d * .5, 8, k.skin, { folds: 1, torn: 2, seed: 3 });
-    a.poly([[5, -13 + d * .6], [19, -17 + d * .6], [20, -14 + d * .6], [6, -10 + d * .6]], k.hard, .7); a.poly([[7, -15 + d * .6], [17, -18 + d * .6], [18, -16 + d * .6], [8, -13 + d * .6]], flat(V), .9);
-    const tip = k.tool(a, ...H, T, 32); a.limb([[-2, -24 + d], q === "w" ? [-10, -29] : mid([-2, -24 + d], H, 0, 4), H], 3, 2.2, k.cloth, .06); a.ball(...H, 2.6, 2.6, k.skin, .15); return { h: [[7, -27 + d, 7, D[q] ? .55 : q === "w" ? -.2 : 0]], tip }; },
-  // stands. Has always stood. A long shield, a longer spear
-  sentinel(a, k, q) { const d = q === "o" ? 9 : 0, st = STEP[q] || 0, S = { w: [-13, -37, .1], h: [6, -28, .05], o: [-11, -10, -.35] }[q] || [-10, -20, UP]; a.hang = [-3, -34 + d];
-    const [sx, sy, sa] = S, L = q === "w" || q === "h" ? 34 : q === "o" ? 26 : 38; const spear = () => { a.limb([go(sx, sy, sa + PI, q in { w: 1, h: 1 } ? 14 : 20), go(sx, sy, sa, L - 6)], 1, 1, flat(Wd, .1)); const n = sa + PI / 2; a.poly([go(...go(sx, sy, sa, L - 8), n, 3.4), go(sx, sy, sa, L + 4), go(...go(sx, sy, sa, L - 8), n, -3.4), go(sx, sy, sa, L - 11)], k.shine, (x, y) => .8); }, late = q === "w" || q === "h"; if (!late) spear();
-    if (q === "o") { a.limb([[-4, -10], [-11, -3], [-14, -2]], 3.4, 2.6, k.hard); a.limb([[4, -9], [10, -10], [9, -2]], 3.4, 2.4, k.hard); k.foot(a, 9, 0, 3); } else { leg(a, k, -4, -17, -5 - st * 4, 0, 3.2, 1); leg(a, k, 4, -17, 5 + st * 4, 0, 3.2, 1); }
-    a.poly([[-9, -38 + d], [9, -38 + d], [6, -16 + d], [-6, -16 + d]], k.hard, x => .72 - x * .025); a.gown(0, -22 + d, 13, st, -7 + d * .6, 15, k.cloth, { folds: 3, torn: 3, seed: 5 }); a.r(-7, -24 + d, 14, 2, k.shine); a.ball(-9, -36 + d, 5, 4.6, k.skin, .08); a.limb([[-10, -34 + d], [-13, -28 + d], [sx, sy]], 2.6, 2.2, k.skin); a.ball(9, -36 + d, 5, 4.6, k.skin, -.05);
-    if (late) { spear(); a.ball(sx, sy, 2.8, 2.8, k.skin, .15); } const [px, py] = { w: [17, -13], h: [2, -17], o: [16, -2], z: [10, -14] }[q] || [11, -17]; if (q === "o") a.poly([[3, -3], [22, -5], [25, -1], [5, 1]], k.skin, .5); else { a.poly([[px - 7, py - 16], [px + 7, py - 16], [px + 7, py + 7], [px, py + 15], [px - 7, py + 7]], k.shine, x => .75 - (x - px) * .03); a.poly([[px - 5, py - 14], [px + 5, py - 14], [px + 5, py + 6], [px, py + 12], [px - 5, py + 6]], k.skin, x => .72 - (x - px) * .04); a.lit(px - 1, py - 8, 2, 9, .8); a.lit(px - 3, py - 5, 6, 2, .8); }
-    return { h: [[1, -39 + d, 5, D[q] ? .4 : 0]], tip: go(sx, sy, sa, L) }; },
-  // his chest is a cage with something still in it, and he carries the key about
-  warden(a, k, q) { const d = q === "o" ? 7 : q === "z" ? 4 : 0, st = STEP[q] || 0, H = { w: [15, -46], h: [24, -14], o: [17, -4], z: [17, -8] }[q] || [19, -14 + st], T = { w: UP - .5, h: .35, o: .1, z: PI / 2 }[q] ?? PI / 2 - .25;
-    a.hang = [-6, -38 + d]; arm(a, k.cloth, -13, -33 + d, PI / 2 + .35, 11, PI / 2 - (q === "w" ? 1 : .1), 10, 4, k.skin); leg(a, k, -6, -12 + d * .5, -7 - st * 3, 0, 4, 1); leg(a, k, 6, -12 + d * .5, 7 + st * 3, 0, 4, 1);
-    a.ball(0, -23 + d, 13.5, 13, () => PIT); for (const x of [-1, 0, 1]) a.lit(x * 2 - 1, -25 + d + abs(x) * 2, 2, 3, x ? .5 : 1); for (let i = -2; i < 3; i++) a.limb([[i * 4.6, -34 + d + abs(i) * 1.6], [i * 6.2, -23 + d], [i * 4.6, -12 + d - abs(i)]], 1.2, 1.2, k.shine); a.limb([[-13, -22 + d], [0, -20 + d], [13, -22 + d]], 1.4, 1.4, k.shine); a.gown(0, -13 + d, 20, st, -4 + d * .4, 23, k.cloth, { folds: 4, torn: 3 });
-    a.limb([[-13, -34 + d], [0, -37 + d], [13, -34 + d]], 5, 5, k.cloth, .04); a.ball(-14, -34 + d, 7, 6.4, k.skin, .08); a.ball(14, -34 + d, 7, 6.4, k.skin, -.04);
-    const tip = go(...H, T, 21), n = T + PI / 2; pole(a, ...H, T, 20, k.shine, 1.6); a.poly([go(...go(...H, T, 13), n, 0), go(...go(...H, T, 13), n, 7), go(...go(...H, T, 16), n, 7), go(...go(...H, T, 16), n, 0)], k.shine, .6); a.poly([go(...go(...H, T, 18), n, 0), go(...go(...H, T, 18), n, 8), go(...go(...H, T, 21), n, 8), go(...go(...H, T, 21), n, 0)], k.shine, .7); { const c = go(...H, T, -5); a.ball(...c, 5.6, 5.6, k.shine); a.ball(...c, 3, 3, () => PIT); }
-    a.limb([[14, -32 + d], mid([14, -32 + d], H, 5, 1), H], 4.2, 3.4, k.cloth, .04); a.ball(...H, 3.6, 3.6, k.skin, .1); return { h: [[1, -36 + d, 7, D[q] ? .4 : 0]], tip, words: [0, -23 + d] }; },
-  // walks on its fists. Whatever it had for a head was an afterthought
-  colossus(a, k, q) { const d = { o: 12, z: 11, h: 5 }[q] || 0, st = STEP[q] || 0, fist = (x, y) => { a.ball(x, y, 8.5, 7.5, k.hard, .06); for (let i = -1; i < 3; i++) a.r(x - 5 + i * 3.4, y + 1, 2.4, 4.4, k.hard); };
-    const F = { w: [[-20, -60], [18, -62]], h: [[12, -6], [32, -6]], o: [[-26, -4], [27, -4]], z: [[-17, -6], [19, -6]] }[q] || [[-23 - st * 4, -7 - max(0, st) * 4], [24 + st * 4, -7 + min(0, st) * 4]], E = { w: [[-31, -45], [30, -46]], o: [[-30, -13], [31, -13]] }[q] || [[-31, -23 + d], [32, -23 + d]];
-    a.limb([[-19, -40 + d], E[0], F[0]], 7, 5.4, k.skin, -.16); fist(...F[0]); leg(a, k, -8, -14 + d * .6, -9, 0, 5.4, -2); leg(a, k, 7, -14 + d * .6, 8, 0, 5.4, 3); a.hang = [-9, -48 + d];
-    a.part(() => { a.ball(0, -30 + d, 21, 18, k.skin); a.ball(-15, -40 + d, 13, 11.5, k.skin, .05); a.ball(15, -40 + d, 13, 11.5, k.skin); }); a.gown(1, -22 + d, 24, 0, -8 + d * .5, 21, k.cloth, { folds: 3, torn: 4 }); a.r(-12, -24 + d, 25, 3, k.shine); for (const [x, y, l] of [[-9, -40, 9], [12, -36, 7]]) { a.line(x, y + d, x + 3, y + l * .5 + d, INK_[1]); a.line(x + 3, y + l * .5 + d, x + 1, y + l + d, INK_[1]); }
-    a.limb([[19, -39 + d], E[1], F[1]], 7.6, 5.8, k.skin, .04); fist(...F[1]); return { h: [[6, -34 + d, 7, D[q] ? .5 : q === "w" ? -.2 : 0]], tip: q === "w" ? [0, -66] : F[1] }; },
-  // three stones and a fourth on top. They are only standing near each other, and before a blow they come apart
-  golem(a, k, q) { const w = q === "w", o = q === "o", z = q === "z", st = STEP[q] || 0, g = w ? 4 : 0, d = o ? 9 : 0;
-    if (w) { a.lit(-9, -11, 18, 4, .9); a.lit(-5, -38, 13, 5, .9); a.lit(-20, -34, 42, 2, .6); }
-    k.stone(a, -8 - st * 2, -4 - max(0, st) * 2, 6.5, 4.6, -.08); k.stone(a, 8 + st * 2, -4 + min(0, st) * 2, 6.5, 4.6, -.08); const by = o ? -11 : -18 - g, hy = o ? -13 : z ? -30 : -34 - g * 3.2;
-    a.hang = [-8, by - 8]; k.stone(a, -1, by, 15.5, 10); for (const [x, y] of [[-9, -3], [3, 3], [8, -4]]) { a.line(x - 3, by + y - 2, x, by + y + 1, INK_[1]); a.line(x, by + y + 1, x + 4, by + y - 1, INK_[1]); } a.part(() => { for (let i = 0; i < 9; i++) a.ball(-13 + i * 3.4, by - 10 + hash(i, 5) * 2, 2.8, 2, k.cloth, .1); });
-    const hx = o ? 17 : z ? 1 : 2, r = o ? 0 : 0; k.stone(a, hx, hy, 10, 8, .08); a.r(hx - 6, hy - 2, 5, 4, () => PIT); a.r(hx + 2, hy - 2, 5, 4, () => PIT); a.lit(hx - 4, hy - 1, 2, 2); a.lit(hx + 4, hy - 1, 2, 2); a.r(hx - 4, hy + 4, 9, 2, () => PIT); a.part(() => { for (let i = 0; i < 5; i++) a.ball(hx - 8 + i * 3.6, hy - 7.6, 2.6, 1.6, k.cloth, .15); });
-    const A = { w: [[-23, -38], [24, -40]], h: [[-20, -20], [31, -14]], o: [[-24, -5], [4, -5]], z: [[-17, -10], [17, -10]] }[q] || [[-21, -16 - st], [21, -15 + st]]; for (const [x, y] of A) { { const b = x === A[0][0]; k.stone(a, x, y, b ? 6 : 8.5, b ? 7 : 9.5, b ? -.1 : .06); a.r(x - (b ? 5 : 7), y + 3, b ? 10 : 15, 2, k.shine); } } return { tip: w ? [0, by + 14] : A[1], still: 1 }; },
-  // some apparatus that got up. Three legs, one arm, and it is still running
-  construct(a, k, q) { const o = q === "o", z = q === "z", st = STEP[q] || 0, y = o ? -5 : z ? -9 : q === "w" ? -21 : -17, F = o ? [[-22, 0], [23, 0], [2, 2]] : [[-15 - st * 3, 0], [16 - st * 3, 0], [1 + st * 4, 2]];
-    for (const [x, fy] of F) { const h = [clamp(x * .5, -9, 9), y], e = [x * 1.08, (y + fy) / 2 - (o ? 7 : 3)]; a.limb([h, e, [x, fy - 1]], 1.7, 1.2, k.shine); a.ball(...e, 2.2, 2.2, k.shine, .15); k.foot(a, x, fy, 1.4); }
-    a.hang = [-13, y - 9]; a.move(0, y, () => k.box(a, 0)); a.r(-9, y, 18, 3, k.shine); const s = [12, y - 9], T = { w: [UP - .5, UP + .9], h: [-.2, .1], o: [1, 1.7], z: [1.2, 1.8] }[q] || [-.7, 1.2 + st * .2], e = go(...s, T[0], 10), h = go(...e, T[1], 10); a.limb([s, e, h], 1.6, 1.3, k.shine); a.ball(...e, 2.4, 2.4, k.shine, .1); for (const u of [-.6, .6]) a.limb([h, go(...h, T[1] + u, 5), go(...go(...h, T[1] + u, 5), T[1] - u * .6, 4)], 1.2, .7, k.shine, .1);
-    const n = { w: [-2, -30], o: [14, -13], z: [9, -24] }[q] || [5, -30], top = [-4, y - 21]; a.limb([top, [n[0] - 8, y - 17 + n[1] * .34], [n[0], y + n[1] - (o ? 2 : 0)]], 1.5, 1.5, k.shine); return { h: [[n[0] + 1, y + n[1] + (o ? 1 : 3), 5, D[q] ? .6 : 0]], tip: go(...h, T[1], 6) }; },
-  // all shoulder. It goes where it is looking, and then a good way past that
-  beast(a, k, q) { const d = { o: 8, z: 11 }[q] || 0, st = STEP[q] || 0, w = q === "w", h = q === "h", lie = q in D, legs = lie ? [] : w ? [[-18, 0, -4], [-10, 0, -3], [10, 0, 2], [17, 0, 3]] : h ? [[-22, 0, -4], [-15, 0, -2], [16, 0, 3], [23, -2, 3]] : [[-17 - st * 3, 0, -3], [-11 + st * 3, 0, -2], [8 - st * 3, 0, 2], [15 + st * 3, 0, 2]];
-    if (lie) for (const x of [-20, 16]) a.limb([[x * .7, -7], [x, -3], [x + 6, -2]], 4, 2.6, k.hard); legs.slice(0, 3).filter((_, i) => i !== 1).forEach(([x, y, b]) => leg(a, k, x * .8, -15, x, y, 4, b)); a.limb([[-19, -24 + d], [-25, -27 + d + st], [-28, -20 + d], [-27, -13 + d]], 1.8, 1, k.cloth); a.ball(-27, -12 + d, 2.6, 3.4, k.cloth, .1);
-    a.hang = [-9, -32 + d]; a.part(() => { a.ball(-9, -20 + d, 14, 11, k.skin); a.ball(6, -25 + d - (w ? 2 : 0), 15, 14, k.skin); }); a.part(() => { for (let i = 0; i < 12; i++) { const g = -2.9 + i * .22, [x, y] = go(6, -25 + d - (w ? 2 : 0), g, 12.5); k.mane(a, x, y, g, w ? 9 : 6 + hash(i, 3) * 2, i); } });
-    [legs[1], legs[3]].forEach(l => l && leg(a, k, l[0] * .85, -15, l[0], l[1], 4.4, l[2])); const X = { w: 18, h: 29, o: 23, z: 23 }[q] || 23, Y = { w: -13, h: -22, o: -5, z: -6 }[q] || -19 + st; a.limb([[10, -24 + d], [X - 3, Y - 2]], 9, 7.4, k.skin); a.ball(X, Y, 8, 7, k.skin, .04); a.ball(X + 6, Y + 3, 5, 4, k.hard, .1); a.p(X + 8, Y + 2, PIT); a.p(X + 9, Y + 4, PIT);
-    k.horns(a, X - 3, Y - 5, -1); k.horns(a, X + 1, Y - 5, 1); eye(a, X + 1, Y - 3, 2, 2); eye(a, X + 5, Y - 2, 2, 2); return { tip: [X + 9, Y - 12] }; },
-  // mostly ribs and a nose. It has been following you
-  hound(a, k, q) { const d = { o: 9, z: 12 }[q] || 0, st = STEP[q] || 0, w = q === "w", h = q === "h", lie = q in D, cy = -22 + d + (w ? 5 : 0), L = lie ? [] : w ? [[-17, 0, -6], [-11, 0, -5], [14, 0, 2], [20, 0, 3]] : h ? [[-26, -4, -4], [-21, -2, -4], [20, -9, 3], [25, -7, 3]] : st > 0 ? [[-20, 0, -4], [-7, 0, -5], [5, 0, 3], [18, -1, 4]] : st < 0 ? [[-11, 0, -6], [-16, 0, -4], [13, 0, 2], [8, -2, 4]] : [[-16, 0, -5], [-11, 0, -5], [9, 0, 1], [13, 0, 1]];
-    const lg = ([x, y, b], hx) => { a.limb([[hx, cy + 4], mid([hx, cy + 4], [x, y], b), [x, y - 1.5]], 2.4, 1.1, k.hard); k.foot(a, x, y, 1); }; if (lie) for (const x of [-13, 12]) a.limb([[x, -6], [x + 8, -2], [x + 14, -2]], 2.2, 1.3, k.hard); else { lg(L[0], -13); lg(L[2], 9); }
-    a.limb([[-15, cy - 2], [-23, cy - 5 + st * 2], [-28, cy - (w ? 14 : lie ? -6 : 9)], [-31, cy - (w ? 19 : lie ? -8 : 11)]], 1.7, .7, k.cloth); a.part(() => { a.ball(-12, cy, 7, 6, k.skin); a.limb([[-12, cy - 1], [0, cy - 1]], 5, 5, k.skin); a.ball(6, cy + .5, 9.5, 8, k.skin, .04); }); for (let i = 0; i < 4; i++) { const x = -1 + i * 3.4; a.line(x, cy - 5, x - 1.6, cy, INK_[2]); a.line(x - 1.6, cy, x, cy + 5, INK_[2]); };
-    if (!lie) { lg(L[1], -10); lg(L[3], 11); } const [X, Y] = { w: [17, -20], h: [27, -28], o: [21, -5], z: [17, -5] }[q] || [19, -31 + st]; a.limb([[9, cy - 2], mid([9, cy - 2], [X, Y], 1), [X - 1, Y]], 5, 3.6, k.skin); a.limb([[7, cy - 6], [13, cy - 7]], 3.6, 3, k.shine); for (let i = 0; i < 5; i++) k.mane(a, -14 + i * 4, cy - 4, UP, 3.4, i);
-    k.ears(a, X - 1, Y - 3, !(w || h || lie)); a.ball(X, Y, 5, 4.4, k.skin, .08); const op = w || h ? 3.4 : 0, [N, F] = k.snout; a.poly([[X + 1, Y - 3 - F * .6], [X + N, Y - 1 - op - F], [X + N, Y + 1 - op + F * .5], [X + 2, Y + 2]], k.skin, .75); a.poly([[X + 1, Y + 1.6], [X + N - 2, Y + 1.6 + op], [X + N - 3, Y + 3.4 + op + F], [X + 1, Y + 4 + F * .6]], k.skin, .4); if (op) for (let i = 0; i * 3 + 5 < N; i++) { a.p(X + 5 + i * 3, Y + 1 - op * i / 4, Bo[4]); a.p(X + 5 + i * 3, Y + 2 + op * i / 5, Bo[4]); } a.ball(X + N, Y - op - F * .4, 1.5, 1.4, () => PIT); eye(a, X + 1, Y - 2, 2, 2); return { tip: [X + 14, Y + 2] }; },
-  // passing through, and has been for years. Nothing under the coat
-  drifter(a, k, q) { const d = { o: 11, z: 9, h: 2 }[q] || 0, st = STEP[q] || 0, fl = q in D ? 0 : 5, lean = q === "h" ? 7 : q === "w" ? -4 : 2, y = -fl;
-    a.hang = [-5, y - 30 + d]; const B = { w: [-20, -40, 24, -47], h: [6, -30, 32, -24], o: [-20, -6, 14, -3], z: [-14, -16, 4, -30] }[q] || [-20, -37 + st, 10, -23]; if (q !== "w" && q !== "h") { a.limb([[B[2], B[3]], [B[0], B[1]]], .9, .9, flat(Wd, .15)); a.ball(B[0] - 1, B[1] + 5, 6.5, 6, k.skin); a.limb([[B[0] - 2, B[1] + 1], [B[0], B[1] - 3]], 1.2, 1.2, k.skin); }
-    a.gown(lean * .4, y - 32 + d, 11, -3 - st * 2, y - 1, 25, k.cloth, { folds: 4, torn: 9, belly: 1.2, seed: q === "s" ? 9 : 4 }); a.gown(lean * .4 + 1, y - 31 + d, 16, 1, y - 17 + d * .7, 20, k.skin, { folds: 3, torn: 4, seed: 6 });
-    let tip = [B[2], B[3]]; if (q === "w" || q === "h") tip = k.tool(a, ...(q === "w" ? [-9, y - 34, UP - .5, 26] : [17, y - 26, .1, 26])); const H = q === "w" ? [-9, y - 34] : q === "h" ? [17, y - 26] : q === "o" ? [12, -4] : [9, y - 22 + d]; a.limb([[lean * .4 - 1, y - 29 + d], mid([0, y - 28 + d], H, -2, 5), H], 2.8, 2, k.skin, -.05); a.ball(...H, 2.2, 2.2, flat(COAL, .2));
-    const hx = lean + (q in D ? 5 : 0), hy = y - 33 + d; a.ball(hx, hy - 2, 5.4, 5.4, () => PIT); eye(a, hx, hy - 3); eye(a, hx + 4, hy - 3); k.hat(a, hx, hy - 5, 13); return { tip, sway: 1.4, fly: 1 }; },
-  // a bell of cloth with rain in it. It hangs, and looks sorry
-  gloom(a, k, q) { const w = q === "w", o = q === "o" || q === "z", st = STEP[q] || 0, y = o ? -13 : w ? -36 : -28 - st, rx = w ? 15 : o ? 22 : 19, ry = w ? 20 : o ? 9 : 14, n = 7;
-    for (let i = 0; i < n; i++) { const x = (i / (n - 1) - .5) * rx * 1.7, l = o ? 9 : (14 + hash(i, 8) * 9) * (w ? .8 : 1), s = w ? x * 1.3 : x + st * 2, m = [x + (w ? x * .25 : sin(i * 2 + st) * 3), y + l * .5], e = [s, min(-2, y + l)]; a.limb([[x, y], m, e], 1.3, .8, k.cloth, .1); if (i & 1) a.move(e[0], e[1] + 3, () => k.bug(a, 0), .8); else a.ball(...e, 2, 2.4, k.shine); }
-    a.hang = [-2, y - ry + 3]; a.part(() => { for (let j = 0; j <= ry; j++) { const v = 1 - j / ry, W = rx * Math.sqrt(1 - v * v); for (let i = floor(-W); i < W; i++) { const u = i / rx, f = cos(u * 9) * .1 * (j / ry); a.p(i, y - ry + j, k.cloth(.82 - u * .3 - j / ry * .34 + f, i, y - ry + j | 0)); } } for (let i = floor(-rx); i < rx; i++) { const l = 3 + abs(sin(i * .5)) * 4; for (let j = 0; j < l; j++) a.p(i, y + j, k.cloth(.42 - i / rx * .2 - j * .03, i, y + j | 0)); } }); a.limb([[-rx, y - 1], [0, y + 1.4], [rx, y - 1]], 1.4, 1.4, k.shine);
-    const ey = y - ry * .45; for (const x of [-7, 5]) { a.ball(x + 1.5, ey, 3.8, w ? 5 : 3.4, () => PIT); a.lit(x + (w ? 0 : 1), ey - 1, w ? 3 : 2, w ? 4 : 2); if (!w) a.line(x - 2, ey - 3 + (x < 0 ? 1.5 : 0), x + 5, ey - 3 + (x < 0 ? 0 : 1.5), PIT); } return { tip: [0, y + 14], sway: 1.8, fly: 2 }; },
-  // six wings, a ring, and in the middle the thing it sees you with
-  seraph(a, k, q) { const st = STEP[q] || 0, y = q === "o" ? -20 : q === "z" ? -22 : -34, W = { w: [-1.25, -.95, -.6], h: [.1, .5, .9], o: [.75, 1.05, 1.3], z: [1.15, 1.35, 1.5] }[q] || [-.75 - st * .28, -.1 - st * .2, .55 - st * .1], L = q === "z" ? [17, 19, 20] : [28, 25, 20];
-    if (q !== "z") a.gown(0, y + 2, 11, 1 - st * 2, q === "o" ? -1 : -7, 5, k.cloth, { folds: 2, torn: 7, belly: .7 }); const fan = (s, g, l, i) => { for (let f = 4; f >= 0; f--) { const h = g + f * .13; k.wing(a, s * 4, y - 1 + i * 4, s > 0 ? h : PI - h, l * (1 - f * .11)); } }; [2, 0, 1].forEach(i => { fan(-1, W[i], L[i], i); fan(1, W[i], L[i], i); }); if (q === "z") a.gown(0, y + 6, 13, 0, -1, 18, k.skin, { folds: 4, torn: 3 });
-    const R = 12; for (let t = 0; t < TAU; t += .03) a.p(cos(t) * R, y - 15 + (q in D ? 9 : 0) + sin(t) * R * .34, Br[sin(t) > 0 ? 4 : 2], .5); a.ball(0, y - 3, 9.5, 9.5, k.skin, .1); a.ball(0, y - 3, 6.6, q in D ? 2.4 : 6.6, () => PIT); if (q === "o") a.lit(-3, y - 3, 7, 1); else if (q !== "z") { a.lit(-3, y - 6, 6, 6, .55); a.lit(-1, y - 5, 3, 4, 1); } for (let i = 0; i < 5; i++) a.limb([go(0, y - 3, UP - .8 + i * .4, 9), go(0, y - 3, UP - .8 + i * .4, 12)], .8, .5, k.shine); return { tip: [0, y - 3], fly: 3 }; },
-  // a light that something is carrying. You only ever see the light
-  wisp(a, k, q) { const o = q in D, y = o ? -4 : q === "w" ? -20 : -15 - (STEP[q] || 0); let f = 0; const st = STEP[q] || 0; if (!o) for (let i = 7; i > 0; i--) a.ball(sin(i * .9 + st) * i * .5 - i * 1.4, y + 1.5 + i * 1.5, 3.4 - i * .4, 2, () => INK_[2]);
-    a.move(0, y, () => { f = k.lamp(a); }, 1.12); f = y + f * 1.12; const F = q === "z" ? 0 : q === "o" ? 3 : q === "w" ? 15 : 10; for (let j = 0; j < F; j++) { const t = j / F, r = sin(Math.pow(1 - t, .7) * 2.9) * F * .3 + .4; for (let i = -r; i < r; i++) a.lit(i + sin(t * 5 + st) * t * 2, f - j, 1, 1, abs(i) < r * .5 && t < .55 ? 1 : .55); } if (F > 5) { a.p(-2, f - 3, PIT); a.p(1, f - 3, PIT); } return { tip: [0, f - 5], fly: 3, flame: f }; },
-  // three of them in the one robe. They have never agreed on a note
-  chorus(a, k, q) { const w = q === "w", d = { o: 9, z: 8 }[q] || 0, st = STEP[q] || 0, N = w ? [[-19, -48], [1, -57], [20, -47]] : q === "o" ? [[-17, -15], [3, -24], [19, -11]] : q === "z" ? [[-12, -26], [1, -31], [12, -25]] : [[-17, -34 + st * 2], [0, -45 - st * 2], [17, -35 + st * 2]];
-    a.hang = [-2, -26 + d]; for (const [i, [x, y]] of N.entries()) if (i !== 1) a.limb([[x * .35, -22 + d], mid([x * .4, -22 + d], [x, y], x * .12), [x, y]], 3.6, 2.4, k.skin, i ? -.05 : .05); a.limb([[0, -22 + d], [N[1][0] * .5 - 1, (N[1][1] - 22 + d) / 2], N[1]], 3.8, 2.6, k.skin);
-    a.gown(0, -29 + d, 20, st * 1.5, -1, 34, k.cloth, { folds: 6, torn: 4, belly: .8 }); a.limb([[-11, -27 + d], [0, -24 + d], [11, -27 + d]], 3.2, 3.2, k.skin); a.gown(0, -20 + d, 7, st, -3, 10, k.skin, { folds: 1, torn: 3, seed: 8 }); a.lit(-1, -16 + d, 2, 7, .6); return { h: N.map(([x, y], i) => [x, y + 2, 7, D[q] ? (i - 1) * .5 + .3 : w ? (i - 1) * .3 : 0, i]), tip: [0, N[1][1] - 14], sing: 1 }; },
-  // got up out of it and brought the lid
-  revenant(a, k, q) { const d = { o: 9, z: 6, h: 2 }[q] || 0, st = STEP[q] || 0, w = q === "w", h = q === "h", c = [-7, -26 + d * .6]; a.poly([[c[0] - 7, c[1] - 27], [c[0] + 6, c[1] - 27], [c[0] + 13, c[1] - 13], [c[0] + 7, c[1] + 24], [c[0] - 7, c[1] + 24], [c[0] - 13, c[1] - 13]], k.hard, (x, y) => .7 - (x - c[0]) * .02 - (y - c[1]) * .006); a.poly([[c[0] - 4, c[1] - 23], [c[0] + 4, c[1] - 23], [c[0] + 9, c[1] - 12], [c[0] + 4, c[1] + 20], [c[0] - 4, c[1] + 20], [c[0] - 9, c[1] - 12]], k.hard, .32); a.lit(c[0] - 1, c[1] - 20, 2, 5, .5); a.hang = [c[0] - 2, c[1] - 24];
-    leg(a, k, -2, -15 + d * .7, -5 - st * 4, 0, 2.3, 2); leg(a, k, 4, -15 + d * .7, 6 + st * 4, 0, 2.3, q === "o" ? 7 : 3); a.gown(1, -31 + d, 12, 1, -10 + d * .5, 13, k.skin, { folds: 1, torn: 5, belly: 2 }); for (let i = 0; i < 4; i++) { const y = -27 + d + i * 3.6; a.line(-3, y, 1, y + 1.4, INK_[1]); a.line(1, y + 1.4, 6, y, INK_[1]); }; a.gown(1, -15 + d, 12, 0, -5 + d * .4, 15, k.cloth, { folds: 3, torn: 5 });
-    const A = w ? [[-2.2, 11, -1.1, 12], [-1.2, 11, -.6, 12]] : h ? [[.2, 11, .1, 12], [-.1, 12, .2, 12]] : q === "o" ? [[1.3, 10, 1.5, 9], [1, 10, 1.4, 9]] : [[1.75, 12, .9 + st * .2, 12], [1.2, 12, .7 - st * .2, 12]]; let tip; A.forEach(([p, l, r, m], i) => { const [hx, hy] = arm(a, k.skin, i ? 7 : -3, -29 + d, p, l, r, m, 2.2); for (const u of [-.5, 0, .5]) a.limb([[hx, hy], go(hx, hy, r + u, 6)], .9, .5, flat(Bo, .15)); tip = go(hx, hy, r, 6); }); a.limb([[-5, -30 + d], [2, -32 + d], [8, -30 + d]], 3, 3, k.skin, .04); return { h: [[4, -32 + d, 7, D[q] ? .7 : .22]], tip }; },
-  // your own shadow would be this shape, if it had wanted to be
-  shade(a, k, q) { const o = q === "o", z = q === "z", w = q === "w", h = q === "h", st = STEP[q] || 0, top = o ? -20 : z ? -14 : -48, lean = h ? 9 : w ? -4 : 3; a.black(() => {
-      const S = [[-6 - st * 2, -1], [-4, top * .45], [lean, top + 6]]; a.limb(S, 9, 5.5, k.cloth, .1); for (let i = 0; i < 9; i++) a.limb([[-15 + i * 3.4, -3], [-17 + i * 3.6 - st, 1 + hash(i, 2) * 4]], 1.8, .6, k.cloth);
-      const A = w ? [[-19, top + 4, -13, top - 13], [16, top + 3, 13, top - 15]] : h ? [[14, top + 13, 29, -21], [18, top + 8, 33, -29]] : o || z ? [[-18, -8, -24, -2], [17, -9, 25, -2]] : [[-13, top + 21, -14 - st * 2, -9], [14, top + 21, 17 + st * 2, -10]]; A.forEach(([ex, ey, hx, hy], i) => { a.limb([[lean + (i ? 3 : -3), top + 9], [ex, ey], [hx, hy]], 2.4, 1.4, k.cloth, .06); const g = Math.atan2(hy - ey, hx - ex); for (const u of [-.55, -.18, .18, .55]) a.limb([[hx, hy], go(hx, hy, g + u, 10)], 1, .4, k.cloth, .1); });
-      a.hang = [lean - 4, top + 8]; }); const b = lean + 1; return { h: [[lean + (o || z ? 5 : 2), top + 7, 7, D[q] ? .7 : w ? -.15 : .15, , 1]], tip: w ? [0, top - 18] : [28, -24], sway: 1.2, ink: 1 }; },
-  // what is left when the sound has gone. Mostly it is a horn
-  echo(a, k, q) { const d = { o: 11, z: 9, h: 1 }[q] || 0, st = STEP[q] || 0, w = q === "w", r = 12; a.gown(0, -28 + d, 7, -1 - st, -1, 15, k.cloth, { folds: 3, torn: 6, belly: 1.8 }); a.gown(1, -29 + d, 9, 1, -17 + d * .6, 11, k.skin, { folds: 2, torn: 4, seed: 7 });
-    const A = w ? [[-9, -38, -3, -47], [10, -38, 9, -47]] : q === "h" ? [[-8, -30, -14, -36], [12, -30, 20, -31]] : D[q] ? [[-8, -12, -10, -3], [8, -12, 12, -3]] : [[-8, -21, -4, -13 + st], [9, -22, 9, -14 - st]]; for (const [ex, ey, hx, hy] of A) { a.limb([[ex < 0 ? -3 : 4, -26 + d], [ex, ey + d * .3], [hx, hy]], 1.7, 1.2, k.skin); a.ball(hx, hy, 1.9, 1.9, k.skin, .15); }
-    const nx = w ? -3 : 1; if (q !== "o") a.limb([[0, -28 + d], [nx, -34 + d]], 1.9, 1.6, k.skin); const [X, Y] = q === "o" ? [9, -5] : q === "z" ? [4, -17] : [nx, -33]; if (q === "o") a.limb([[2, -18], [6, -14], [9, -6]], 1.8, 1.6, k.skin); k.horn(a, X, Y, w ? r + 3 : r, 1); return { tip: [X + r * 1.5, Y - r * 1.3], ring: 1, sway: .8 }; },
-  // a great many legs, and each with its own opinion
-  myriad(a, k, q) { const o = q in D, w = q === "w", h = q === "h", st = STEP[q] || 0, n = 9, P = [], r = 5; for (let i = 0; i < n; i++) { const t = i / (n - 1), rise = w ? 38 : h ? 14 : o ? 3 : 25, x = -25 + t * (w ? 40 : h ? 58 : 45) - (w ? sin(t * 3) * -6 : 0), y = -7 - Math.pow(max(0, t - .25) / .75, w ? 1.1 : 1.5) * rise + sin(i * 1.4 + st * 1.6) * (o ? .6 : 1.6); P.push([x, y]); }
-    P.forEach(([x, y], i) => { if (y < -14 && !w && !h) { a.limb([[x + 2, y + 2], [x + 8, y + 3], [x + 10, y + 8]], 1, .6, k.hard); return; } const s = sin(i * 2.1 + st * 1.6) * 3; if (y < -14) a.limb([[x + 2, y], [x + 9, y - 3], [x + 14, y - (w ? 6 : -4)]], 1.1, .6, k.hard, .1); else for (const e of [-1, 1]) a.limb([[x, y], [x + s + e, y - 1], [x + s * 1.4 + e * 2, (o ? -1 : 1) + e]], 1.1, .6, k.hard, e * .08); });
-    P.forEach(([x, y], i) => { k.seg(a, x, y, r - (i < 2 ? 1.6 - i * .6 : 0), i); }); const [X, Y] = P[n - 1]; for (const s of [-1, 1]) a.limb([[X + 3, Y - 3], [X + 7, Y - 11 + s], [X + 13 + s * 2, Y - (w ? 17 : 12) + s * 2]], .8, .5, k.hard); return { h: [[X + 3, Y + 2, 5, D[q] ? .5 : w ? -.2 : 0]], tip: [X + 9, Y - 4] }; },
-};
+const D = { o: 1, z: 1 };
 // ---------------------------------------------------------------- the ones that were folded, not born. They are paper, and mean you no harm
 // each kind has three folds, and a country uses two of them, out of its own paper. f is which half of a step
 const PAPER = { archive: [V, HIDE], garden: [PETAL, GREEN], foundry: [R("#12222e", "#1f4458", "#3a7a8a", "#7ac0b8", "#e0f4d8"), Ru], marsh: [R("#14262a", "#28504e", "#58908a", "#a8d0b8", "#f0f8d8"), R("#4a2a34", "#9a5a5a", "#e0a888", "#fff0d8")], catacomb: [VIOLET.concat([[214, 200, 226]]), Bo], observatory: [SKYBLUE.concat([[206, 214, 246]]), TONE.star], spire: [R("#4a5a78", "#8a9cb8", "#c4d4e0", "#eef4f8", "#ffffff"), FROST], wastes: [RAG, BANDAGE] };
@@ -369,7 +273,7 @@ const BOSS = {
     hand(a, k) { a.ball(0, 0, 9, 8, k.cloth); a.limb([[4, -4], [15, -11], [24, -4]], 6, 1, k.cloth, .05); a.limb([[4, 4], [14, 8], [23, 1]], 4.4, .8, k.cloth, -.1); for (const x of [12, 16]) { a.p(x, -5, Bo[4]); a.p(x, 3, Bo[4]); } }, joint(a, k) { a.ball(0, 0, 4.6, 4.2, k.cloth); } },
 };
 // ---------------------------------------------------------------- cut out, and stuck in the atlas. Only what this country can send
-const CUT = {}, ANGLES = [-.3, 0, .3, .6], bent = g => ANGLES.reduce((b, v, i) => abs(v - g) < abs(ANGLES[b] - g) ? i : b, 1), KINDS = [...Object.keys(FORM), "swarm"];
+const CUT = {};
 const landOf = b => K[b] ? b : "observatory";
 function bake(make, biome) {
   const b = landOf(biome), k = K[b], at = WAYS_OF.indexOf(b);
@@ -377,8 +281,7 @@ function bake(make, biome) {
     make(c.s, w, h, g => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * a.w + x; if (!a.C[i]) continue; g.p(x - x0, y - y0, a.C[i], max(a.G[i], .15)); if (a.L[i]) { u0 = min(u0, x); u1 = max(u1, x); v0 = min(v0, y); v1 = max(v1, y); } } });    // it can be made out in the dark, just
     if (u1 >= u0) { c.lit = { s: "be" + n + "+", w: u1 - u0 + 1, h: v1 - v0 + 1, l: u0 - a.at[0], b: v1 + 1 - a.at[1] }; make(c.lit.s, c.lit.w, c.lit.h, g => { for (let y = v0; y <= v1; y++) for (let x = u0; x <= u1; x++) { const v = a.L[y * a.w + x] * 255; if (v) g.p(x - u0, y - v0, [v, v, v], 1); } }); } return c; };
   const one = (n, f, big) => { const a = big ? cel([1, 1], 180, 180, 90, 140) : cel(); const r = f(a); cut(n, a).is = r; };
-  for (const [n, form] of Object.entries(FORM)) for (const q of "istwhoz") { const a = cel(k.build), r = form(a, k, q), c = cut(n + q, a), [gx, gy] = k.build, fit = p => p && [p[0] * gx, p[1] * gy]; c.is = { ...r, h: (r.h || []).map(([x, y, ...z]) => [x * gx, y * gy, ...z]), tip: fit(r.tip), words: fit(r.words), hang: fit(a.hang) }; }
-  for (const ink of [0, 1]) for (const r of ink ? [7] : [4, 5, 7]) k.heads.forEach((f, i) => { const h = cel(); (ink ? h.black : f => f())(() => f(h, r)); ANGLES.forEach((g, j) => { if (r === 4 && j !== 1) return; const a = cel(); a.turn(h, g, 0, 0); cut("head" + (ink ? "ink" : r) + i + j, a); }); });
+  k.heads.forEach((f, i) => { const h = cel(), a = cel(); f(h, 4); a.turn(h, 0, 0, 0); cut("head" + i, a); });
   one("back", a => k.back(a, 0, 0)); for (const f of [0, 1]) one("bug" + f, a => k.bug(a, f));
   for (const [q, P] of [["i", [[-11, -2], [-4, -3], [2, -2], [8, -4]]], ["s", [[-8, -2], [-4, -9], [2, -9], [6, -3]]], ["o", [[-12, -1.5], [-3, -1.5], [3, -1.5], [10, -1.5]]]]) one("line" + q, a => { a.limb(P, 1.9, 2.4, k.skin, .1); k.foot(a, P[0][0], 0, 0); k.foot(a, P[3][0] - 2, 0, 0); return { h: [[P[3][0], P[3][1] - 1, 4, 0]], tip: [P[3][0] + 3, P[3][1] - 4] }; });
   for (const [n, l] of Object.entries(WILDLIFE)) for (const i of [0, 1]) for (const f of [0, 1]) one(n + i + f, a => l[(at + i) % 3](a, PAPER[b], f));
@@ -388,27 +291,15 @@ function bake(make, biome) {
 MORE.sprites.push(make => bake(make, HERE.biome));
 
 // ---------------------------------------------------------------- how it stands just now, and so which pieces go where
-const still = () => calm ? 1.7 : time, kindFor = arch => FORM[arch] || arch === "swarm" ? arch : KINDS[abs(seedOf(arch || "something")) % KINDS.length];      // a kind nobody has heard of is still somebody
+const still = () => calm ? 1.7 : time;
 const poseOf = w => w.asleep ? "z" : w.open > 0 ? "o" : w.lt < 1 ? "h" : w.flash > .5 && !w.wind ? "o" : w.wind ? "w" : w.mt < 1 ? (w.step & 1 ? "s" : "t") : "i";
 // pieces are [cut, x, y, {how}] from its feet, the furthest first. back: no rim. own: which way round it goes, whatever the creature does
 function pieces(w, q) {
-  const t = still() + w.seed * 40, out = [], pick = floor(w.seed * 997), breathe = q in D ? 0 : round(sin(t * 2.1) * .7);
+  const t = still() + w.seed * 40, pick = floor(w.seed * 997);
   if (w.boss) return warden(w, q, t);
   if (w.beast) { const c = CUT[w.beast + (pick & 1) + ((w.mt < 1 ? w.step : t * .7 | 0) & 1)]; return { out: [[c, 0, 0, {}]], tip: [0, -20], tall: 30, wide: 14 }; }
   if (w.side === "npc") { const c = CUT["keeper" + (Math.imul(seedOf(w.note || w.name), 0x9e3779b1) >>> 16) % KEEPER.length + (sin(t * 1.6) > 0 ? 1 : 0)]; return { out: [[c, 0, 0, {}]], tip: [0, -20], tall: c.h, wide: 12, is: c.is }; }
-  if (w.small) { const c = CUT["line" + (q === "o" || q === "z" ? "o" : q === "i" ? (sin(t * 3) > 0 ? "s" : "i") : q === "s" || q === "w" ? "s" : "i")], [x, y] = c.is.h[0]; return { out: [[c, 0, 0, {}], [CUT["head4" + pick % 3 + 1], x, y, {}]], tip: [x + 3, y - 6], tall: 18, wide: 9 }; }
-  const kind = kindFor(w.arch); if (kind === "swarm") return swarm(w, q, t);
-  const c = CUT[kind + q], is = c.is, fly = is.fly && !(q in D) ? round(sin(t * 1.7) * is.fly) - 1 : 0, sway = { sway: q in D ? 0 : is.sway || 0 };
-  if (is.hang && kind !== "shade" && (w.danger > 2 || pick % 5 < 2)) out.push([CUT.back, is.hang[0], is.hang[1] + fly, {}]); out.push([c, 0, fly, sway]);
-  is.h.forEach(([x, y, r, g = 0, which = 0], i) => out.push([CUT["head" + (is.ink ? "ink" : r) + (pick + (which || 0)) % 3 + bent(g)], x, y + fly + (is.sing && !(q in D) ? round(sin(t * 3 + i * 2) * 1.6) : breathe), { blink: 1 }]));
-  return { out, is, tip: [is.tip[0], is.tip[1] + fly], tall: (q in D ? c : CUT[kind + "i"]).h + (is.h.length ? 8 : 0), wide: min(26, CUT[kind + "i"].w * .4) };
-}
-// a crowd that has agreed to be one thing, and which thing depends on its mood
-function swarm(w, q, t) {
-  const n = max(3, Math.ceil(24 * w.hp / w.max)), out = []; for (let i = 0; i < n; i++) { const h = m => hash(i, m, w.id), g = i * 2.4 + t * (1.2 + h(1)) * (i & 1 ? 1 : -1), u = i / 24, bug = CUT["bug" + ((t * 9 + i | 0) & 1)]; let x, y;
-    if (q === "z") { x = (h(2) - .5) * 26 * (1 - u * .7); y = -u * 13; } else if (q === "o") { x = (h(2) - .5) * 58; y = (h(3) - .5) * 14 - 1; } else if (q === "w") { const a = u * TAU * 3 + t * 9, r = 3 + (1 - u) * 12; x = cos(a) * r; y = -8 - u * 50 + sin(a) * r * .3; } else if (q === "h") { x = -6 + u * 44; y = -12 - sin(u * PI) * 16 + (h(3) - .5) * 12; }
-    else { const r = 11 + h(4) * 9; x = cos(g) * r; y = -21 + sin(g * 1.3 + h(5) * 6) * 13; } out.push([q in D ? CUT.bug0 : bug, x, y, { own: h(6) > .5 ? 1 : -1, thin: 1 }]); }
-  out.sort((a, b) => a[2] - b[2]); return { out, tip: [0, q === "w" ? -62 : -24], tall: 44, wide: 20, eyes: q in D ? null : q === "w" ? [0, -30] : [0, -21] };
+  const c = CUT["line" + (q === "o" || q === "z" ? "o" : q === "i" ? (sin(t * 3) > 0 ? "s" : "i") : q === "s" || q === "w" ? "s" : "i")], [x, y] = c.is.h[0]; return { out: [[c, 0, 0, {}], [CUT["head" + pick % 3], x, y, {}]], tip: [x + 3, y - 6], tall: 18, wide: 9 };
 }
 const bez = (p, u) => { const v = 1 - u; return [0, 1].map(i => p[0][i] * v * v * v + 3 * p[1][i] * v * v * u + 3 * p[2][i] * v * u * u + p[3][i] * u * u * u); };
 function warden(w, q, t) {
@@ -424,22 +315,16 @@ function warden(w, q, t) {
 // ---- on the page
 const laid = (c, x, flip, face = flip) => x * face + (flip < 0 ? -c.l - c.w : c.l) + c.w / 2;
 MORE.body = (w, x0, y0, b, light) => {
-  const q = poseOf(w), t = still(), P = pieces(w, q), wound = q === "w" || w.wind && q !== "o" && q !== "z", soon = w.due === 1, ghost = !w.foe && w.side === "wild" && !w.beast, mild = w.beast || w.side === "npc";
+  const q = poseOf(w), t = still(), P = pieces(w, q), wound = q === "w" || w.wind && q !== "o" && q !== "z", soon = w.due === 1, mild = w.beast || w.side === "npc";
   const X = round(x0 + (wound && !calm ? sin(time * 71) * (soon ? 1.6 : .9) : 0) - w.face * w.flash * 2.4), Y = round(y0) + 1, Z = round(b); w.size = P.tall - 6;
   const hot = wound ? EL[w.score[0]?.[1]] || EL.fire : null, beat = calm ? .8 : .5 + .5 * sin(time * (soon ? 15 : 9)), tint = w.tint, own = w.seed * 5 % 1, rimK = hot ? .8 + beat * .8 : w.asleep ? 0 : mild ? (w.side === "companion" ? .5 : 0) : q === "o" ? .22 : .5, rim = hot || tint;
   const put = (c, x, y, how, o) => spr(c.s, X + laid(c, round(x), (how.own || 1) * w.face, w.face) + (o.dx || 0), Y, { flip: (how.own || 1) * w.face, sway: how.sway || 0, ...o, z: Z - round(y) - c.b + (o.dz || 0) });
-  if (ghost) { for (const [c, x, y, how] of P.out) put(c, x, y, how, { m: 6, seed: .5 + (calm ? 0 : .12 * sin(time * 1.3)), c: tint, k: .55 }); }
-  else {
+  {
     // the light round it is its element. When it is about to strike there is a good deal more of it
-    if (rimK) for (const [c, x, y, how] of P.out) for (const [dx, dz] of how.thin ? [[1, 0], [-1, 0]] : wound ? [[2, 0], [-2, 0], [0, 2], [0, -1], [1, 1], [-1, 1]] : [[1, 0], [-1, 0], [0, 1]]) put(c, x, y, how, { m: 6, seed: .999, c: rim, k: rimK, dx, dz });
-    if (P.is?.ring && !w.asleep) for (const d of wound ? [1] : [2, 1]) for (const [c, x, y, how] of P.out) put(c, x, y, how, { m: 6, seed: .42 - d * .12, c: tint, k: .5, dx: -w.face * d * (5 + (wound ? 3 : 0)) });       // an echo is there more than once
+    if (rimK) for (const [c, x, y, how] of P.out) for (const [dx, dz] of wound ? [[2, 0], [-2, 0], [0, 2], [0, -1], [1, 1], [-1, 1]] : [[1, 0], [-1, 0], [0, 1]]) put(c, x, y, how, { m: 6, seed: .999, c: rim, k: rimK, dx, dz });
     const wear = w.asleep ? .6 : q === "o" && w.open > 0 ? .74 : 1, shade = [wear * (.94 + own * .12), wear, wear * (1.06 - own * .12)], shut = !calm && (time * .23 + w.seed * 7) % 1 < .03;
     for (const [c, x, y, how] of P.out) { put(c, x, y, how, { flash: w.flash, c: shade, k: hot ? 1.5 : 1 }); if (c.lit && !w.asleep && !(how.blink && shut)) { const l = c.lit, f = how.own ? how.own * w.face : w.face; spr(l.s, X + laid(l, round(x), f, w.face), Y, { flip: f, sway: how.sway || 0, z: Z - round(y) - l.b, flash: w.flash, c: hot ? hot.map(v => v * (.8 + beat * .5)) : tint, k: q === "o" ? .35 : hot ? 1.8 : 1.1 }); } } }
   const f = w.face, dot = (x, y, s, c, k) => spr({ w: s, h: s }, X + x * f, Y, { m: 3, z: Z - y, c, k });
-  if (P.eyes && !w.asleep) { dot(P.eyes[0], P.eyes[1], 13, [.05, .04, .09], 1); for (const d of [-3, 3]) spr("dot", X + d, Y, { w: 1, h: 1, m: 6, z: Z - P.eyes[1] + 5, c: hot || tint, k: 2.4 }); }
-  if (P.is?.flame !== undefined && q !== "z") for (let i = 0; i < 6; i++) { const u = (t * (1.3 + hash(i, 3)) + hash(i, 4)) % 1; dot(sin(u * 6 + i) * 3, P.tip[1] + 4 - u * (wound ? 26 : 15), 6 - u * 4, hot || tint, (q === "o" ? .4 : 1.3) * (1 - u)); }
-  if (P.is?.ring && !(q in D)) for (let r = 0; r < 2; r++) { const u = (t * (wound ? 1.7 : .55) + r / 2) % 1; for (let i = 0; i < 9; i++) { const g = (i / 8 - .5) * 1.9; dot(P.tip[0] - 4 + cos(g) * u * 26, P.tip[1] + 7 + sin(g) * u * 26, 2, hot || tint, (1 - u) * 1.1); } }
-  if (P.is?.lamp) light(X + P.is.lamp[0] * f, Y + 4, -P.is.lamp[1], 100, [1, .72, .36], .8); if (P.is?.steam) for (let i = 0; i < 4; i++) { const u = (t * .4 + i / 4) % 1; dot(P.is.steam[0] + sin(u * 6) * 2, P.is.steam[1] - u * 14, 2 + u * 3, [.7, .7, .75], .5 * (1 - u)); }
   if (P.boss) around(w, P, q, t, dot, put, hot || tint, light, X, Y);
   if (mild) { if (w.side === "companion") { light(x0, y0 + 4, 14, 80, [1, .74, .36], .5); spr("signlight", X, Y, { m: 6, z: Z + 32 + (calm ? 0 : sin(time * 2)), c: [1, .74, .36], k: .8 }); } else if (w.side === "npc") light(x0, y0 + 6, 26, 90, [1, .8, .5], .42); return true; }
   // before a blow, everything about it runs to one place
@@ -469,5 +354,5 @@ Beasts.still = w => { const { out } = pieces({ ...w, mt: 1, lt: 9, flash: 0, win
   const x0 = min(...all.map(q => q[2])), y0 = min(...all.map(q => q[3])), W = max(...all.map(q => q[2] + q[0].w)) - x0, H = max(...all.map(q => q[3] + q[0].h)) - y0, px = Array(W * H).fill(null), hi = new Uint8Array(W * H);
   for (const [s, lit, x, y, flip] of all) { const a = atlas.S[s.s]; for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) { const k = ((a.v + j) * ATLAS + a.u + (flip < 0 ? s.w - 1 - i : i)) * 4; if (!atlas.A[k + 3]) continue; const o = (y - y0 + j) * W + x - x0 + i; px[o] = [atlas.A[k], atlas.A[k + 1], atlas.A[k + 2]]; hi[o] = lit; } }
   return { w: W, h: H, px, hi }; };
-Beasts.kinds = KINDS; Beasts.lands = WAYS_OF; Beasts.bake = bake;
+Beasts.lands = WAYS_OF; Beasts.bake = bake;
 }

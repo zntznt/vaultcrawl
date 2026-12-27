@@ -252,7 +252,9 @@ is loaded, ice stops whoever is near and acid goes on burning. `a` picks a cryst
 country's machine beside you for 4 matter. Each of the eight kinds of country looks its own way
 (`web/lands.js`), bends one rule of the ground, and has a machine standing in it that you work by walking into it
 (`web/places.py`). Every kind of creature has a figure of its own
-(`web/figures.py`), and a warden's fill the whole room. The page shows exactly what will happen, says what you
+(`web/figures.py`), and a warden's fill the whole room. Each kind also has a body of its own (`web/creatures.js`,
+`web/alebrijes.js`): cut paper, after the alebrijes of Mexico City's cartonería (Pedro Linares and his family) and
+of the Oaxaca carvers, whose tradition it is. The coat's color is the element of the attack, its pattern the shape. The page shows exactly what will happen, says what you
 can do from where you stand and what it would do (`web/hud.js`, drawn as things on your desk by `web/desk.js`), and no foe may
 do anything that leaves you without a way through. At first that way is always a walk. Once you have lit a few rooms the strong
 ones may tie a **knot**, ground you cannot walk out of, but only where the game has worked out that something you hold, or something
