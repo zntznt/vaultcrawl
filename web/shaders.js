@@ -136,7 +136,7 @@ void main(){
 // ---- light, shadow, memory
 GLSL.light = GLSL.head + `
 #define NL 32
-uniform sampler2D A,N,E,sdf,fog,held; uniform vec2 cam,res,map,me,ptr; uniform float time,mute,flash; uniform vec4 pulse,sky; uniform vec3 air,shaft;
+uniform sampler2D A,N,E,sdf,fog,held; uniform vec2 cam,res,map,me,ptr; uniform float time,mute,flash,paint; uniform vec4 pulse,sky; uniform vec3 air,shaft;
 uniform vec4 L[NL]; uniform vec3 C[NL]; uniform vec4 B[10]; uniform int nl,nb; out vec4 o;
 const float PAD=48.;
 float sd(vec2 p){return texture(sdf,home(p)/map).r*127.5;}
@@ -186,6 +186,9 @@ void main(){
   // a room whose words were taken is cold and nearly mute; one that has them back keeps its own fire
   float hd=texture(held,home(P)/map).r, dusk=smoothstep(.45,.08,hd), dawn=smoothstep(.56,.95,hd);
   c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(.50,.58,.82),dusk*.72)*(1.-.45*dusk); c+=alb*vec3(.80,.56,.20)*.46*dawn*(.92+.08*sin(time*1.3+P.x*.02));
+  // a painted country already has its light in it. In sight it is itself, warmest where somebody has a lamp; a room nobody has lit is at dusk
+  if(paint>.5&&!acid&&!water){ vec3 base=pow(a.rgb,vec3(2.1)); c=base*mix(vec3(.66,.64,.62),vec3(.25,.28,.52),dusk)*(.84+.16*moon)+base*min(lit,vec3(1.2))*vec3(.34,.29,.22)+base*dawn*vec3(.12,.08,.02); }
+  if(paint>.5&&water){ float w=vn(P*vec2(.07,.16)+vec2(time*.22,-time*.12)),r=smoothstep(.035,.0,abs(w-.5)); c=mix(vec3(.035,.115,.165),vec3(.07,.21,.24),vn(P*.05))*(1.-.35*dusk)+vec3(.30,.44,.42)*r*.45+min(lit,vec3(1.2))*vec3(.05,.06,.05); }
   c+=e.rgb*1.5;
   // the notes: cut in the floor, legible only by a light somebody carries
   if(e.a>.5){ float dm=distance(P,me), dp=distance(P,ptr), rd=smoothstep(104.,26.,dm)*shade(P,me,8.,999.)+smoothstep(62.,8.,dp)*.8*vis;
@@ -196,7 +199,7 @@ void main(){
   float thick=haze*.17+rain*.10+cold*.05, m=smoothstep(.46-thick,.86-thick*.6,fbm(P*.011+vec2(time*.035,time*.012))*.75+fbm(P*.035-vec2(time*.06,0.))*.35)*smoothstep(30.,0.,h*(1.-.7*haze));
   c+=m*(vec3(.030,.052,.075)*air+lit*.10);
   if(haze>.01){ float hz=m*haze; c=mix(c,vec3(.070,.088,.018)*(1.+lit*1.9),hz*(.34+.34*fbm(P*.021-vec2(time*.05,time*.03)))); c=mix(c,c*vec3(.98,1.02,.86),haze*.7); }
-  if(sky.w>.01){ float q=dot(P-vec2(0.,h*1.2),vec2(.80,-.60)),bm=smoothstep(.54,.80,vn(vec2(q/31.,time*.05))*.72+vn(vec2(q/11.+9.,time*.08))*.34)*open*sky.w; c+=bm*(vec3(.17,.125,.05)*(.5+.8*vn(P*.03+time*.1))+alb*vec3(1.25,.95,.45)*(moon*.7+.1)); } c+=halo*(.65+m*.8);
+  if(sky.w>.01){ float q=dot(P-vec2(0.,h*1.2),vec2(.80,-.60)),bm=smoothstep(.54,.80,vn(vec2(q/31.,time*.05))*.72+vn(vec2(q/11.+9.,time*.08))*.34)*open*sky.w; c+=bm*(1.-.8*paint)*(vec3(.17,.125,.05)*(.5+.8*vn(P*.03+time*.1))+alb*vec3(1.25,.95,.45)*(moon*.7+.1)); } c+=halo*(.65+m*.8);
   if(shaft.z>0.){ vec2 v=scr-shaft.xy; v.y*=-1.; float w=15.+v.y*.10,b=(1.-pow(abs(v.x+sin(v.y*.05)*1.5)/w,2.)); if(b>0.&&v.y>-16.) c+=vec3(1.,.90,.66)*b*(.45+.55*vn(vec2(v.x*.35+9.,time*.3)))*smoothstep(150.,20.,v.y)*smoothstep(-16.,2.,v.y)*shaft.z; }
   if(a.a<.1) c=alb*(lit*1.7+vec3(.05,.07,.12))+e.rgb*1.6;     // the well keeps its own dark
   // what you remember is only a drawing of itself
@@ -204,7 +207,8 @@ void main(){
   float hx=texelFetch(N,ip+ivec2(1,0),0).b, hy=texelFetch(N,ip+ivec2(0,1),0).b; float ln=step(.13,abs(hx-nn.b)+abs(hy-nn.b));
   vec3 mem=vec3(.045,.066,.10)*(.25+g*1.3)+vec3(.15,.13,.09)*ln*.55;
   float veil=fbm(P*.02+time*.02); vec3 dark=vec3(.007,.011,.019)*(.5+veil);
-  vec3 un=mix(dark+mem*.34+vec3(.07,.055,.03)*ln*.5,mem,known); un+=vec3(.42,.23,.07)*dawn*(.22+g)*(.35+.65*known); c=mix(un,c,vis);
+  vec3 un=mix(dark+mem*.34+vec3(.07,.055,.03)*ln*.5,mem,known); un+=vec3(.42,.23,.07)*dawn*(.22+g)*(.35+.65*known); vec3 seenC=c; c=mix(un,c,vis);
+  if(paint>.5){ vec3 base=pow(a.rgb,vec3(1.9)); un=mix(vec3(.012,.010,.030)+base*.012,base*vec3(.15,.16,.32),known); c=mix(un,seenC,vis); }
   if(nn.a<.7&&nn.a>.3) c=mix(c,max(c,e.rgb*.75),1.-vis);
   o=vec4(c,1);
 }`;

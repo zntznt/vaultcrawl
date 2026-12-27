@@ -4,6 +4,7 @@ const S = window.FIRST.realm, $ = id => document.getElementById(id);
 let st = window.FIRST.state;                      // the last thing the engine said
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+const PAINTLY = TILES[S.regions[S.land].biome]?.painted ? 1 : 0;
 // ================================================================ the map, at twice the game's grain
 // Walls thin to one tile and rooms open up. A game tile (x, y) is drawn around tile (2x, 2y).
 const CW = S.rows[0].length, CH = S.rows.length, M = { W: CW * 2, H: CH * 2 };
@@ -119,7 +120,8 @@ const vis = new Float32Array(M.W * M.H), known = new Float32Array(M.W * M.H), se
 // the outermost tiles show what the far side shows
 const rim = (a, w, h, deep, n = 1) => { if (!S.loop) return; const lx = w - deep * 2, ly = h - deep * 2; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (y >= deep && y < h - deep && x === deep) x = w - deep; const k = (round1(y, deep, ly) * w + round1(x, deep, lx)) * n, o = (y * w + x) * n; for (let i = 0; i < n; i++) a[o + i] = a[k + i]; } };
 const lit = (x, y) => under(x, y).every(([a, b]) => a < CW && b < CH ? cells[b * CW + a] : 1);
-function sight() { cells.fill(0); let R = 2; for (const c of st.vis) { cells[c] = 1; R = Math.max(R, Math.abs(nigh(c % CW - st.me.x, LX / T / 2)), Math.abs(nigh((c / CW | 0) - st.me.y, LY / T / 2))); } R = R * 2 + 1.5; rim(cells, CW, CH, 1);
+function sight() { cells.fill(0); let R = 2; for (const c of st.vis) { cells[c] = 1; R = Math.max(R, Math.abs(nigh(c % CW - st.me.x, LX / T / 2)), Math.abs(nigh((c / CW | 0) - st.me.y, LY / T / 2))); } if (PAINTLY) for (const c of st.vis) for (const o of [-CW - 1, -CW, 1 - CW, -1, 1, CW - 1, CW, CW + 1]) if (!cells[c + o] && rock((c + o) % CW, (c + o) / CW | 0)) cells[c + o] = 1;   // what stops the eye is seen too
+  R = R * 2 + 1.5; rim(cells, CW, CH, 1);
   for (let y = 0; y < M.H; y++) for (let x = 0; x < M.W; x++) seen[idx(x, y)] = lit(x, y) ? clamp((R * 1.12 - Math.hypot(nigh(x - me.x, LX / T), nigh(y - me.y, LY / T))) / 4) : 0;
   for (const a of st.actors) if (a.wind) for (let j = -3; j < 3; j++) for (let i = -2; i < 3; i++) { const x = a.x * 2 + i, y = a.y * 2 + j; if (inMap(x, y) && lit(x, y)) seen[idx(x, y)] = 1; } }   // whoever is about to strike cannot hide in the dark
 const spill = new Float32Array(CW * CH * 4), spillTo = new Float32Array(CW * CH * 4), spillTex = new Uint8Array(CW * CH * 4), SPILL = { acid: 0, wet: 1, ice: 2, charged: 3 }; let fires = [], pyres = [], holy = [], ooze = [];
@@ -371,7 +373,7 @@ gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, buf.byteLen
 
 let RW, RH, px, G = {};
 const target = (...t) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); t.forEach((x, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, x, 0)); gl.drawBuffers(t.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); return f; };
-function size() { const dpr = devicePixelRatio || 1, w = Math.max(320, innerWidth * dpr | 0), h = Math.max(240, innerHeight * dpr | 0); const z = far ? Math.max(1, Math.min(w / PW, h / (PH + PAD)) | 0) : Math.max(1, Math.round(h / 312)); if (cv.width === w && cv.height === h && z === px && G.g) return; cv.width = w; cv.height = h; px = z; RW = Math.ceil(w / px) + 2; RH = Math.ceil(h / px) + 2;
+function size() { const dpr = devicePixelRatio || 1, w = Math.max(320, innerWidth * dpr | 0), h = Math.max(240, innerHeight * dpr | 0); const z = far ? Math.max(1, Math.min(w / PW, h / (PH + PAD)) | 0) : Math.max(1, Math.round(h / (PAINTLY ? 400 : 312))); if (cv.width === w && cv.height === h && z === px && G.g) return; cv.width = w; cv.height = h; px = z; RW = Math.ceil(w / px) + 2; RH = Math.ceil(h / px) + 2;
   for (const k in G) k === k.toUpperCase() || k.startsWith("t") ? gl.deleteTexture(G[k]) : k === "z" ? gl.deleteRenderbuffer(G[k]) : gl.deleteFramebuffer(G[k]);
   const I = hdr ? gl.RGBA16F : gl.RGBA8, Y = hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, t = (a, b) => texture(a, b, null, I, gl.RGBA, Y, gl.LINEAR), w2 = RW >> 1, h2 = RH >> 1, w4 = RW >> 2, h4 = RH >> 2;
   G = { A: texture(RW, RH, null), N: texture(RW, RH, null), E: texture(RW, RH, null), tl: t(RW, RH), t1: t(w2, h2), t2: t(w2, h2), t3: t(w4, h4), t4: t(w4, h4) };
@@ -385,7 +387,8 @@ const toWorld = () => { const d = devicePixelRatio || 1; return [mouse.x * d / p
 function spr(s, x, y, o = {}) { const a = typeof s === "string" ? atlas.S[s] : s, w = o.w || a.w, h = o.h || a.h, z = o.z || 0; if (!LX || far) return sprite(a, w, h, x, y, o);
   for (let Y = round1(y, camI[1] - PAD - 4 + z, LY); Y + PAD - h - z <= camI[1] + RH; Y += LY) for (let X = round1(x, camI[0] - w, LX); X - w <= camI[0] + RW; X += LX) sprite(a, w, h, X, Y, o); }
 function sprite(a, w, h, x, y, o) { if (ni >= MAXI || x + w < camI[0] || x - w > camI[0] + RW || y + PAD - (o.z || 0) < camI[1] - 4 || y + PAD - h - (o.z || 0) > camI[1] + RH) return;
-  const c = o.c || [1, 1, 1], i = ni++ * 16; buf[i] = x; buf[i + 1] = y + PAD; buf[i + 2] = o.z || 0; buf[i + 3] = o.m || 0; buf[i + 4] = w; buf[i + 5] = h; buf[i + 6] = a.u || 0; buf[i + 7] = a.v || 0; buf[i + 8] = c[0]; buf[i + 9] = c[1]; buf[i + 10] = c[2]; buf[i + 11] = o.k ?? 1; buf[i + 12] = o.sway || 0; buf[i + 13] = o.seed || 0; buf[i + 14] = o.flash || 0; buf[i + 15] = o.flip || 1; }
+  let c = o.c || [1, 1, 1]; const i = ni++ * 16; if (PAINTLY && !(o.m > 1 && o.m !== 5)) c = c[0] + c[1] + c[2] < 1.5 ? c.map(v => v * .6 + .46) : c.map(v => v * 1.14);   // paint has no black in it, not even where nobody has lit a lamp
+  buf[i] = x; buf[i + 1] = y + PAD; buf[i + 2] = o.z || 0; buf[i + 3] = o.m || 0; buf[i + 4] = w; buf[i + 5] = h; buf[i + 6] = a.u || 0; buf[i + 7] = a.v || 0; buf[i + 8] = c[0]; buf[i + 9] = c[1]; buf[i + 10] = c[2]; buf[i + 11] = o.k ?? 1; buf[i + 12] = o.sway || 0; buf[i + 13] = o.seed || 0; buf[i + 14] = o.flash || 0; buf[i + 15] = o.flip || 1; }
 const glyph = (code, x, y, o) => spr("ch" + (code > 32 && code - 32 < FONT.length ? code - 32 : 10), x, y, o);
 const bind = (pr, m) => { gl.useProgram(pr.p); Object.entries(m).forEach(([n, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(pr.u[n], i); }); };
 
@@ -459,7 +462,7 @@ function draw(dt) {
   gl.bindVertexArray(vai); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf, 0, ni * 16); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, ni);
   // ---- light
   gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(vao); gl.bindTexture(gl.TEXTURE_2D, tx.fog); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, M.W, M.H, gl.RGBA, gl.UNSIGNED_BYTE, fogTex);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, G.l); bind(P.light, { A: G.A, N: G.N, E: G.E, sdf: tx.sdf, fog: tx.fog, held: tx.held }); u = P.light.u;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, G.l); bind(P.light, { A: G.A, N: G.N, E: G.E, sdf: tx.sdf, fog: tx.fog, held: tx.held }); u = P.light.u; gl.uniform1f(u.paint, PAINTLY);
   gl.uniform2f(u.cam, ...camI); gl.uniform2f(u.map, PW, PH); gl.uniform2f(u.me, mx, my); gl.uniform2f(u.ptr, ...ptr); gl.uniform1f(u.time, time); gl.uniform1f(u.mute, S.depths ? 1 : 0); gl.uniform4f(u.pulse, ...pu); gl.uniform4f(u.sky, sky.rain, sky.snow, sky.haze, sky.gold); gl.uniform3f(u.air, ...sky.air); gl.uniform1f(u.flash, glare); gl.uniform3f(u.shaft, ...image(shaft[0], shaft[1]), shaft[2]); gl.uniform4f(u.lap, ...W);
   const l4 = new Float32Array(128), l3 = new Float32Array(96), b4 = new Float32Array(40); L.forEach((q, i) => { l4.set(q.slice(0, 4), i * 4); l3.set(q.slice(4), i * 3); }); bodies.slice(-10).forEach((q, i) => b4.set(q, i * 4));
   gl.uniform4fv(u.L, l4); gl.uniform3fv(u.C, l3); gl.uniform4fv(u.B, b4); gl.uniform1i(u.nl, L.length); gl.uniform1i(u.nb, Math.min(10, bodies.length)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
