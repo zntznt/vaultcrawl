@@ -9,6 +9,7 @@ const MORE = {
   things: {},         // kind: [sprite, name, what to do, glow]      as THING in game.js
   acts: {},           // kind: (fx, at) => void         something that happened, acted out. Put before ACT in game.js
   toys: {},           // name: (data, light) => void    what web/toys/ sends as state().toys[name], drawn every frame
+  trades: {},         // archetype: { pose(w, q) => state, draw(w, x, y, light) }  what a kind is known for; w.trade is what web/trades/ sends
   each: [],           // (light) => void                anything else, every frame, after the things on the ground
   tips: [],           // (cx, cy) => [title, words]     what is under the pointer, by game tile. Asked first
   help: [],           // () => [keys, name, words]      rows for the page behind the question mark

@@ -307,7 +307,8 @@ class Session:
                     lord=not a.is_boss and self.game.holders.get(a.source) is a, calling=getattr(a, "calling", 0),
                     calls=self.game._title(a.called.source) if getattr(a, "calling", 0) else "",
                     bound=tag(a.bound) if getattr(a, "bound", None) else 0, title=self.game._title(a.source), chain=getattr(a, "chain", 0),
-                    lent=ELEMENTS[self.game.lent(a, a.score[0][1])] if getattr(a, "bound", None) else "")
+                    lent=ELEMENTS[self.game.lent(a, a.score[0][1])] if getattr(a, "bound", None) else "",
+                    **(dict(says=t.says(self.game, a), trade=t.show(self.game, a)) if (t := self.game.trade(a)) and getattr(a, "awake", False) else {}))
 
     def state(self) -> dict:
         g, p, vis = self.game, self.game.player, self.visible()
@@ -500,11 +501,11 @@ class Session:
         foes = sorted(((k, a) for k, a in near if g.hostile(p, a)), key=lambda f: (getattr(f[1], "open", 0) < 1, f[1].hp))
         for k, a in foes[:2]:
             name, free = a.name.split(" of ")[0], getattr(a, "open", 0) > 0 or not getattr(a, "awake", True)
-            out.append([k, "move", k, f"Strike {name} for {g.might()}" + (", enough to fell it" if g.might() >= a.hp else ", it is open" if free else ""), free])
+            out.append([k, "move", k, f"Strike {name} for {(d := g.takes(a, g.might(), 'blow'))}" + (", enough to fell it" if d >= a.hp else ", it is open" if free else ""), free])
         for k, words, gain, hot, _ in self.shoves():
             if gain > 0:
                 out.append(["p " + k, "shove", k, words, hot])
-        base = sum(min(a.hp, now.get((a.x, a.y), (0,))[0]) for a in g.actors if a.allegiance == "monster")
+        base = sum(g.feels(a, now.get((a.x, a.y), (0,))[0]) for a in g.actors if a.allegiance == "monster")
         awake = any(getattr(a, "awake", False) and g.hostile(p, a) and gap((a.x, a.y), me) <= 8 for a in g.actors)
         for k, w in sorted(self.push().items(), key=lambda w: -w[1]["hurt"]):
             if w["hurt"] > base and w["way"]:
