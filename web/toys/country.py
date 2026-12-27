@@ -218,7 +218,7 @@ class Sluice(Plaything):
         return [on(p["solid"][0], d) for d in ORTH if g.level.walkable(*on(p["solid"][0], d))] if not p["high"] else self.soft(p)
 
     def draw(self, g, at, p):
-        return dict(line=[list(c) for c in p["line"]], raft=list(p["line"][p["raft"]]), high=p["high"], wheel=list(p["solid"][0]), dug=p["dug"])
+        return dict(line=[list(c) for c in p["line"]], raft=list(p["line"][p["raft"]]), high=p["high"], wheel=list(p["solid"][0]), bed=None if p["dug"] else list(p["bed"]))
 
 
 # ---------------------------------------------------------------- garden
