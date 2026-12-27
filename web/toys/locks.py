@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import random
 from collections import namedtuple
+from heapq import heappop, heappush
 from itertools import accumulate
 
 from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, WATER
@@ -49,6 +50,7 @@ class Court:
         self.kind, self.start, self.best, self.plan = "", None, 0, ()
         self.o, self.dig, self.back, self.niches = (0, 0), (), (), set()
         self.open = self.over = self.given = self.taken = False
+        self.lines = None                          # see `wires`
 
     def xy(self, t) -> tuple:
         return self.o[0] + t % W, self.o[1] + t // W
@@ -123,9 +125,12 @@ def seen(c, s, me, bodies=(), hold=False) -> dict:
     while True:
         held = {k for t, k in c.plates.items() if t in things or t in gems or t in there}
         now = {t for t, k in c.slabs.items() if k in held or t in there or t in things or t in gems}
-        for t in sorted(up - now):                 # it does not come up while you are behind it
-            if hold or not walk(c, things, up - {t}, done, me) >> c.mat & 1:
+        left = up | now
+        for t in sorted(up - now):                 # it does not come up while that is what would shut you in
+            if hold or (walk(c, things, left, done, me, True, True) & ~walk(c, things, left - {t}, done, me, True, True)) >> c.mat & 1:
                 now.add(t)
+            else:
+                left = left - {t}
         rays, hits = light(c, things, gems, now, done, there)
         wet, live, full, out = stream(c, things, gems, now, done)
         new = {t for t, e in hits if t in c.veils and UNDOES[c.veils[t]] == e or t in c.keeps and c.eyes[t] == e} | out
@@ -155,10 +160,20 @@ def firm(c, things, up, done) -> int:
     return m
 
 
-def walk(c, things, up, done, me, corners=False) -> int:
-    """Where you can get to from here. Whether you could be shut in is asked of straight steps alone."""
+def yours(c, s, me, bodies=(), hold=False) -> set:
+    """The bars that are down for your weight alone, and come up the moment you step off: no walk should be planned through them."""
+    if me not in c.plates or hold:
+        return set()
+    free = firm(c, dict(s.things), s.up, s.done)
+    return {t for d in (*WAYS, W + 1, W - 1, 1 - W, -1 - W) if free >> me + d & 1 and me + d not in c.slabs
+            for t in s.up - seen(c, s, me + d, bodies)["lay"].up}
+
+
+def walk(c, things, up, done, me, corners=False, boxed=False) -> int:
+    """Where you can get to from here: by straight steps alone, or as you do walk, corners too. A tile with nothing but corners
+    to it counts as boxed in, where the game may blink you away, so no answer leads over one unless `boxed`."""
     free, m, was = firm(c, things, up, done), 1 << me, 0
-    if corners:                                    # a tile with nothing but corners to it counts as boxed in, and the game may blink you out
+    if corners and not boxed:
         free &= free << 1 | free >> 1 | free << W | free >> W | 1 << c.mat
     while m != was:
         was = m
@@ -241,7 +256,7 @@ def low(m: int) -> int:
     return (m & -m).bit_length() - 1
 
 
-def solve(c, cap=600):
+def solve(c, cap=200):
     """The fewest things you have to do before you can walk in at the door, as [(where you stand, what you do, to what, which way)].
     Walking is free, standing on a plate is not. None if there is no way, or finding one means looking through more than `cap` courts."""
     back, edge, tried = {}, [], set()
@@ -684,6 +699,41 @@ WAY = {"l": E, "h": -E, "j": S, "k": N}
 NOUN = {"/": "mirror", "\\": "mirror", "c/": "mirror", "c\\": "mirror", "B": "block", "O": "ball"}
 
 
+SIDES = {-W: 1, 1: 2, W: 4, -1: 8}                 # the sides of a tile, as the picture counts them
+
+
+def wires(c) -> list:
+    """The lines let into the floor, from whatever is wanted to what it opens: [(tile, the sides it runs to, whose it is, how far
+    from the end)]. They run together where they meet. Only the picture asks for this, and it never changes."""
+    ends = {c.door: [*sorted(c.eyes), *sorted(t for t, k in c.plates.items() if not k), *c.run[-1:]]}
+    for t, k in sorted(c.slabs.items()):
+        ends[t] = [q for q, n in sorted(c.plates.items()) if n == k]
+    out, used = [], set()
+    fixed = {*c.eyes, *c.plates, *c.slabs, *c.lamps, *c.cups, *c.prisms, *c.veils, *c.run, c.mat}
+    for end, begin in ends.items():
+        cost, back, edge = {end: 0}, {}, [(0, end)]
+        while edge:                                # the way that keeps clear of whatever stands there, if there is one
+            n, t = heappop(edge)
+            for d in WAYS:
+                q, m = t + d, n + 1 + 20 * (t + d in fixed) + 5 * (t + d in used)
+                if (q in c.floor or q in begin) and m < cost.get(q, 999) and (t not in begin or t in c.floor):
+                    cost[q], back[q] = m, t
+                    heappush(edge, (m, q))
+        sides, whose = {}, {}
+        for b in begin:
+            t = b
+            while t in back:
+                to = back[t]
+                sides[t] = sides.get(t, 0) | SIDES[to - t]
+                sides[to] = sides.get(to, 0) | SIDES[t - to]
+                whose.setdefault(t, []).append(b)
+                t = to
+        for t in sorted(sides.keys() - {end, *begin}):
+            out.append((t, sides[t], tuple(whose[t]), cost[t]))
+            used.add(t)
+    return out
+
+
 class Locks(Toy):
     name = "locks"
 
@@ -762,6 +812,7 @@ class Locks(Toy):
     def turn(self, g):
         me = (g.player.x, g.player.y)
         near = [c for c in self.courts(g) if max(map(abs, g.off(me, c.xy(c.mat)))) < 14]
+        g.level.yours = set()
         if not near:
             return
         alarm = bool(g.marks) or any(getattr(a, "awake", False) and max(map(abs, g.off(me, (a.x, a.y)))) < 10 for a in g.actors)
@@ -777,6 +828,7 @@ class Locks(Toy):
             bodies = tuple(t for a in g.actors if (t := c.tile((a.x, a.y))) is not None)
             v = c.view = seen(c, lay, c.mouth if at is None else at, bodies, alarm or c.over)
             c.lay, had = v["lay"], c.open
+            g.level.yours |= {c.xy(t) for t in yours(c, c.lay, at, bodies, alarm or c.over)}
             kept = {c.door, *c.vault} & {at, *bodies} or {*c.back} & {me, *((a.x, a.y) for a in g.actors)}
             c.open = c.over or v["open"] or c.open and (alarm or bool(kept))
             for t in sorted(v["lay"].done - was["lay"].done):
@@ -943,15 +995,19 @@ class Locks(Toy):
             v, lay = c.view, c.lay
             put = lambda tiles, *more: [[*c.xy(t), *(f(t) for f in more)] for t in tiles if c.xy(t) in known]
             things, gems = dict(lay.things), dict(lay.gems)
+            on = lambda t: t in v["eyes"] if t in c.eyes else v["full"] and (c.wants == WATER or v["live"]) if t in c.run else t in things or t in gems or t == self.inside(g, c) or t in self.bodies(g, c)
+            if c.lines is None:
+                c.lines = wires(c)
             out.append(dict(
                 n=i, kind=c.kind, over=c.over, inside=self.inside(g, c) is not None, moved=self.corded(g) is c, things=put(sorted(things), things.get), mat=[*c.xy(c.mat), c.mat - c.mouth],
                 lamps=put(sorted(c.lamps), c.lamps.get), eyes=put(sorted(c.eyes), lambda t: ELEMENTS[c.eyes[t]], lambda t: t in v["eyes"], lambda t: t in c.keeps, lambda t: next((d for d in WAYS if t + d in c.floor), S)),
                 cups=put(sorted(c.cups), lambda t: ELEMENTS[gems[t]] if t in gems else ""), prisms=put(sorted(c.prisms)),
                 plates=put(sorted(c.plates), c.plates.get, lambda t: t in things or t in gems or t == self.inside(g, c) or t in self.bodies(g, c)),
-                slabs=put(sorted(c.slabs), c.slabs.get, lambda t: t in lay.up), veils=put(sorted(c.veils), lambda t: ELEMENTS[c.veils[t]], lambda t: t in lay.done),
+                slabs=put(sorted(c.slabs), c.slabs.get, lambda t: t in lay.up, lambda t: sum(n for d, n in SIDES.items() if t + d in c.slabs or t + d not in c.floor)), veils=put(sorted(c.veils), lambda t: ELEMENTS[c.veils[t]], lambda t: t in lay.done),
                 run=put(c.run, lambda t: t in v["wet"] or t == c.run[0] or v["full"]), live=v["live"], wants=ELEMENTS[c.wants] if c.run else "",
                 door=put([c.door], lambda t: c.open, lambda t: c.out), back=[[*q, c.open] for q in c.back[-1:] if q in known],
                 good=[*c.xy(c.vault[0]), c.good] if c.given and not c.taken and c.xy(c.vault[0]) in known and c.good in ("matter", "sparks", "life", "window") else None,
+                wires=[[*c.xy(t), n, ELEMENTS[c.eyes[b[0]]] if len(b) == 1 and b[0] in c.eyes else "", all(map(on, b)), far] for t, n, b, far in c.lines if c.xy(t) in known],
                 rays=[[*c.xy(a), *c.xy(b), ELEMENTS[e], n] for a, b, e, n in v["rays"] if c.xy(a) in known or c.xy(b) in known]))
         return out or None
 

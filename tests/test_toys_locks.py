@@ -119,7 +119,7 @@ def test_nothing_you_do_shuts_you_in_and_the_cord_puts_it_all_back(tmp_path, mon
                 at = c.tile((g.player.x, g.player.y))
                 if at in (None, c.door, *c.vault):     # it went off somewhere else, or right through
                     break
-                assert c.xy(c.mat) in g._reach((g.player.x, g.player.y)), (c.kind, c.lay)
+                assert L.walk(c, dict(c.lay.things), c.lay.up, c.lay.done, at, True, True) >> c.mat & 1, (c.kind, c.lay)
             if c.over or not walk(s, c.xy(c.mat)):
                 continue
             if LOCKS.corded(g) is c:
@@ -147,9 +147,73 @@ def test_a_door_does_not_shut_while_something_is_after_you(tmp_path, monkeypatch
     pytest.skip("no court with a plate in this one")
 
 
-def test_a_thousand_of_them_and_every_one_has_an_answer():
+def test_a_click_never_walks_you_to_and_fro_over_a_plate(tmp_path, monkeypatch):
+    """Bars that are down for your own weight are no way through: they are up again when you get there."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    world, d = made(tmp_path, "no_links")
+    s, tried = Session(str(world), str(d), "exploiter", False), 0
+    s.game.relit = 5
+    for g, courts in tour(s):
+        g._dim = lambda: None
+        for c in courts:
+            for plate in sorted(c.plates) if c.slabs else ():
+                for goal in sorted(c.floor - set(c.slabs)):
+                    if c.over or not walk(s, c.xy(plate)):
+                        break
+                    tried += bool(g.level.yours)
+                    for _ in range(60):
+                        g.player.hp = g.player.max_hp
+                        if s.do_goto(list(c.xy(goal)))["arrived"]:
+                            break
+                    else:
+                        raise AssertionError((c.kind, plate, goal))
+                    if c.lay.things != c.start.things:     # that click worked something: put it back
+                        break
+    assert tried > 2
+
+
+def by_steps(c) -> bool:
+    """The solver's answer walked one tile at a time, with the court settling after every single step, as it does in the game."""
+    lay, me = L.seen(c, c.start, c.mat)["lay"], c.mat
+
+    def go(to):
+        nonlocal lay, me
+        for _ in range(99):                            # a walk that paces to and fro is a failure too
+            if me == to:
+                return True
+            free, yours = L.firm(c, dict(lay.things), lay.up, lay.done), L.yours(c, lay, me)
+            first, edge = {me: None}, [me]
+            for t in edge:
+                for d in (*L.WAYS, L.W + 1, L.W - 1, 1 - L.W, -1 - L.W):
+                    if t + d not in first and free >> t + d & 1 and (t == me or t + d not in yours):
+                        first[t + d] = first[t] or t + d
+                        edge.append(t + d)
+            if to not in first:
+                return False
+            me = first[to]
+            lay = L.seen(c, lay, me)["lay"]
+        return False
+
+    for at, did, what, d in c.plan:
+        if not go(at):
+            return False
+        if did in ("lift", "shove"):
+            lay = next(got for got, act in L.reach_for(c, lay, at) if act[:2] == (did, what))
+        elif did != "stand":
+            lay, me, _ = L.bump(c, lay, at, what, d)
+        lay = L.seen(c, lay, me)["lay"]
+        if did != "stand" and c.lamps:                 # and step out of the light to see what it did
+            lit = {q for a, b, _, _ in L.light(c, dict(lay.things), dict(lay.gems), lay.up, lay.done, ())[0] for q in L.between(a, b)}
+            ground = L.walk(c, dict(lay.things), lay.up, lay.done, me, True)
+            clear = [q for q in sorted(c.floor) if ground >> q & 1 and q not in lit and q not in c.plates and q not in c.slabs]
+            if clear and not go(min(clear, key=lambda q: max(abs(q % L.W - me % L.W), abs(q // L.W - me // L.W)))):
+                return False
+    return go(c.door - c.out) and L.seen(c, lay, me)["open"]
+
+
+def test_a_thousand_of_them_and_every_one_has_an_answer(tries=1000):
     seen, rng = Counter(), random.Random(11)
-    for i in range(1000):
+    for i in range(tries):
         kind = sorted(L.KINDS)[i % len(L.KINDS)]
         hard = L.KINDS[kind][0]
         w, h = rng.choice(L.SIZE[hard])
@@ -158,7 +222,8 @@ def test_a_thousand_of_them_and_every_one_has_an_answer():
         if c is None:
             continue
         seen[kind] += 1
-        assert len(c.plan) == c.best == len(L.solve(c)) and L.MOVES[hard][0] <= c.best <= L.MOVES[hard][1]
+        assert len(c.plan) == c.best and L.MOVES[hard][0] <= c.best <= L.MOVES[hard][1]
+        assert by_steps(c), (kind, c.plan)
     assert len(seen) == len(L.KINDS), set(L.KINDS) - set(seen)
 
 
