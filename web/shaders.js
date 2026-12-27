@@ -66,18 +66,21 @@ void main(){
 }`;
 GLSL.spriteF = GLSL.head + `
 in vec2 P; flat in vec4 vb,vc,vd; flat in float mode,base,gy,gx; in float sx,sy;
-uniform sampler2D sA,sE,fog; uniform vec2 cam,me,map; uniform float time,span;
+uniform sampler2D sA,sE,fog; uniform vec2 cam,me,map; uniform float time,span; uniform vec4 F[10],G[10]; uniform int nf;     // F, G: the creatures in view, as left, top, width, height on the screen; place on the sheet, facing, depth
 layout(location=0) out vec4 oA; layout(location=1) out vec4 oN; layout(location=2) out vec4 oE;
 void main(){
   vec2 p=floor(P); float fl=vd.z, seen=1.;
   gl_FragDepth=gl_FragCoord.z;
   float hgt=base+vb.y-p.y-1.;
   vec3 n=normalize(vec3((p.x+.5)/vb.x*1.5-.75,.55,.75));
-  if(mode<1.5||mode==5.||mode==6.){                         // drawn sprites
+  if(mode<1.5||mode==5.||mode==6.||mode==9.){                         // drawn sprites
     vec2 t=p; if(vd.w<0.)t.x=vb.x-1.-t.x;
     vec4 c=texelFetch(sA,ivec2(vb.zw+t),0); if(c.a<.5)discard;
     if(mode==1.){ seen=.72+.26*texture(fog,home(vec2(gx,gy-50.))/map).r;   // a tree is seen whole or not at all; a centerpiece (seed>0) only opens a peephole
       float d=length((vec2(sx,sy)+cam-me+vec2(0,8))*vec2(.85,1.)); if(gy>me.y+2.&&(vd.y>0.?smoothstep(7.,22.,d):smoothstep(26.,60.,d))<bayer(gl_FragCoord.xy))discard; n=normalize(vec3((p.x+.5)/vb.x*1.6-.8,(p.y/vb.y-.45)*1.1,.7)); }
+    if(mode<1.5&&distance(vec2(gx,gy),me)>12.) for(int i=0;i<nf;i++){ vec2 k=floor(vec2(sx,sy)-F[i].xy); if(gy<=G[i].w+2.||k.x<0.||k.y<0.||k.x>=F[i].z||k.y>=F[i].w)continue;      // whatever stands in front of a creature is thin where the creature is, so nothing strikes from behind a chimney
+      if(G[i].z<0.)k.x=F[i].z-1.-k.x; if(texelFetch(sA,ivec2(G[i].xy+k),0).a>.5&&bayer(gl_FragCoord.xy)<.62)discard; }
+    if(mode==9.) seen=.02+.26*texture(fog,home(vec2(gx,gy-50.))/map).r;       // a creature is seen as well as the square it stands on, all of it
     if(mode==5.){ if(vd.y>0.&&vn(p*.33+vb.zw)*.55+h21(p+vb.zw)*.45<vd.y)discard; hgt=0.; n=vec3(0,0,1); gl_FragDepth=1.-(sy+200.)/span; }
     if(mode==6.) seen=.5;                                   // shines through what you have not read
     oA=vec4(c.rgb*vc.rgb,1); oE=vec4(texelFetch(sE,ivec2(vb.zw+t),0).rgb*vc.rgb*vc.a,0);
@@ -155,7 +158,7 @@ void main(){
   vec3 n; n.xy=nn.xy*2.-1.; n.z=sqrt(max(0.,1.-dot(n.xy,n.xy)));
   vec3 alb=pow(a.rgb,vec3(1.75)); bool acid=a.a<.7&&a.a>.3, water=a.a<=.3&&a.a>.1;
   vec2 f=texture(fog,home(P)/map).rg; float vis=smoothstep(.12,.8,f.r), known=smoothstep(.05,.7,f.g);
-  if(nn.a>.7&&nn.a<.99)vis=smoothstep(.12,.8,(nn.a-.72)/.26);
+  if(nn.a>.7&&nn.a<.99)vis=smoothstep(.12,.8,(nn.a-.72)/.26); bool body=nn.a>.015&&nn.a<.3; if(body)vis=smoothstep(.12,.8,(nn.a-.02)/.26);
   if(acid){ float w=vn(P*.09+vec2(time*.35,-time*.2))+vn(P*.17-vec2(time*.3,time*.24)); float v=abs(w-1.);
     n=normalize(vec3((vn(P*.14+time*.6)-.5)*.7,(vn(P*.14-time*.5+9.)-.5)*.7,1.));
     alb=vec3(.02,.12,.07); e.rgb=vec3(.10,.62,.24)*(.20+smoothstep(.16,.0,v)*.38); }
@@ -202,6 +205,7 @@ void main(){
   if(sky.w>.01){ float q=dot(P-vec2(0.,h*1.2),vec2(.80,-.60)),bm=smoothstep(.54,.80,vn(vec2(q/31.,time*.05))*.72+vn(vec2(q/11.+9.,time*.08))*.34)*open*sky.w; c+=bm*(1.-.8*paint)*(vec3(.17,.125,.05)*(.5+.8*vn(P*.03+time*.1))+alb*vec3(1.25,.95,.45)*(moon*.7+.1)); } c+=halo/(1.+max(halo.r,max(halo.g,halo.b))*16.*paint)*(.65+m*.8)*(1.-.65*paint);      // light may colour a painted thing, never bleach it
 
   if(shaft.z>0.){ vec2 v=scr-shaft.xy; v.y*=-1.; float w=15.+v.y*.10,b=(1.-pow(abs(v.x+sin(v.y*.05)*1.5)/w,2.)); if(b>0.&&v.y>-16.) c+=vec3(1.,.90,.66)*b*(.45+.55*vn(vec2(v.x*.35+9.,time*.3)))*smoothstep(150.,20.,v.y)*smoothstep(-16.,2.,v.y)*shaft.z; }
+  if(body) c=max(c,pow(a.rgb,vec3(1.9))*.72);                 // however dark the room, you can tell what is in it with you
   if(a.a<.1) c=alb*(lit*1.7+vec3(.05,.07,.12))+e.rgb*1.6;     // the well keeps its own dark
   // what you remember is only a drawing of itself
   float g=dot(a.rgb,vec3(.3,.55,.15));

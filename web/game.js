@@ -379,7 +379,7 @@ function size() { const dpr = devicePixelRatio || 1, w = Math.max(320, innerWidt
   G = { A: texture(RW, RH, null), N: texture(RW, RH, null), E: texture(RW, RH, null), tl: t(RW, RH), t1: t(w2, h2), t2: t(w2, h2), t3: t(w4, h4), t4: t(w4, h4) };
   G.g = target(G.A, G.N, G.E); G.z = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, G.z); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, RW, RH); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, G.z);
   G.l = target(G.tl); G.b1 = target(G.t1); G.b2 = target(G.t2); G.b3 = target(G.t3); G.b4 = target(G.t4); }
-const cam = { x: 0, y: 0, set: 0 }; let camI = [0, 0], camF = [0, 0], ni = 0;
+const cam = { x: 0, y: 0, set: 0 }; let camI = [0, 0], camF = [0, 0], ni = 0, inview = [];
 // while the whole map is on show there is one of everything; otherwise, the repeat of it nearest the middle of the screen
 const image = (x, y) => far ? [x, y] : [camI[0] + RW / 2 + nigh(x - camI[0] - RW / 2, LX), camI[1] - PAD + RH / 2 + nigh(y - camI[1] + PAD - RH / 2, LY)];
 const cellAt = (X, Y) => [[X, LX, CW], [Y, LY, CH]].map(([v, l, n]) => clamp(round1(Math.round((v / T - .5) / 2), 1, l / T / 2), 0, n - 1));
@@ -387,8 +387,8 @@ const toWorld = () => { const d = devicePixelRatio || 1; return [mouse.x * d / p
 function spr(s, x, y, o = {}) { const a = typeof s === "string" ? atlas.S[s] : s, w = o.w || a.w, h = o.h || a.h, z = o.z || 0; if (!LX || far) return sprite(a, w, h, x, y, o);
   for (let Y = round1(y, camI[1] - PAD - 4 + z, LY); Y + PAD - h - z <= camI[1] + RH; Y += LY) for (let X = round1(x, camI[0] - w, LX); X - w <= camI[0] + RW; X += LX) sprite(a, w, h, X, Y, o); }
 function sprite(a, w, h, x, y, o) { if (ni >= MAXI || x + w < camI[0] || x - w > camI[0] + RW || y + PAD - (o.z || 0) < camI[1] - 4 || y + PAD - h - (o.z || 0) > camI[1] + RH) return;
-  let c = o.c || [1, 1, 1]; const i = ni++ * 16; if (PAINTLY && !(o.m > 1 && o.m !== 5)) c = c[0] + c[1] + c[2] < 1.5 ? c.map(v => v * .3 + .74) : c.map(v => Math.min(1.06, v * 1.14));   // paint has no black in it, not even where nobody has lit a lamp
-  buf[i] = x; buf[i + 1] = y + PAD; buf[i + 2] = o.z || 0; buf[i + 3] = o.m || 0; buf[i + 4] = w; buf[i + 5] = h; buf[i + 6] = a.u || 0; buf[i + 7] = a.v || 0; buf[i + 8] = c[0]; buf[i + 9] = c[1]; buf[i + 10] = c[2]; buf[i + 11] = o.k ?? 1; buf[i + 12] = o.sway || 0; buf[i + 13] = o.seed || 0; buf[i + 14] = o.flash || 0; buf[i + 15] = o.flip || 1; }
+  let c = o.c || [1, 1, 1]; const i = ni++ * 16; if (PAINTLY && !(o.m > 1 && o.m !== 5 && o.m !== 9)) c = c[0] + c[1] + c[2] < 1.5 ? c.map(v => v * .3 + .74) : c.map(v => Math.min(1.06, v * 1.14));   // paint has no black in it, not even where nobody has lit a lamp
+  if (o.m === 9) inview.push(i); buf[i] = x; buf[i + 1] = y + PAD; buf[i + 2] = o.z || 0; buf[i + 3] = o.m || 0; buf[i + 4] = w; buf[i + 5] = h; buf[i + 6] = a.u || 0; buf[i + 7] = a.v || 0; buf[i + 8] = c[0]; buf[i + 9] = c[1]; buf[i + 10] = c[2]; buf[i + 11] = o.k ?? 1; buf[i + 12] = o.sway || 0; buf[i + 13] = o.seed || 0; buf[i + 14] = o.flash || 0; buf[i + 15] = o.flip || 1; }
 const glyph = (code, x, y, o) => spr("ch" + (code > 32 && code - 32 < FONT.length ? code - 32 : 10), x, y, o);
 const bind = (pr, m) => { gl.useProgram(pr.p); Object.entries(m).forEach(([n, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(pr.u[n], i); }); };
 
@@ -418,7 +418,7 @@ function draw(dt) {
   const sh = calm ? 0 : shake, X = cam.x + Math.sin(time * 71) * sh * .5, Y = cam.y + Math.cos(time * 83) * sh * .5; camI = [Math.floor(X), Math.floor(Y)]; camF = [X - camI[0], Y - camI[1]];
   const ptr = mouse.on ? toWorld() : [-999, -999];
   // ---- everything that is not nailed down
-  ni = 0; const L = []; const light = (X, Y, z, r, c, k = 1) => { const [x, y] = image(X, Y); if (x + r > camI[0] && x - r < camI[0] + RW && y + PAD + r > camI[1] && y + PAD - r < camI[1] + RH) L.push([x, y, z, r, c[0] * k, c[1] * k, c[2] * k]); };
+  ni = 0; inview = []; const L = []; const light = (X, Y, z, r, c, k = 1) => { const [x, y] = image(X, Y); if (x + r > camI[0] && x - r < camI[0] + RW && y + PAD + r > camI[1] && y + PAD - r < camI[1] + RH) L.push([x, y, z, r, c[0] * k, c[1] * k, c[2] * k]); };
   const fl = s => .88 + .12 * vnoise(time * 7, s, 1) + .06 * Math.sin(time * 23 + s);
   heavens(light); light(mx + me.face * 7, my + 1, 15, 214, [1.0, .64, .30], (st.alive ? 1.5 : .25) * fl(1));
   if (mouse.on && !ask) light(ptr[0], ptr[1], 20, 78, [.95, .82, .58], .34);
@@ -459,6 +459,8 @@ function draw(dt) {
   gl.bindTexture(gl.TEXTURE_2D, tx.el); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, CW, CH, gl.RGBA, gl.UNSIGNED_BYTE, spillTex);
   bind(P.world, { A: tx.wa, N: tx.wn, E: tx.we, fA: tx.fa, fN: tx.fn, fE: tx.fe, el: tx.el, fog: tx.fog }); gl.uniform2f(P.world.u.map, PW, PH); gl.uniform3f(P.world.u.bloom, ...BLOOM); gl.uniform2f(P.world.u.cells, CW, CH); gl.uniform1f(P.world.u.time, time); gl.uniform2f(P.world.u.cam, ...camI); gl.uniform2f(P.world.u.me, mx, my + PAD); gl.uniform1f(P.world.u.span, span); gl.uniform4f(P.world.u.lap, ...W); gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   bind(P.sprite, { sA: tx.sA, sE: tx.sE, fog: tx.fog }); let u = P.sprite.u; gl.uniform2f(u.map, PW, PH); gl.uniform2f(u.cam, ...camI); gl.uniform2f(u.res, RW, RH); gl.uniform2f(u.me, mx, my + PAD); gl.uniform1f(u.span, span); gl.uniform1f(u.time, time); gl.uniform4f(u.lap, ...W);
+  const near = inview.sort((i, j) => Math.hypot(buf[i] - mx, buf[i + 1] - PAD - my) - Math.hypot(buf[j] - mx, buf[j + 1] - PAD - my)).slice(0, 10), F4 = new Float32Array(40), G4 = new Float32Array(40);
+  near.forEach((i, k) => { F4.set([Math.floor(buf[i] - buf[i + 4] / 2 + .5) - camI[0], Math.floor(buf[i + 1] - buf[i + 2] - buf[i + 5] + .5) - camI[1], buf[i + 4], buf[i + 5]], k * 4); G4.set([buf[i + 6], buf[i + 7], buf[i + 15], buf[i + 1]], k * 4); }); gl.uniform4fv(u.F, F4); gl.uniform4fv(u.G, G4); gl.uniform1i(u.nf, near.length);
   gl.bindVertexArray(vai); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf, 0, ni * 16); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, ni);
   // ---- light
   gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(vao); gl.bindTexture(gl.TEXTURE_2D, tx.fog); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, M.W, M.H, gl.RGBA, gl.UNSIGNED_BYTE, fogTex);

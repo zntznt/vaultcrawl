@@ -63,6 +63,13 @@ def test_every_kind_has_a_drawing_to_itself():
     assert set(_arches()) <= set(body) and len(set(body.values())) == len(body)
 
 
+def test_a_creature_is_never_lost_in_its_room():
+    # mode 9 is what the shaders know a creature by: seen by its own square, never too dark, and through whatever stands before it
+    assert "m: 9" in (WEB / "creatures.js").read_text() and "o.m === 9" in (WEB / "game.js").read_text()
+    shaders = (WEB / "shaders.js").read_text()
+    assert shaders.count("mode==9.") == 2 and "if(body)vis=" in shaders and "if(body) c=max(c," in shaders
+
+
 @pytest.mark.parametrize("name", ["beasts.js", "creatures.js", "alebrijes.js"])
 def test_the_words_of_the_file_are_plain(name):
     text = (WEB / name).read_text()
