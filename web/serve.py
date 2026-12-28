@@ -507,7 +507,8 @@ class Session:
             does = t.strike(g, a) if (t := g.trade(a)) else ""
             if does is None or not does and not g.takes(a, g.might(), "blow"):      # nothing would come of it
                 continue
-            out.append([k, "move", k, f"Strike {name}: {does}" if does else f"Strike {name} for {(d := g.takes(a, g.might(), 'blow'))}" + (", enough to fell it" if d >= a.hp else ", it is open" if free else "") + self.off_it_goes(g.flies(a)), free])
+            out.append([k, "move", k, f"Strike {name}: {does}" if does else f"Strike {name} for {(d := g.takes(a, g.might(), 'blow'))}" + (", enough to fell it" if d >= a.hp else ", it is open" if free else "") + self.off_it_goes(w := g.flies(a))
+                        + ("" if does else self.more((a, d), *((b, g.feels(b, w["hurt"])) for b in ([a, w.get("other")] if w and w["hurt"] and not w["body"] else ()) if b))), free])
         for k, words, gain, hot, _ in self.shoves():
             if gain > 0:
                 out.append(["p " + k, "shove", k, words, hot])
@@ -566,6 +567,9 @@ class Session:
                 out.append(["o", "explore", None, f"Walk to {on[1]}", False])
         return [out[i] for i in sorted(sorted(range(len(out)), key=lambda i: not out[i][4])[:5])]       # what presses is never cut
 
+    def more(self, *wounds) -> str:
+        return "".join(t.tells(self.game, list(wounds)) for t in TOYS)
+
     @staticmethod
     def off_it_goes(w) -> str:
         """What the run behind a blow adds to it, in words: how far it flies, and what it meets."""
@@ -590,6 +594,11 @@ class Session:
                      "pull": lambda: (f"Pull {name} onto the {w['hurt']}" if w["gain"] > 0 else f"Pull {name} along" if name else f"Pull the {g.lying(w['at'])} along")
                      + (f", but step into {w['me']}" if w["me"] else ""),
                      "body": lambda: f"Shove the {g.lying(w['at'])} into {name}: {self.tale(w)}" if name else f"Slide the {g.lying(w['at'])} that way, {ELEMENTS[w['element']]} and all"}[w["kind"]]()
+            if w["kind"] in ("wall", "pair"):
+                n = g.might() if w["kind"] == "pair" else w["gain"]
+                words += self.more(*((a, g.feels(a, n)) for a in (w["foe"], w.get("other")) if a))
+            elif w.get("felt"):                    # it goes off under it when this turn ends
+                words += self.more((w["foe"], w["felt"]))
             out.append([k, words, w["gain"], w["gain"] > 0 and w["kind"] != "wall" and not w.get("me"), w.get("to") or w.get("at")])
         return sorted(out, key=lambda s: -s[2])
 
@@ -622,7 +631,7 @@ class Session:
             if w := g.flung(*d):
                 n = w["gain"]
                 foe = w.get("foe") and w["foe"].name.split(" of ")[0]
-                words = f"Throw scrap at {foe} for {n}" if w["kind"] == "foe" else \
+                words = f"Throw scrap at {foe} for {n}" + self.more((w["foe"], n)) if w["kind"] == "foe" else \
                     ("Throw your crystal" + (f" at {foe}" if foe else "") if w["kind"] == "held" else f"Throw scrap at the {w['what']}") + ": " + self.tale(w)
                 out.append([k, words, n, w["kind"] != "foe" and bool(n or w.get("froze")), w["at"]])
         return sorted(out, key=lambda t: -t[2])
