@@ -214,7 +214,7 @@ class Turn:
         """The nearest crystal on foot. In a room that is still held, or near you when you mean to have it, they leave them be."""
         far = None
         for c in self.shards:
-            if self.gap(c, f["at"]) <= r and c not in self.s["dark"] and c != self.me and ok(self.g.level.bodies.get(c, CHARGE)):
+            if self.gap(c, f["at"]) <= r and c in self.s["floor"] and c not in self.s["dark"] and c != self.me and ok(self.g.level.bodies.get(c, CHARGE)):
                 key = self.gap(c, f["at"]), c
                 far = key if far is None or key < far else far
         return far and far[1]
@@ -933,8 +933,10 @@ class Life(Toy):
 
     # ---------------------------------------------------------------- who is here to begin with
     def place(self, g, rooms):
+        from web.toys import TOYS             # it is what loads this file
         s, rng, level, land = self.at(g), self.rng(g), g.level, g.country()
         floor = {(x, y) for y in range(level.h) for x in range(level.w) if level.tiles[y][x] != "#" and level.walkable(x, y)} - set(g.steps) - set(g._gates)
+        floor -= {c.xy(t) for toy in TOYS if hasattr(toy, "courts") for c in toy.courts(g) for t in c.floor}      # what lies in a sealed court is its lock: they would carry it off
         busy = g._busy() | set(getattr(level, "spots", {}).values())
         s.update(folk=[], drops=[], camps=[], prints=[], rings=[], maps={}, floor=floor, dark=frozenset(), busy=frozenset(busy - set(g.system("structures").crystals)), held=-1, next=1,
                  run=0, still=0, hid=0, lone=0, me=(g.player.x, g.player.y), was=(g.player.x, g.player.y), n=0, due=SIGNS + rng.randint(12, 24), on="", sky="", way=1)
