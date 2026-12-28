@@ -507,7 +507,7 @@ class Session:
             does = t.strike(g, a) if (t := g.trade(a)) else ""
             if does is None or not does and not g.takes(a, g.might(), "blow"):      # nothing would come of it
                 continue
-            out.append([k, "move", k, f"Strike {name}: {does}" if does else f"Strike {name} for {(d := g.takes(a, g.might(), 'blow'))}" + (", enough to fell it" if d >= a.hp else ", it is open" if free else "") + self.off_it_goes(g.flies(a)), free])
+            out.append([k, "move", k, f"Strike {name}: {does}" if does else f"Strike {name} for {(d := g.takes(a, g.might(), 'blow'))}" + (", enough to fell it" if d >= a.hp else ", it is open" if free else "") + self.off_it_goes(g.flies(a)) + self.left_there(a), free])
         for k, words, gain, hot, _ in self.shoves():
             if gain > 0:
                 out.append(["p " + k, "shove", k, words, hot])
@@ -566,6 +566,12 @@ class Session:
                 out.append(["o", "explore", None, f"Walk to {on[1]}", False])
         return [out[i] for i in sorted(sorted(range(len(out)), key=lambda i: not out[i][4])[:5])]       # what presses is never cut
 
+    def left_there(self, a) -> str:
+        """What comes of the body, if your next blow fells it."""
+        g, w = self.game, self.game.flies(a) or dict(to=(a.x, a.y), stop="")
+        falls = g.takes(a, g.might(), "blow") >= a.hp and w["stop"] not in ("who", "load") and w["to"] not in g.loads and hasattr(a, "score")
+        return "".join(t.rests(g, w["to"], a.score[0][1]) for t in TOYS) if falls else ""
+
     @staticmethod
     def off_it_goes(w) -> str:
         """What the run behind a blow adds to it, in words: how far it flies, and what it meets."""
@@ -590,6 +596,8 @@ class Session:
                      "pull": lambda: (f"Pull {name} onto the {w['hurt']}" if w["gain"] > 0 else f"Pull {name} along" if name else f"Pull the {g.lying(w['at'])} along")
                      + (f", but step into {w['me']}" if w["me"] else ""),
                      "body": lambda: f"Shove the {g.lying(w['at'])} into {name}: {self.tale(w)}" if name else f"Slide the {g.lying(w['at'])} that way, {ELEMENTS[w['element']]} and all"}[w["kind"]]()
+            if w["foe"] is None:
+                words += "".join(t.rests(g, w["to"], w["element"], w["at"]) for t in TOYS)
             out.append([k, words, w["gain"], w["gain"] > 0 and w["kind"] != "wall" and not w.get("me"), w.get("to") or w.get("at")])
         return sorted(out, key=lambda s: -s[2])
 

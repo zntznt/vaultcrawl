@@ -1557,8 +1557,10 @@ class Relit(Game):
     def _inked(self, a, knot, fuse) -> dict | None:
         """The ground with one figure of its attack on it, or None if it does not reach you."""
         shape, element = knot
-        shut = {c for toy in TOYS for c in toy.closes(self, element)}
-        tiles = {} if self.prey(a) in self.steam else {c: late for c, late in self._drawn(a, shape).items() if c not in shut}
+        shut = lambda e: {c for toy in TOYS for c in toy.closes(self, e)}
+        no, lent = shut(element), self.lent(a, element)
+        tiles = {} if self.prey(a) in self.steam else {c: late for c, late in self._drawn(a, shape).items() if c not in no}
+        bare = () if lent is None else tiles.keys() - shut(lent)
         if not tiles:
             return None
         k = len(a.score)                           # a whole attack landing on one tile is worth about one blow and a half
@@ -1567,7 +1569,7 @@ class Relit(Game):
             power = max(1, power - self.boons["lectern"])
         for c, late in tiles.items():
             add(marks, c, element, power, fuse + late)
-            if (lent := self.lent(a, element)) is not None:
+            if c in bare:
                 add(marks, c, lent, 1, fuse + late)
         self.inked = tiles
         return marks
