@@ -9,9 +9,10 @@ from __future__ import annotations
 
 from web.marks import NOTHING, WATER, borne, forecast, pile, step, survivable
 from web.toys import Toy
+from web.toys.ground import Ground
 
 WAYS = {"l": (1, 0), "h": (-1, 0), "j": (0, 1), "k": (0, -1), "y": (-1, -1), "u": (1, -1), "b": (-1, 1), "n": (1, 1)}
-SMALL, WIDE = 12, 45                                  # a room with fewer squares has none, one with more has two
+SMALL, WIDE = 12, 100                                 # a room with fewer squares has none, one with more has two
 MINDS = 3                                             # from this danger on one that stands beside you pushes you onto it
 LOAD = object()                                       # something loaded lies there, whatever it is
 gap = lambda a, b: max(abs(a[0] - b[0]), abs(a[1] - b[1]))
@@ -29,16 +30,17 @@ class Corners(Toy):
                 spots = [(c, four) for c in sorted(free) for i in (1, -1) for j in (1, -1)
                          if free.issuperset(four := [c, (c[0] + i, c[1]), (c[0], c[1] + j), (c[0] + i, c[1] + j)])
                          and all(gap(c, o) > 3 for o in have)]
-                # the first where its keeper will be fighting: a step or two from where it waits, the other three further off
-                near = [s for s in spots if lord and not n and 0 < (d := gap(s[0], (lord.x, lord.y))) < 3 and gap(s[1][3], (lord.x, lord.y)) > d]
+                # where its keeper will be fighting: the first beside where it waits, the other three squares further off; the second near by
+                near = [s for s in spots if lord and gap(s[0], (lord.x, lord.y)) in ((3, 4, 5) if n else (1,)) and gap(s[1][3], (lord.x, lord.y)) > 1]
                 if spots:
                     c, four = rng.choice(near or spots)
                     have[c] = dict(four=four, kept=NOTHING, paid=[], there=[], off=False)
 
     # ---------------------------------------------------------------- paying in
     @staticmethod
-    def _pay(it, c, gone, own) -> dict:
-        """The corner after this has gone off, `own` being the marks that did. Nothing is changed by asking."""
+    def _pay(g, it, c, gone, own) -> dict:
+        """The corner after this has gone off, `own` being the marks that did. Of one colour a square brings no more than a single crystal
+        lays, or every chain of them would be saved up whole. Nothing is changed by asking."""
         kept, paid = it["kept"], [*it["paid"]]
         for t in it["four"]:
             n, has, *_ = gone.get(t, (0, 0))
@@ -48,13 +50,13 @@ class Corners(Toy):
             if not any(v):                            # no mark lay here: a splash of acid, or a charge that came through water
                 e = next((e for e in range(6) if has >> e & 1 and e != WATER), WATER)
                 v[e] = n // max(1, has.bit_count())
-            kept, paid = tuple(a + b for a, b in zip(kept, v)), [*paid, t]
+            kept, paid = tuple(a + min(b, g.force()) for a, b in zip(kept, v)), [*paid, t]
         return dict(it, kept=kept, paid=paid, off=it["off"] and c not in gone)
 
     def blown(self, g, gone):
         have = self.at(g)
         for c in have:
-            have[c] = self._pay(have[c], c, gone, g.last)
+            have[c] = self._pay(g, have[c], c, gone, g.last)
 
     # ---------------------------------------------------------------- setting it off
     def turn(self, g):
@@ -72,8 +74,8 @@ class Corners(Toy):
                 if not g.fair(marks):                 # it would shut you in: it goes when it can
                     continue
                 g.marks = marks
+                g.fx.append(dict(t="corner", at=[*c], n=self._worth(g, c, it["kept"])))
                 it.update(kept=NOTHING, paid=[], off=True)
-                g.fx.append(dict(t="corner", at=[*c]))
             it["there"] = there
 
     settled = turn
@@ -111,7 +113,7 @@ class Corners(Toy):
         """What this one would feel a turn after it has been sent onto the corner now, if it stays. 0 if it must wait for your sake."""
         me = (g.player.x, g.player.y)
         left, wet, gone = step(g.marks, g.wet(), g.law)
-        kept = self._pay(self.at(g)[c], c, gone, borne(g.marks, g.law))["kept"]
+        kept = self._pay(g, self.at(g)[c], c, gone, borne(g.marks, g.law))["kept"]
         if not any(kept):
             return 0
         pile(left, c, (kept, 1, 99))
@@ -127,8 +129,14 @@ class Corners(Toy):
             a = g.actor_at(g.player.x + d[0], g.player.y + d[1])
             if a is None or not g.hostile(g.player, a) or not hasattr(a, "awake"):
                 continue
-            name, stays = a.name.split(" of ")[0], max(a.open, a.commit if a.wind else 0, getattr(a, "_staggered", 0)) > 0
+            name, stays = a.name.split(" of ")[0], Ground._sits(g, a, 1)
             tail = lambda n: f"onto the corner: {n} next turn" + ("" if stays else " if it stays")
+            for j, e in WAYS.items() if Ground._sits(g, a, 2) and not getattr(a, "dug", 0) else ():     # stand on it yourself, and take it along next turn
+                c, on = g.lap((g.player.x + e[0], g.player.y + e[1])), None
+                if c in have and gap(c, (a.x, a.y)) == 1 and g.haven(c):
+                    on = c[0] * 2 - a.x, c[1] * 2 - a.y
+                if on and g.level.walkable(*on) and g.actor_at(*on) is None and not (a.is_boss or getattr(a, "kind", "") == "warden" or getattr(a, "braced", False)) and (n := self._would(g, a, c)) > 0:
+                    out.append([j, "move", j, f"Step onto the corner, then pull {name} onto it for {n}", False])
             if (w := g.heft(*d)) and w["kind"] == "along" and w["to"] in have and (n := self._would(g, a, w["to"])) > 0:
                 out.append(["p " + k, "shove", k, f"Shove {name} " + tail(n), stays])
             hit = g.takes(a, g.might(), "blow")
