@@ -46,6 +46,7 @@ def test_everything_at_once_keeps_its_word(play):  # noqa: F811
                 break
             g.player.hp = g.player.max_hp
             st = json.loads(json.dumps(s.state()))
+            assert len(st["can"]) <= 5 and sum(c[0] == "e" for c in st["can"]) < 2
             offers = [c for c in st["can"] if c[1] == "use"]
             if g.marks and rng.random() < .5:
                 said = {c: v[0] for c, v in g.ahead()[0].items()}
@@ -62,4 +63,5 @@ def test_everything_at_once_keeps_its_word(play):  # noqa: F811
             if o[1] == "use":
                 used.add(o[2][0])
                 assert g.turn > turn or len(g.messages) > said, o
+    print(blasts, used)
     assert blasts > 20 and used >= {"brews", "ground", "sigils"}, (blasts, used)

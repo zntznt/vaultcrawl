@@ -516,15 +516,13 @@ class Session:
                 out.append([k, "move", k, f"{w['say']}: does {w['hurt']}" + (f", but hits you for {w['me']}" if w["me"] else ""), not w["me"]])
             elif not awake and not ahead:
                 out.append([k, "move", k, f"{w['say']}: {RIGS[w['kind']][1]}", False])
-        out += [o for t in TOYS for o in t.strike(g)] if awake or ahead else []
+        for o in sorted((o for t in TOYS for o in t.strike(g)), key=lambda o: not o[4]) if awake or ahead else ():
+            out.append(["" if o[0] == "e" and any(q[0] == "e" for q in out) else o[0], *o[1:]])       # E does one thing: the best
         for k, words, gain, hot, _ in self.throws()[:1]:
             if (gain > 0 or hot) and awake and not (foes and not hot):
                 out.append(["z " + k, "toss", k, words, hot])
         if awake and not ahead and (plan := max((b for b in self.builds() if b[2]), key=lambda b: b[2], default=None)):
             out.append(["r " + plan[0], "build", plan[0], plan[1], False])
-        for k, a in foes[:1]:                      # one that cannot answer can be reasoned with instead
-            if not a.is_boss and hasattr(a, "awake") and (not a.awake or getattr(a, "open", 0) > 0) and not ahead:
-                out.append(["t", "talk", None, f"Talk {a.name.split(' of ')[0]} round instead", False])
         to = g._gates.get(me)
         if me in g.ways:
             out.append([">", "down", None, "Go back through the door", False])
@@ -562,7 +560,7 @@ class Session:
                 out.append(["f", "forge", None, "Forge a sigil, to set down in a fight", False])
             if (on := self.onward()) and on[0] != me:
                 out.append(["o", "explore", None, f"Walk to {on[1]}", False])
-        return out[:5]
+        return [out[i] for i in sorted(sorted(range(len(out)), key=lambda i: not out[i][4])[:5])]       # what presses is never cut
 
     def shoves(self) -> list:
         """Everything a shove could do from here, the most harmful first: [way, words, harm it adds, worth doing now, where it ends]."""
@@ -917,7 +915,7 @@ class Session:
         if g.commune_landmark() is not None or g.commune() is not None:
             return None
         who = next((a for d in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1))
-                    for a in [g.actor_at(p.x + d[0], p.y + d[1])] if a is not None), None)
+                    for a in [g.actor_at(p.x + d[0], p.y + d[1])] if a is not None and a.allegiance != "monster"), None)      # what wins a creature over is something you do: web/toys/allies.py
         if who is None:
             return None
         line = g._weave_note(who.source, salt="talk") if who.source else ""
