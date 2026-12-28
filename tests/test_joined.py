@@ -3,7 +3,11 @@ import json
 import random
 
 from tests.test_relight import arena, play  # noqa: F401
+from tests.test_trade_scribe import scribe  # noqa: F401
 from web.marks import Bent, Floor, Law, Stone, forecast, step
+from web.toys import TOYS
+
+BEINGS = next(t for t in TOYS if t.name == "beings")
 
 
 def test_a_ward_throws_fire_into_grass_and_it_walks_on():
@@ -32,6 +36,30 @@ def test_one_that_has_learned_to_stand_is_not_pulled_either(play):  # noqa: F811
     assert g.heft(-1, 0)["kind"] == "pull"
     a.braced = True
     assert g.heft(-1, 0) is None and g.heft(1, 0) is None
+
+
+def test_the_horn_does_not_lead_what_will_not_be_pulled(play):  # noqa: F811
+    for stands in (False, True):
+        g, a, (x, y) = arena(play)
+        g._arm(a, 2)
+        a.x, a.y, a.awake, a.open, a.braced = x + 3, y, True, 99, stands
+        g.player.x, g.player.y = x, y
+        BEINGS._start(g, "echo", [a])
+        g.player.y = y + 1
+        BEINGS._lead(g, 0, 1)
+        assert (a.x, a.y) == (x + 3, y + (not stands))
+
+
+def test_the_wind_writes_nothing_for_a_scribe(scribe):  # noqa: F811
+    g, a, (x, y) = scribe()
+    was = a.next
+    g.wait()
+    BEINGS._start(g, "drift", [a])
+    g.try_move(0, 1)
+    assert a.next == was and a.left is None
+    BEINGS._end(g)
+    g.try_move(0, 1)
+    assert a.next != was
 
 
 def test_everything_at_once_keeps_its_word(play):  # noqa: F811

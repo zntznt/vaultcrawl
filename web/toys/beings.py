@@ -104,6 +104,10 @@ class Beings(Toy):
         return sorted((a for a in g.actors if a.allegiance == "monster" and getattr(a, "awake", False) and max(off(a)) <= near),
                       key=lambda a: (max(off(a)), sum(off(a)), a.x, a.y))
 
+    def herd(self, g) -> list:
+        """Who goes the way you go: nobody that stands its ground when you pull, either."""
+        return [a for a in self.foes(g, HEARD) if not a.is_boss and not getattr(a, "braced", False)]
+
     def words(self, g, way, plain=False) -> str:
         n, who = turns(LASTS.get(way, 0)), "the nearest one" if plain else self.foes(g)[0].name.split(" of ")[0]
         wind = f", and the wind takes you {'on' if plain else WAY[g.heading]}" if plain or g.heading else ""
@@ -125,7 +129,7 @@ class Beings(Toy):
         if way == "small":
             return int(any(not a.wind and a.open < 1 and a.kind != "hound" and not getattr(a, "down", 0) for a in near))
         then = ahead[2] if len(ahead) > 2 else {}  # you put it on, you take a step, and there it stands when that goes off
-        near = self.foes(g, HEARD)
+        near = self.herd(g)
         return bool(near) + any(then.get(g.lap((a.x + i, a.y + j)), (0,))[0] for a in near for i, j in ORTH)
 
     def strike(self, g):
@@ -266,7 +270,7 @@ class Beings(Toy):
     def _lead(self, g, i, j):
         if g.phased or max(abs(i), abs(j)) != 1:
             return
-        for a in sorted(self.foes(g, HEARD), key=lambda a: (-a.x * i - a.y * j, a.x, a.y)):    # the furthest along goes first
+        for a in sorted(self.herd(g), key=lambda a: (-a.x * i - a.y * j, a.x, a.y)):    # the furthest along goes first
             was, to, stood = (a.x, a.y), g.lap((a.x + i, a.y + j)), g.fair()
             if ok := self._free(g, to) and (to not in g._town_tiles or bool(getattr(a, "post", None))):
                 a.x, a.y = to
@@ -286,7 +290,7 @@ class Beings(Toy):
                     lie=[[*c, w] for c, w in sorted(self.lying(g).items()) if c in known], spot=s["spot"] if way == "small" else None,
                     to=self.next(g) if way == "drift" else None, whom=self._tag(s["whom"]) if way == "hush" and s["whom"] in g.actors else 0,
                     fooled=[self._tag(a) for a in self.foes(g) if a.kind != "hound"] if way == "small" else [],
-                    led=[self._tag(a) for a in self.foes(g, HEARD)] if way == "echo" else [], hot=any(o[4] for o in self.strike(g)))
+                    led=[self._tag(a) for a in self.herd(g)] if way == "echo" else [], hot=any(o[4] for o in self.strike(g)))
 
 
 TOYS = (Beings,)
