@@ -300,7 +300,7 @@ def test_each_kind_of_country_bends_the_law_its_own_way(tmp_path, monkeypatch):
     for biome in PLACES:
         g.country = lambda at=None, b=biome: b
         g._legislate()
-        laws[biome] = tuple(g.law)
+        laws[biome] = tuple(g.law)[:4]                # the fifth is what you have sewn together, not the country's
     assert laws["foundry"] == (1, 0, 0, 0) and laws["spire"] == (0, 1, 0, 0)
     assert laws["garden"] == (0, 0, 1, 0) and laws["observatory"] == (0, 0, 0, 1) and laws["wastes"] == (0, 0, 0, 0)
 
