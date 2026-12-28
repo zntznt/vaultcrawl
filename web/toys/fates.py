@@ -111,7 +111,7 @@ class Fates(Toy):
 
     def show(self, g, known):
         """Who is joined to whom, by what they have lost, and what all of them lose this turn if nobody moves: [lost, who, does it
-        go for your wounds, how much, and for each other's]."""
+        go for your wounds, how much each of them loses, and does it go for each other's]. What a creature runs into is not in it."""
         p, who, now = g.player, [(a, lost(a)) for a in up(g)], (g.ahead() or [{}])[0]
         if not g.alive or not who:
             return None
@@ -122,7 +122,7 @@ class Fates(Toy):
             on, each = n == lost(p) and bool(yours), alike(who, n)
             seen = [a for a in each if (a.x, a.y) in known]
             if seen and len(seen) + on > 1:
-                out.append([n, [tag(a) for a in seen], on, next(m for a, m in end if a is seen[0]) - n + me * on, len(each) > 1])
+                out.append([n, [tag(a) for a in seen], on, [min(next(m for o, m in end if o is a) - n + me * on, a.hp) for a in seen], len(each) > 1])
         return dict(on=out) if out else None
 
 
