@@ -11,7 +11,7 @@ from tests.test_trade_revenant import fell, meet  # noqa: F401
 from web.marks import ACID, CHARGE, FIRE, WATER, add
 from web.relight import LAND, gap
 from web.serve import Session
-from web.toys.beings import LASTS, NAMES, REST, Beings
+from web.toys.beings import LASTS, NAMES, OPENS, REST, Beings
 from web.trades import TRADES
 from web.trades.revenant import LIES
 
@@ -62,6 +62,7 @@ def test_marks_pass_under_the_umbrella_and_the_wind_carries_you(play):
     assert g.born(g.ahead()[0][x + 4, y][0]) == 0   # and the page says so beforehand
     g.wait()
     assert g.player.hp == life and g.player.x == x + 3
+    g.wait()
     g.wait()
     s = B.me(g)
     assert not s["left"] and s["rest"] == REST and g.system("effects").worn is None and not B.strike(g)
@@ -172,8 +173,8 @@ def test_long_ears_stop_the_count_over_a_revenant(meet):  # noqa: F811
     g.system("effects").collected["hush"] = ""
     fell(g, a)
     B.do(g, "hush")
-    g.wait()
-    g.wait()
+    for _ in range(LASTS["hush"] - 1):
+        g.wait()
     assert a.down == LIES and not B.me(g)["left"]
     g.wait()
     assert a.down == LIES - 1
@@ -263,9 +264,9 @@ def test_strike_from_another_square_and_it_is_wide_open(play):
             g.marks, g.signed = {}, {}             # else it stands open until those have gone off, too
         g.fx = []
         g.try_move(a.x - g.player.x, a.y - g.player.y)
-        assert a.open == 2 * moved and not (moved and a.wind)
+        assert a.open == OPENS * moved and not (moved and a.wind)
         assert any(f["t"] == "caught" for f in g.fx) is moved and B.me(g)["rest"] == REST
-        for left in (1, 0) if moved else ():       # two more blows, and it is itself again
+        for left in range(OPENS - 1, -1, -1) if moved else ():      # as many blows more, and it is itself again
             g.wait()
             assert a.open == left and not a.wind
 

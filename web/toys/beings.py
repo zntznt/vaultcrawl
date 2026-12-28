@@ -18,7 +18,7 @@ import random
 from web.marks import CHARGE, LIGHT, ORTH
 from web.toys import Toy
 
-LASTS = {"drift": 3, "hush": 3, "small": 4, "echo": 4}     # turns, the one in which you put it on among them
+LASTS = {"drift": 4, "hush": 4, "small": 5, "echo": 5}     # turns, the one in which you put it on among them: enough to walk three squares and strike
 LOOKS = ("lantern", "eyeless")
 NAMES = {"drift": "Umbrella", "hush": "Long ears", "small": "Small", "echo": "Horn", "lantern": "Lamp", "eyeless": "Eye"}
 REST = 8                              # turns before you can be anything else again
