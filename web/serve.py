@@ -302,7 +302,7 @@ class Session:
                     side=a.allegiance, boss=a.is_boss, q=a.quality, tier=a.tier, note=a.source,
                     foe=bool(self.game.hostile(self.game.player, a)), look=self.game.creature_stats(a),
                     asleep=a.allegiance == "monster" and not getattr(a, "awake", True),
-                    open=getattr(a, "open", 0), due=self.due.get(tag(a), 0), hits=a.atk, danger=getattr(a, "danger", 0), small=getattr(a, "small", False),
+                    open=getattr(a, "open", 0), due=self.due.get(tag(a), 0), hits=a.atk, danger=getattr(a, "danger", 0), small=getattr(a, "small", False), dug=getattr(a, "dug", 0),
                     wind=bool(getattr(a, "wind", None)), score=[[s, ELEMENTS[e]] for s, e in getattr(a, "score", ())],
                     lord=not a.is_boss and self.game.holders.get(a.source) is a, calling=getattr(a, "calling", 0),
                     calls=self.game._title(a.called.source) if getattr(a, "calling", 0) else "",
@@ -574,8 +574,10 @@ class Session:
                      "wall": lambda: f"Shove {name} into the wall for {w['gain']}" + (": it loses a turn" if w["winds"] else ""),
                      "pair": lambda: f"Shove {name} into {w['other'].name.split(' of ')[0]}: {g.might()} to each",
                      "rig": lambda: f"Shove {name} into the {w['what']}: does {w['gain']}",
+                     "pull": lambda: (f"Pull {name} onto the {w['hurt']}" if w["gain"] > 0 else f"Pull {name} along" if name else f"Pull the {g.lying(w['at'])} along")
+                     + (f", but step into {w['me']}" if w["me"] else ""),
                      "body": lambda: f"Shove the {g.lying(w['at'])} into {name}: {self.tale(w)}" if name else f"Slide the {g.lying(w['at'])} that way, {ELEMENTS[w['element']]} and all"}[w["kind"]]()
-            out.append([k, words, w["gain"], w["gain"] > 0 and w["kind"] != "wall", w.get("to") or w.get("at")])
+            out.append([k, words, w["gain"], w["gain"] > 0 and w["kind"] != "wall" and not w.get("me"), w.get("to") or w.get("at")])
         return sorted(out, key=lambda s: -s[2])
 
     def tale(self, w) -> str:
