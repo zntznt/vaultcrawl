@@ -8,7 +8,7 @@ from tests.test_relight import arena, play, reader  # noqa: F401
 from web.marks import CHARGE, ELEMENTS, FIRE, WATER, add
 from web.relight import LAND, Relit
 from web.toys import TOYS
-from web.toys.hunters import BOARD, DOORS, GRUDGE, LEAD, NEED, STAND
+from web.toys.hunters import AID, STAY, BOARD, DOORS, GRUDGE, LEAD, NEED, STAND
 
 T = next(t for t in TOYS if t.name == "hunters")
 spot = lambda a: (a.x, a.y)
@@ -490,3 +490,53 @@ def test_who_is_called_by_somebody_it_hates_comes_and_goes_for_the_caller(three)
     b.__dict__.pop("called", None)
     g.wait()
     assert a.quarrel is b and b.quarrel is a and not a.bound and not b.bound and a.called is b and g.lent(a, FIRE) is None
+
+
+@pytest.fixture
+def near_death(three):
+    """You at half your life, hurt this very turn by the hunter's kind, and a house at odds with it that stands with you."""
+    g, a, (x, y), put = three()
+    house = next(r["factionId"] for r in g.m["regions"] if T.land(g, r["factionId"]) and T.at_odds(g, r["factionId"], T.house(a)))
+    g.hunt["hurts"][house] = -STAND
+    a.open = a.sore = 99
+    assert T.helper(g, a) == house and any(s[0] == a._tag for s in told(g)["sends"])
+    g.player.max_hp, g.player.hp = 100, 50
+    add(g.marks, spot(g.player), FIRE, 5, 1)
+    g.signed = {spot(g.player): a}
+    g.shown = g.ahead()
+    g.wait()
+    return g, a, house
+
+
+def test_badly_hurt_help_comes_where_and_when_the_page_said(near_death):
+    g, a, house = near_death
+    cx, cy, left, _, here = told(g)["aid"]
+    assert not here and left == AID
+    for n in range(left):
+        assert not told(g)["aid"][4] and told(g)["aid"][2] == left - n
+        g.wait()
+    b = g.hunt["aid"]["who"]
+    assert told(g)["aid"][4] and T.house(b) == house and T.spares(g, b) and b.quarrel is a and max(abs(b.x - cx), abs(b.y - cy)) < 2      # there, and at work at once
+    was = a.hp
+    for _ in range(STAY + 2):
+        g.wait()
+    assert a.hp < was and g.hunt["aid"] is None and not any(o is b for o in g.actors) and g.hunt["hurts"][house] == 0      # spent
+
+
+def test_no_help_and_nothing_spent_once_it_is_over(near_death):
+    g, a, house = near_death
+    g.actors.remove(a)
+    g.wait()
+    assert g.hunt["aid"] is None and g.hunt["hurts"][house] == -STAND
+
+
+def test_strike_your_helper_and_it_leaves(near_death):
+    g, a, house = near_death
+    for _ in range(AID):
+        g.wait()
+    b = g.hunt["aid"]["who"]
+    g.player.x, g.player.y = next((b.x + i, b.y + j) for i, j in ((-1, 0), (1, 0), (0, 1), (0, -1)) if g.level.walkable(b.x + i, b.y + j) and g.actor_at(b.x + i, b.y + j) is None)
+    g.marks.clear()
+    g.try_move(b.x - g.player.x, b.y - g.player.y)
+    g.wait()
+    assert g.hunt["aid"] is None and not any(o is b for o in g.actors) and not g.hunt["hurts"][house] <= -STAND

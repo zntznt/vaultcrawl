@@ -37,6 +37,7 @@ DOORS = 2                              # how many doors it follows you through
 SEE = 7                                # from how far two houses at odds go for each other
 GRUDGE = 3                             # turns for which one you struck is yours, whoever else is about
 STAND = 3                              # how far below nothing a house stands with you: as many of its rivals felled, less what it held against you
+AID, STAY = 3, 20                      # turns until whoever a friendly house sends is with you, and how long it stays at most
 EYES = 9                               # from how far one of a house that stands with you sees you hurt
 HOLD = 7                               # and how far off it waits while you are busy with one of its own
 PATIENCE = 120                         # turns without a scratch on it, and it goes home
@@ -109,6 +110,7 @@ class Hunters(Toy):
         self._walked(g)
         self._count(g)
         self._news(g)
+        self._aid(g)
         self._quarrel(g)
 
     def entered(self, g, c):
@@ -158,6 +160,8 @@ class Hunters(Toy):
                 if o := self.steps_in(g, foe):
                     o.sworn = foe
                     g.fx.append(dict(t="stand", how="in", house=self.title(g, self.house(o)), at=[*spot(o)], to=[*spot(foe)]))
+                elif g.player.hp * 2 <= g.player.max_hp:
+                    self._ask(g, foe)
             if f["t"] in ("shove", "throw"):
                 way = "shove" if f["t"] == "shove" and f["what"] in ("along", "wall", "pair") else "burst"
                 shoved = f.get("to") if way == "shove" else None
@@ -407,6 +411,58 @@ class Hunters(Toy):
         g.fx.append(dict(t="tread", at=[a.x, a.y], tiles=[[*c] for c in sorted(tiles)]))
         return True
 
+    # ================================================================ help
+    def helper(self, g, foe):
+        """The house that would send somebody if this one hurt you badly: it stands with you, and is at odds with it."""
+        s = self.mind(g)
+        if s.get("aid") or not self._open(g) or foe.allegiance != "monster":
+            return None
+        return min((f for f in s["hurts"] if s["hurts"][f] <= -STAND and self.land(g, f) and self.at_odds(g, f, self.house(foe))), default=None)
+
+    def _ask(self, g, foe):
+        """You are half dead: a house that stands with you sends somebody. Where it will stand is settled now, and you are told."""
+        me, house = spot(g.player), self.helper(g, foe)
+        if not house:
+            return
+        steps, door = g._reach(me), g._reach(self.at(g)["door"] or me)
+        free = [c for c in door if 2 <= steps.get(c, 0) <= CLOSE and far(g, c, spot(foe)) <= SEE and g.actor_at(*c) is None and c not in g.steps and c not in g._gates]
+        if not free:
+            return
+        self.mind(g)["aid"] = dict(house=house, foe=foe, at=min(free, key=lambda c: (door[c], c)), left=AID + 1, who=None, stay=STAY, ground=g.level)
+        g.fx.append(dict(t="stand", how="sends", house=self.title(g, house)))
+        g.log(f"{self.title(g, house)} sends somebody to stand by you.")
+
+    def _aid(self, g):
+        from runtime.entities import Actor
+        s = self.mind(g)
+        if not (h := s.get("aid")):
+            return
+        a, foe = h["who"], h["foe"]
+        over = h["ground"] is not g.level or s["hurts"][h["house"]] > -STAND or foe.hp <= 0 or not any(o is foe for o in g.actors)
+        if a is None:
+            h["left"] = max(0, h["left"] - 1)
+            if over:
+                s["aid"] = None                    # nobody has to come any more, and nothing is spent
+            elif not h["left"] and g.actor_at(*h["at"]) is None and h["at"] != spot(g.player):
+                note, kind, element = self._kind(g, h["house"])
+                h["who"] = a = Actor(x=h["at"][0], y=h["at"][1], glyph="H", name="", hp=1, max_hp=1, atk=1, source=note, faction=h["house"])
+                self.fit(g, a, min(5, 2 + g.relit // 6), element)
+                a.name, a.guarded, a.awake, a.sworn = f"the {kind} of {self.title(g, h['house'])}", True, True, foe
+                g.actors.append(a)
+                g.fx.append(dict(t="stand", how="here", house=self.title(g, h["house"]), at=[*h["at"]]))
+            return
+        h["stay"] -= 1
+        if a.hp > 0 and not any(o is a for o in g.actors):      # it would have closed your last way: it tries again
+            h.update(who=None, left=1)
+        elif a.hp <= 0 or over or h["stay"] < 1 or not a.awake or a.allegiance != "monster":
+            s["aid"] = None
+            if a.hp > 0 and a.allegiance == "monster":
+                g._sweep({c for c, by in g.signed.items() if by is a})
+                self._away(g, a)
+            if s["hurts"][h["house"]] <= -STAND:   # the favour is spent
+                s["hurts"][h["house"]] = 0
+            g.fx.append(dict(t="stand", how="done", house=self.title(g, h["house"])))
+
     # ================================================================ two houses at odds
     def spares(self, g, a) -> bool:
         """Does this one leave you be? A warden never does: it holds the way out, whoever its house stands with."""
@@ -550,6 +606,9 @@ class Hunters(Toy):
         out = dict(houses=houses, strangers=[[a._tag, self.title(g, self.house(a)) if self.house(a) != home or self.spares(g, a) else "", self.at_odds(g, home, self.house(a)), self.spares(g, a), says(a, goes), says(a, helps)]
                                              for a in seen if hasattr(a, "_tag") and (home and self.house(a) != home or self.spares(g, a) or says(a, goes) or says(a, helps))],
                    feuds=[[*spot(a), *spot(o)] for a, o in goes], hated=[a._tag for a in foes if getattr(a, "calling", 0) and self.at_odds(g, self.house(a), self.house(a.called))], ready=[a._tag for a in {id(o): o for _, o in helps}.values()], hunter=None)
+        h = s.get("aid")
+        out["aid"] = [*h["at"], max(1, h["left"]), self.title(g, h["house"]), h["who"] is not None] if h else None
+        out["sends"] = [[a._tag, self.title(g, f)] for a in foes if a.awake and not self.spares(g, a) and (f := self.helper(g, a))]
         if h := s["out"]:
             a, at = h["who"], self.at(g)
             out["hunter"] = dict(house=self.title(g, h["house"]), kind=a.kind, here=h["here"], doors=DOORS - h["doors"], open=self._open(g), left=h["left"], door=list(at.get("door") or ()),
