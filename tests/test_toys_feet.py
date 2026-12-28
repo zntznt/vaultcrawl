@@ -227,12 +227,10 @@ def test_a_blow_that_sends_it_flying_changes_where_it_lands(field):
 
 
 def test_each_trademark_keeps_its_own(field):
-    for who, steps in (("echo", False), ("scribe", False), ("wisp", True), ("revenant", True)):
+    for who, steps in (("echo", False), ("scribe", True), ("wisp", True), ("revenant", True)):
         g, a, (x, y) = field(who=who)
         assert g.trade(a) is TRADES[who]
-        a.score, a.rest = [("lance", LIGHT)], getattr(a, "rest", 0)
-        if who in ("wisp", "revenant"):
-            del a.rest
+        a.score = [("lance", LIGHT)]
         for _ in range(6):
             if a.wind:
                 break
@@ -278,7 +276,7 @@ def test_one_of_yours_steps_as_well(field):
 
 def test_what_is_offered_works_and_the_foot_tells_the_truth(play):  # noqa: F811
     """Whole rooms, moved about in at random among what the page offers and what is safe: whoever has a foot lands there."""
-    kept = broken = offered = 0
+    kept = broken = offered = led = astray = 0
     for seed in range(12):
         s = play()
         g, rng = s.game, random.Random(seed)
@@ -306,7 +304,7 @@ def test_what_is_offered_works_and_the_foot_tells_the_truth(play):  # noqa: F811
             way = DIRS[offers[0][2]] if offers and rng.random() < .7 else rng.choice(safe or [(0, 0)])
             me = g.player.x + way[0], g.player.y + way[1]
             plan, turn, level = [w for w in FEET.coming(g, me) if w["turns"] == 1], g.turn, g.level
-            g.fx = []
+            g.fx, lead = [], FEET.led(g, me)
             g.wait() if way == (0, 0) else g.try_move(*way)
             if g.turn == turn:
                 g.wait()
@@ -315,13 +313,16 @@ def test_what_is_offered_works_and_the_foot_tells_the_truth(play):  # noqa: F811
                 continue
             if any(f["t"] == "burst" for f in g.fx):      # what lay beside the blast went off with it and moved them all: no page foretells that
                 continue
+            then = {id(w["who"]): w["to"] for w in FEET.coming(g, (-99, -99))}
+            for w in lead:                            # and whoever you steer mostly goes where it could: somebody else may walk or lay a mark in between
+                led, astray = led + 1, astray + (then.get(id(w["who"])) != w["to"])
             for w in plan:
                 if (w["who"].x, w["who"].y) == tuple(w["to"]):
                     kept += 1
                 else:
                     broken += 1
-                    print(seed, g.turn, w["who"].kind, w, (w["who"].x, w["who"].y), g.fx, g.country())
     assert kept > 25 and offered and broken <= kept // 50, (kept, broken, offered)
+    assert led > 10 and astray <= led // 5, (led, astray)
 
 
 def test_thrown_back_by_its_own_wall_it_is_far_enough_for_a_run(field):
@@ -359,3 +360,24 @@ def test_a_crystal_shoved_into_its_road_and_lit_by_it(field):
     g.wait()
     g.wait()
     assert a.hp < hp
+
+
+def test_you_steer_it_the_turn_before(field):
+    """Two shapes: the second is aimed at wherever you have got to. The page says which square leads it into something, and it does."""
+    g, a, (x, y) = field()
+    a.score = [("saltire", LIGHT), ("lance", LIGHT)]
+    g.system("structures").crystals[x + 1, y + 2] = 1
+    b = other(g, a, (x + 2, y + 1))
+    b._staggered = 99
+    g.player.x, g.player.y = x + 4, y + 2
+    g.wait()
+    assert a.wind and told(g) is None
+    k, _, _, words, hot = FEET.strike(g)[0]
+    assert words.startswith("From there you could lead ") and "into Other: 4 to each" in words and not hot
+    g.try_move(*DIRS[k])
+    assert told(g)[0]["stop"] == "who"
+    hp = a.hp, b.hp
+    g.marks = {c: m for c, m in g.marks.items() if c not in ((a.x, a.y), (b.x, b.y))}
+    way = next(w for w in DIRS.values() if g.haven((g.player.x + w[0], g.player.y + w[1])))
+    g.try_move(*way)
+    assert (a.hp, b.hp) == (hp[0] - g.might(), hp[1] - g.might())

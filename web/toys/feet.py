@@ -7,7 +7,7 @@
 
 The way is settled when the last shape is laid, and goes with the creature if you move it. What it meets on the way decides the rest,
 exactly as when a run of yours sends it flying (`Relit._send`): a wall, somebody, a machine, something loaded. You only stop it, and it
-never goes onto a square it has marked itself, nor onto lit ground. After that it stands open for as many turns as it now is squares away.
+never comes to rest on a square it has marked itself, nor on lit ground. After that it stands open for as many turns as it now is squares away.
 A foot on the floor shows where, for the whole turn in which you can still do something about it.
 """
 from __future__ import annotations
@@ -27,38 +27,44 @@ class Feet(Toy):
     name = "feet"
 
     # ---------------------------------------------------------------- which way
+    @staticmethod
+    def _way(g, a, shape, goal) -> tuple:
+        """(which way, how many squares) this shape sends it off, aimed at that square."""
+        i, j = g.off((a.x, a.y), goal)
+        if shape in ACROSS or shape == "tread":       # these two go by the longer side, as their figures do
+            i, j = (i, 0) if abs(i) >= abs(j) else (0, j)
+        i, j = sign(i), sign(j)
+        return ((-i, -j), 1) if shape in ACROSS else ((i, j), 2 * (shape in LINE and (i, j) != (0, 0)))
+
+    @staticmethod
+    def _still(a) -> bool:
+        """The Echo is left out: it goes where you went, that is promised already, and it cannot do both."""
+        return hasattr(a, "copying")
+
     def settled(self, g):
         """Once the last shape of an attack is on the ground, the step after it is settled."""
         for a in g.actors:
-            wind = getattr(a, "wind", None)
-            if not wind:
+            if not getattr(a, "wind", None):
                 a.foot = None
-            # what only rests after an attack (the Echo, the Scribe) is not carried off its feet by it either: both have a step of their own, already promised
-            elif getattr(a, "foot", None) is None and not hasattr(a, "rest") and (a.commit < 2 or len(a.score) < 2):
-                i, j = g.off((a.x, a.y), a.goal)
-                if a.blow in ACROSS or a.blow == "tread":      # these two go by the longer side, as their figures do
-                    i, j = (i, 0) if abs(i) >= abs(j) else (0, j)
-                way, n = (sign(i), sign(j)), 2 if a.blow in LINE else 1 if a.blow in ACROSS else 0
-                a.foot = ((-way[0], -way[1]) if a.blow in ACROSS else way, n if any(way) else 0)
+            elif getattr(a, "foot", None) is None and not self._still(a) and (a.commit < 2 or len(a.score) < 2):
+                a.foot = self._way(g, a, a.blow, a.goal)
 
     @staticmethod
-    def _goes(g, a, you=None) -> dict | None:
+    def _goes(g, a, foot, you=None) -> dict | None:
         """Where it ends up from where it stands: `Relit.flight`, or None if it stays. It does if it would shut you in, from the square `you` are on."""
-        way, n = a.foot
-        c, k = (a.x, a.y), 0
-        while k < n:
-            c = g.lap((c[0] + way[0], c[1] + way[1]))
-            if c in g.marks and g.signed.get(c) is a or c in g._town_tiles and a.allegiance == "monster":
-                break
-            k += 1
-        w = g.flight((a.x, a.y), way, k) if k else None
-        if not w or not w["far"] and w["stop"] in ("", "wall"):      # with no way to go it hurts nobody: back against a wall it just stands there
-            return None
-        if you != NOWHERE and g.fair():
-            with g.as_if([(a, w["to"])]):
-                if not g.fair():
-                    return None
-        return dict(w, way=way, n=k)
+        for n in range(foot[1], 0, -1):
+            w = g.flight((a.x, a.y), foot[0], n)
+            to = w["to"]
+            if to in g.marks and g.signed.get(to) is a or to in g._town_tiles and a.allegiance == "monster":
+                continue                              # it would stand on a mark of its own, or on lit ground: a square less, then
+            if not w["far"] and w["stop"] in ("", "wall"):      # with no way to go it hurts nobody: back against a wall it just stands there
+                return None
+            if you != NOWHERE and g.fair():
+                with g.as_if([(a, to)]):
+                    if not g.fair():
+                        return None
+            return dict(w, way=foot[0], n=n)
+        return None
 
     @staticmethod
     def _last(g, a) -> bool:
@@ -71,7 +77,7 @@ class Feet(Toy):
         for a in list(g.actors):
             if a not in g.actors or not getattr(a, "foot", None) or not a.wind or getattr(a, "_staggered", 0) > 0 or not self._last(g, a):
                 continue
-            w, a.foot = self._goes(g, a), ()          # once to an attack
+            w, a.foot = self._goes(g, a, a.foot), ()        # once to an attack
             if w and w["stop"]:
                 g._send((a.x, a.y), w["way"], w["n"])
             elif w:
@@ -105,7 +111,7 @@ class Feet(Toy):
                         ok = t not in (you, (a.x, a.y)) and t not in left and g.level.walkable(*t) and t not in g._town_tiles and g.actor_at(*t) is None
                         w = dict(to=t, at=t, far=1, stop="", way=(0, 0)) if ok else None
                     else:
-                        w = self._goes(g, a, you)
+                        w = self._goes(g, a, a.foot, you)
                     if w:
                         out.append(dict(w, who=a, was=(a.x, a.y), turns=turns, hurt=g._crash(w["stop"])))
                         a.x, a.y = w["to"]
@@ -119,26 +125,54 @@ class Feet(Toy):
                     d.update(had)
         return out
 
+    def led(self, g, me) -> list:
+        """Whose last shape is still to come: where it would step if you ended this turn on `me` and it aimed there. The turn in which you steer it."""
+        who = [a for a in g.actors if getattr(a, "wind", None) and getattr(a, "foot", None) is None and a.commit == 2 and len(a.score) > 1 and not self._still(a)
+               and not getattr(a, "tying", False) and not getattr(a, "_staggered", 0) and g.hostile(g.player, a)]
+        if not who:
+            return []
+        (left, wet, _), was, out = step(g.marks, g.wet(), g.law), (g.marks, g.damp), []
+        with g.as_if([], me):
+            try:
+                for a in who:
+                    g.marks, g.damp = left, wet
+                    marks = g._inked(a, a.score[-1], 1) if any(c in left for c in a.wind) else None
+                    if marks and g.fair(marks):
+                        g.marks, g.damp, _ = step(marks, wet, g.law)
+                        if w := self._goes(g, a, self._way(g, a, a.score[-1][0], g.prey(a)), NOWHERE):
+                            out.append(dict(w, who=a, turns=2, hurt=g._crash(w["stop"])))
+            finally:
+                g.marks, g.damp = was
+        return out
+
+    @staticmethod
+    def harm(g, w, due=0) -> int:
+        """What such a step costs them, less what it costs yours."""
+        a, o = w["who"], w.get("other")
+        return g.feels(a, w["hurt"] + due, wait=1) + g.force() * (w["stop"] in ("load", "rig")) + (g.feels(o, w["hurt"], wait=1) * (1 if g.hostile(g.player, o) else -2) if o else 0)
+
     def strike(self, g):
-        """You have to leave this square anyway: where to, so that you are beside it when it has come to rest."""
+        """Where to step, so that it ends beside you or runs into something: with the foot there already, or in the turn before, when it has yet to aim."""
         from web.relight import gap
         me, best = (g.player.x, g.player.y), None
-        if g.haven(me) or not self.coming(g):
+        if not any(getattr(a, "wind", None) and getattr(a, "foot", None) != () for a in g.actors):
             return []
-        walk, shut, then = g.level.walkable, {c for t in _toys() for c in (*t.solid(g), *t.slick(g))}, (g.ahead()[1:2] or [{}])[0]
+        walk, shut, then, flee = g.level.walkable, {c for t in _toys() for c in (*t.solid(g), *t.slick(g))}, (g.ahead()[1:2] or [{}])[0], not g.haven(me)
         for k, (i, j) in WAYS.items():
             c = g.lap((me[0] + i, me[1] + j))
             if not g.haven(c) or c in g.rigs or c in shut or c in g.steps or c in g._gates or i and j and not (walk(me[0] + i, me[1]) or walk(me[0], me[1] + j)):
                 continue
-            for w in self.coming(g, c):
-                a, due = w["who"], then.get(w["to"], (0,))[0]
-                if w["turns"] > 1 or not g.hostile(g.player, a) or gap(w["to"], c) != 1:
+            for w in (*(self.coming(g, c) if flee else ()), *self.led(g, c)):
+                a, soon = w["who"], w["turns"] > 1
+                due = 0 if soon else then.get(w["to"], (0,))[0]
+                harm = self.harm(g, w, due)
+                if a.blow in LEAPS or not g.hostile(g.player, a) or harm < 0 or (soon or gap(w["to"], c) > 1) and not harm:
                     continue
-                harm = g.feels(a, w["hurt"] + due, wait=1) + g.force() * (w["stop"] in ("load", "rig"))
-                if best is None or (harm, not i or not j) > best[0]:
-                    met = {"who": lambda: f"runs into {short(w['other'])}: {w['hurt']} to each", "wall": lambda: f"runs into the wall: {g.feels(a, w['hurt'], wait=1)}, and it loses a turn",
-                           "rig": lambda: "sets off the machine", "load": lambda: "sets off what lies there"}.get(w["stop"], lambda: "comes to rest beside you" + (f", on the {due}" if due else ""))()
-                    best = (harm, not i or not j), [k, "move", k, f"Step clear: {short(a)} {met}", True]
+                if best is None or (not soon, harm, not i or not j) > best[0]:
+                    met = {"who": lambda: f"into {short(w['other'])}: {w['hurt']} to each", "wall": lambda: f"into the wall: {g.feels(a, w['hurt'], wait=1)}, and it loses a turn",
+                           "rig": lambda: "into the machine", "load": lambda: "into what lies there: it goes off"}.get(w["stop"], str)()
+                    best = (not soon, harm, not i or not j), [k, "move", k, f"From there you could lead {short(a)} {met}" if soon else
+                                                              f"Step clear: {short(a)} " + (f"runs {met}" if met else "comes to rest beside you" + (f", on the {due}" if due else "")), not soon]
         return [best[1]] if best else []
 
     def show(self, g, known):
