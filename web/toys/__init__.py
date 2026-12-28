@@ -74,6 +74,10 @@ class Toy:
         """How much of a wound of `n` you would feel. Asked beforehand as well, so it must change nothing."""
         return n
 
+    def felt(self, g, a, n, how, wait) -> int:
+        """How much of a wound of `n` this creature would feel: as `takes` in web/trades, asked after it, and it must change nothing."""
+        return n
+
     def show(self, g, known: set):
         """What the page needs to draw it: plain lists and dicts, only of tiles you have seen. None for nothing."""
         return None

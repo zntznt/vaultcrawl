@@ -677,7 +677,7 @@ class Relit(Game):
                 return None
             to, e = (hit.x, hit.y) if on else to, self.loads[c]
             return dict(self.goes(to, e, c) if on else dict(gain=0), kind="body", at=c, to=to, foe=hit if on else None, element=e)
-        if not self.hostile(p, foe):
+        if not self.hostile(p, foe) or getattr(foe, "braced", False):      # some have learned to stand
             return None
         due = lambda t: now.get(t, (0,))[0]
         if to := self.thrown(foe, dx, dy):
@@ -933,7 +933,10 @@ class Relit(Game):
 
     def takes(self, a, n, how="blast", wait=0) -> int:
         """How much of a wound this one would feel: in what is left of this turn, or `wait` turns after it."""
-        return t.takes(self, a, n, how, wait) if (t := self.trade(a)) and n > 0 else n
+        n = t.takes(self, a, n, how, wait) if (t := self.trade(a)) and n > 0 else n
+        for toy in TOYS:
+            n = toy.felt(self, a, n, how, wait)
+        return n
 
     def feels(self, a, n, how="blast", wait=0) -> int:
         """The same, and never more than the life it has: what every promise on the page counts with."""

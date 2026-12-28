@@ -502,7 +502,7 @@ class Session:
         for k, a in foes[:2]:
             name, free = a.name.split(" of ")[0], getattr(a, "open", 0) > 0 or not getattr(a, "awake", True)
             does = t.strike(g, a) if (t := g.trade(a)) else ""
-            if does is None:                       # nothing would come of it
+            if does is None or not does and not g.takes(a, g.might(), "blow"):      # nothing would come of it
                 continue
             out.append([k, "move", k, f"Strike {name}: {does}" if does else f"Strike {name} for {(d := g.takes(a, g.might(), 'blow'))}" + (", enough to fell it" if d >= a.hp else ", it is open" if free else ""), free])
         for k, words, gain, hot, _ in self.shoves():
