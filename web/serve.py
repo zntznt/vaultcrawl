@@ -12,6 +12,7 @@ import argparse
 import json
 import re
 import threading
+import unicodedata
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -58,11 +59,12 @@ def prose(md: str) -> str:
             if ln.strip() and not re.match(r"\s*(#|- \[|!\[|\||>?\s*\[!)", ln)]
     text = re.sub(r"\[\[(?:[^\[\]|]+\|)?([^\[\]]+)\]\]", r"\1", " ".join(keep))
     text = re.sub(r"\[([^\[\]]+)\]\([^)]{0,2000}\)", r"\1", text)
-    text = re.sub(r"https?://\S+|\S{60,}", "", text)       # addresses and machine text are not words
+    text = re.sub(r"https?://\S+|[!-~]{60,}", "", text)    # addresses and machine text are not words
     text = re.sub(r"[*_`]", "", text).replace("\u2014", ",").replace(" ,", ",").replace("->", "to")
     for a, b in (("\u2019", "'"), ("\u2018", "'"), ("\u201c", '"'), ("\u201d", '"'), ("\u2013", "-")):
         text = text.replace(a, b)
-    return re.sub(r"\s+", " ", text.encode("ascii", "ignore").decode()).strip()
+    text = "".join(c for c in unicodedata.normalize("NFC", text) if c.isspace() or c.isascii() and c.isprintable() or unicodedata.category(c)[0] in "LMNP")      # any script, but no little pictures
+    return re.sub(r"\s+", " ", text).strip()
 
 
 class Stage(Relit):

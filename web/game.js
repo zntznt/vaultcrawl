@@ -389,7 +389,7 @@ function spr(s, x, y, o = {}) { const a = typeof s === "string" ? atlas.S[s] : s
 function sprite(a, w, h, x, y, o) { if (ni >= MAXI || x + w < camI[0] || x - w > camI[0] + RW || y + PAD - (o.z || 0) < camI[1] - 4 || y + PAD - h - (o.z || 0) > camI[1] + RH) return;
   let c = o.c || [1, 1, 1]; const i = ni++ * 16; if (PAINTLY && !(o.m > 1 && o.m !== 5 && o.m !== 9)) c = c[0] + c[1] + c[2] < 1.5 ? c.map(v => v * .3 + .74) : c.map(v => Math.min(1.06, v * 1.14));   // paint has no black in it, not even where nobody has lit a lamp
   if (o.m === 9) inview.push(i); buf[i] = x; buf[i + 1] = y + PAD; buf[i + 2] = o.z || 0; buf[i + 3] = o.m || 0; buf[i + 4] = w; buf[i + 5] = h; buf[i + 6] = a.u || 0; buf[i + 7] = a.v || 0; buf[i + 8] = c[0]; buf[i + 9] = c[1]; buf[i + 10] = c[2]; buf[i + 11] = o.k ?? 1; buf[i + 12] = o.sway || 0; buf[i + 13] = o.seed || 0; buf[i + 14] = o.flash || 0; buf[i + 15] = o.flip || 1; }
-const glyph = (code, x, y, o) => spr("ch" + (code > 32 && code - 32 < FONT.length ? code - 32 : 10), x, y, o);
+const glyph = (code, x, y, o) => { code = bareOf(code); spr("ch" + (code > 32 && code - 32 < FONT.length ? code - 32 : 10), x, y, o); };
 const bind = (pr, m) => { gl.useProgram(pr.p); Object.entries(m).forEach(([n, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(pr.u[n], i); }); };
 
 let last = 0, time = 0;
