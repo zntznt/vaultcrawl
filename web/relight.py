@@ -26,7 +26,7 @@ from runtime.play import bfs_step
 from runtime.systems import System
 from web.ground import disc, hall, lap, lay
 from web.figures import CLOCK, KNOTS, LEAPS, OWN, REACH, SMALL, WIDE
-from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, ORTH, WATER, PLAIN, Law, add, beside, forecast, moved, pair, pile, step, survivable
+from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, ORTH, WATER, PLAIN, Floor, Law, add, beside, forecast, moved, pair, pile, step, survivable
 from web.places import COOL, KIND, PLACES, blown, printed, reach, spare
 from web.toys import TOYS
 from web.trades import TRADES
@@ -145,6 +145,7 @@ class Round(System):
 class Relit(Game):
     fx: list = []
     shown, at, phased, hauling, _eyes = (), None, False, False, frozenset()
+    slid = None                       # the way you went over ice this turn, if you did
     struck_way = None                 # the way of your last blow, until a trade has read it
     dark_rules = False                # the engine builds the world first; then the lights go out
 
@@ -414,6 +415,7 @@ class Relit(Game):
         """Stand machines in these rooms, never where one would close a way through, and lay the marsh's pools."""
         level = self.level
         rigs = level.rigs = {}
+        level.ice, level.grass = {}, frozenset()     # see `marks.Floor`
         level.pools, level.bodies, shards = set(), {}, self.system("structures").crystals
         self.system("structures")._detonate = lambda game, reactions, c: self._burst(c, ride=False) if c in self.loads else None      # the one before may have set it off
         solid = level.walkable
@@ -712,6 +714,11 @@ class Relit(Game):
                 return None
             full = {(a.x, a.y) for a in self.actors if a is not foe} | {me}
             more = dict(hurt=due(me), gain=self.feels(foe, due(me)) - self.feels(foe, due(c)))
+        if foe:                                    # over ice you go on, and how far depends on where it has got to
+            foe.x, foe.y = me
+        to = self.glide(to, (dx, dy))
+        if foe:
+            foe.x, foe.y = c
         if ahead and not survivable(to, ahead[1:], lambda t: self.level.walkable(*t) and t not in full):
             return None
         return dict(kind="pull", foe=foe, to=me, me=self.born(due(to)) if due(to) else 0, **more)
@@ -1034,7 +1041,22 @@ class Relit(Game):
     def wet(self) -> set:
         if self.damp is not None:                  # looking a turn ahead
             return self.damp
-        return {c for c, v in self.system("reactions").props.items() if "wet" in v} | getattr(self.level, "pools", set())
+        ice = getattr(self.level, "ice", {})
+        wet = {c for c, v in self.system("reactions").props.items() if "wet" in v} | getattr(self.level, "pools", set())
+        return Floor(wet - ice.keys(), ice, getattr(self.level, "grass", frozenset()))
+
+    def glide(self, c, way, who=None) -> tuple:
+        """Where somebody who comes onto this tile, going that way, ends up: over ice they go on until it ends or something stops
+        them. You are only carried where you come to no harm. Nobody asks the others."""
+        end, full = c, {(a.x, a.y) for a in self.actors if a is not who} | {(self.player.x, self.player.y)}
+        for _ in (ice := getattr(self.level, "ice", {})) if c not in full else ():
+            n = self.lap((c[0] + way[0], c[1] + way[1]))
+            if c not in ice or not self.level.walkable(*n) or n in full or n in self.steps or n in self._gates or who and n in self._town_tiles:
+                break
+            c = n
+            if who or self.haven(c):
+                end = c
+        return end
 
     def ahead(self) -> list:
         """What the marked ground will do on each coming turn."""
@@ -1138,7 +1160,7 @@ class Relit(Game):
         """The ground moves on one turn, and whatever is due goes off."""
         self._arrive()
         self.steam = {c: n - 1 for c, n in self.steam.items() if n > 1}
-        if not self.marks:
+        if not self.marks and not getattr(self.level, "ice", None):
             return
         p, was = self.player, self.wet()
         due = self.shown and self.shown[0]
@@ -1149,6 +1171,8 @@ class Relit(Game):
             fire.add_prop(*c, "wet")
         for c in was - now:
             fire.clear_prop(*c, "wet")
+            getattr(self.level, "pools", set()).discard(c)
+        self.level.ice, self.level.grass = now.ice, now.grass
         if not gone:
             return
         self.last = {c: (before[c][0], 1, 99) for c in gone if c in before}
@@ -1547,7 +1571,7 @@ class Relit(Game):
             a.x, a.y = to
         elif other is None and to != (self.player.x, self.player.y) and to not in lit \
                 and (to not in self.marks or getattr(a, "small", False)):    # the loose ones do not look where they step
-            a.x, a.y = to
+            a.x, a.y = self.glide(to, d, a)
         a._acted_turn = self.turn
         return True
 
@@ -1882,6 +1906,9 @@ class Relit(Game):
         if self.loop and to in self.steps and not ((met := self.actor_at(*to)) and self.hostile(self.player, met)):
             x, y = self.steps[to]                  # the step is taken on the far side, where whatever lies there is
             self.player.x, self.player.y = x - dx, y - dy
+        if self.actor_at(*to) is None and (end := self.glide(to, (dx, dy))) != to:
+            self.player.x, self.player.y, self.slid = end[0] - dx, end[1] - dy, (dx, dy)       # it is all one step
+            self.fx.append(dict(t="ride", how="ice", path=[[*was], [*to], [*end]], me=True, to=[*end]))
         out = super().try_move(dx, dy)
         if (self.player.x, self.player.y) != was:
             self.run = self.run + 1 if self.heading == (dx, dy) else 1
@@ -1939,7 +1966,7 @@ class Relit(Game):
         else:
             for a in [a for a in self.actors if a.is_boss and a.allegiance != "monster"]:
                 self._unseat(a)
-        self.shown, self.at, self.phased = self.ahead(), (p.x, p.y), False
+        self.shown, self.at, self.phased, self.slid = self.ahead(), (p.x, p.y), False, None
         return None
 
     def hostile(self, a, b):

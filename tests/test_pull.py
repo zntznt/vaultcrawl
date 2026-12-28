@@ -113,3 +113,13 @@ def test_what_a_pull_promises_is_what_it_does(play, kind, tmp_path, monkeypatch)
             assert (hp - a.hp, life - g.player.hp) == (w["gain"] + base, w["me"]), (kind, wait, d, w)
             done += w["gain"] > 0
     assert done or kind in ("wisp", "revenant")
+
+
+def test_over_ice_you_slide_on_and_it_stays_where_you_stood(held):
+    g, a, (x, y) = held
+    g.level.ice = {(x + 3, y): (4, False), (x + 4, y): (4, False)}
+    add(g.marks, (x + 2, y), 0, 8, 1)
+    w = g.heft(1, 0)
+    assert (w["kind"], w["gain"], w["me"]) == ("pull", 8, 0)
+    g.shove(1, 0)
+    assert (g.player.x, g.player.y) == (x + 5, y) and (a.x, a.y) == (x + 2, y) and a.hp == 192

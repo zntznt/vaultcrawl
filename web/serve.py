@@ -412,7 +412,7 @@ class Session:
         g, p = self.game, self.game.player
         if not ahead or not ahead[0].get((p.x, p.y), (0,))[0]:
             return []
-        return [[p.x + i, p.y + j] for i, j in DIRS.values() if g.haven((p.x + i, p.y + j))]
+        return [[p.x + i, p.y + j] for i, j in DIRS.values() if g.haven(g.glide((p.x + i, p.y + j), (i, j)))]
 
     def dark(self) -> list:
         """Every room in every world that something still holds, wardens' own rooms aside."""
@@ -570,7 +570,7 @@ class Session:
             if not (w := g.heft(*d)):
                 continue
             name = w["foe"].name.split(" of ")[0] if w["foe"] else ""
-            words = {"along": lambda: f"Shove {name} onto the " + (f"spikes: {w['hurt']}" if w["spikes"] else str(w["hurt"])) if w["gain"] > 0 else f"Shove {name} back a step",
+            words = {"along": lambda: f"Shove {name} onto the " + (f"spikes: {w['hurt']}" if w["spikes"] else str(w["hurt"])) if w["gain"] > 0 else f"Shove {name} back " + ("a step" if (n := gap(w["to"], (w["foe"].x, w["foe"].y))) == 1 else f"{n} steps"),
                      "wall": lambda: f"Shove {name} into the wall for {w['gain']}" + (": it loses a turn" if w["winds"] else ""),
                      "pair": lambda: f"Shove {name} into {w['other'].name.split(' of ')[0]}: {g.might()} to each",
                      "rig": lambda: f"Shove {name} into the {w['what']}: does {w['gain']}",

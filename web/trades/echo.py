@@ -55,8 +55,8 @@ class Echo(Trade):
             did = ["go", *blow]
         elif thing is not None and thing is not at.get("thing"):
             did = [thing["t"], *(thing["way"] if thing["t"] == "shove" else self._way(g, thing["at"], thing["to"]))]
-        elif me != was and not g.phased and max(map(abs, g.off(was, me))) == 1:
-            did = ["go", *g.off(was, me)]
+        elif me != was and not g.phased and (g.slid or max(map(abs, g.off(was, me))) == 1):
+            did = ["go", *(g.slid or g.off(was, me))]
         at.update(me=me, turn=g.turn, thing=thing, did=[did, *at["did"]][:3])
 
     def _did(self, g, n):
@@ -107,6 +107,7 @@ class Echo(Trade):
         was, walk = (o.x, o.y), g.fair()
         to = g.lap((o.x + way[0], o.y + way[1]))
         if ok := self._free(g, o, to):
+            to = g.glide(to, way, o)
             o.x, o.y = to
             if walk and not g.fair():
                 o.x, o.y = was
@@ -157,6 +158,7 @@ class Echo(Trade):
             hit = to if what == "go" and a.struck and not out else self._meets(g, a, (x, y), what, (i, j)) if what != "shove" else None
             if what == "go" and not hit:
                 what, ok = "step", self._free(g, a, to)
+                to = g.glide(to, (i, j), a) if ok else to
                 x, y = to if ok else (x, y)
             elif what == "shove":
                 ok = (o := g.actor_at(*to)) is not None and o is not a and self._free(g, o, g.lap((to[0] + i, to[1] + j)))
