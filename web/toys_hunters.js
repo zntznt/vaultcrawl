@@ -34,6 +34,7 @@ function cards(d) {
     put(id, [own, helps && `If it hurts you here, ${helps} goes for it`].filter(Boolean).join(". "));
     const c = goes && document.querySelector(`#foes [data-id="${id}"] p`); if (c && c.textContent === "Coming for you") c.textContent = `Going for ${goes}, not for you`; }
   if (d.hunter?.here) put(d.hunter.id, d.hunter.says);
+  for (const id of d.hated) { const a = st.actors.find(a => a.id === id), c = document.querySelector(`#foes [data-id="${id}"] .call`); if (a && c) c.textContent = `Calls ${a.calls} in ${some1(a.calling, "turn")}. They are at odds: whoever comes goes for it`; }
 }
 const lit = (cx, cy) => (vis[idx(tileX(2 * cx), tileY(2 * cy))] || 0) > .25;
 

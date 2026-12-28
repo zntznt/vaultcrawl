@@ -427,7 +427,7 @@ class Hunters(Toy):
             return o
         if not (up or a.awake or out and a is out["who"]):
             return None
-        return min((o for o in them if o is not getattr(a, "bound", None) and self.at_odds(g, self.house(a), self.house(o)) and far(g, spot(a), spot(o)) <= SEE and g._sees(spot(a), spot(o))),
+        return min((o for o in them if self.at_odds(g, self.house(a), self.house(o)) and far(g, spot(a), spot(o)) <= SEE and g._sees(spot(a), spot(o))),
                    key=lambda o: (far(g, spot(a), spot(o)), o.x, o.y), default=None)
 
     def feuds(self, g) -> list:
@@ -450,6 +450,10 @@ class Hunters(Toy):
                 if g.holders.get(a.source) is a:
                     g._rouse(a)
                 a.awake = True
+                if o is getattr(a, "bound", None):         # it called, and somebody came who hates it: nothing ties these two
+                    had = a.called
+                    g._unbind(a)
+                    a.called = had
                 if was is None:
                     g.fx.append(dict(t="quarrel", at=[a.x, a.y], to=[o.x, o.y]))
 
@@ -545,7 +549,7 @@ class Hunters(Toy):
         # of whom, are they at odds with this house, do they stand with you, for whom it goes in place of you, and who steps in if it hurts you where you stand
         out = dict(houses=houses, strangers=[[a._tag, self.title(g, self.house(a)) if self.house(a) != home or self.spares(g, a) else "", self.at_odds(g, home, self.house(a)), self.spares(g, a), says(a, goes), says(a, helps)]
                                              for a in seen if hasattr(a, "_tag") and (home and self.house(a) != home or self.spares(g, a) or says(a, goes) or says(a, helps))],
-                   feuds=[[*spot(a), *spot(o)] for a, o in goes], ready=[a._tag for a in {id(o): o for _, o in helps}.values()], hunter=None)
+                   feuds=[[*spot(a), *spot(o)] for a, o in goes], hated=[a._tag for a in foes if getattr(a, "calling", 0) and self.at_odds(g, self.house(a), self.house(a.called))], ready=[a._tag for a in {id(o): o for _, o in helps}.values()], hunter=None)
         if h := s["out"]:
             a, at = h["who"], self.at(g)
             out["hunter"] = dict(house=self.title(g, h["house"]), kind=a.kind, here=h["here"], doors=DOORS - h["doors"], open=self._open(g), left=h["left"], door=list(at.get("door") or ()),

@@ -481,3 +481,11 @@ def test_a_walk_of_the_page_never_ends_in_striking_a_friend(play):  # noqa: F811
             break
     a = next(a for a in g.holders.values() if max(abs(a.x - g.player.x), abs(a.y - g.player.y)) == 1)
     assert a.hp == a.max_hp and not a.awake and any("no longer stands with you" in o[3] for o in s.can(g.ahead()))
+
+
+def test_who_is_called_by_somebody_it_hates_comes_and_goes_for_the_caller(three):
+    g, a, (x, y), put = three()
+    b = put("faction_nobody", (x + 5, y))
+    a.bound, b.bound, a.called, b.awake, a.open = b, a, b, True, 0
+    g.wait()
+    assert a.quarrel is b and b.quarrel is a and not a.bound and not b.bound and a.called is b and g.lent(a, FIRE) is None
