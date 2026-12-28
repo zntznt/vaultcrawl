@@ -753,3 +753,19 @@ def test_the_key_the_page_offers_beside_a_keeper_gives_the_charge(play):
     told = len(g.messages)
     s.reply({"do": talk[1], "arg": talk[2]})
     assert any("entrusts you" in m for m in g.messages[told:])
+
+
+def test_a_place_that_says_it_hardens_you_does(play):
+    g = play().game
+    p, places = g.player, g.system("loci")
+
+    def blow():
+        p.hp = p.max_hp
+        g._wound(None, 6)
+        return p.max_hp - p.hp
+    before, told = blow(), len(g.messages)
+    places.loci[p.x, p.y] = dict(type=None, room=0, note="", depleted=False)
+    places.on_player_act(g)
+    assert places.loci[p.x, p.y]["type"] is not None
+    said = any("DEF" in m for m in g.messages[told:])
+    assert not said or blow() < before

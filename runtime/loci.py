@@ -249,8 +249,9 @@ class LocusSystem(System):
     def _activate_shield(self, game, lx, ly, locus):
         locus["type"] = "shield"
         locus["glyph"] = "D"
-        game.player.defense = min(5, getattr(game.player, "defense", 0) + 1)
-        game.log(f"The locus hardens around you. +1 DEF (now {game.player.defense}).")
+        if not getattr(game, "dark_rules", False):     # the relighting game has no use for defence
+            game.player.defense = min(5, getattr(game.player, "defense", 0) + 1)
+            game.log(f"The locus hardens around you. +1 DEF (now {game.player.defense}).")
         heal_body(game.player, 3)
         game.log("The bastion shields your wounds (+3 HP).")
         self._consume(game, locus)
