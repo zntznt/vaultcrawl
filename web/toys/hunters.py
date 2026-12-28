@@ -139,14 +139,17 @@ class Hunters(Toy):
         s, at = self.mind(g), self.at(g)
         new = g.fx[s["n"]:] if s.get("fx") is g.fx else g.fx[:]
         s.update(fx=g.fx, n=len(g.fx))
-        way, shoved, you = "blow", None, getattr(g.player, "_tag", 0)
+        way, shoved, you, theirs = "blow", None, getattr(g.player, "_tag", 0), {}
         for f in new:
             if f["t"] in ("shove", "throw"):
                 way = "shove" if f["t"] == "shove" and f["what"] in ("along", "wall", "pair") else "burst"
                 shoved = f.get("to") if way == "shove" else None
             elif f["t"] == "hit" and (a := next((a for a in [*g.actors, *at.get("held", {}).values(), *([s["out"]["who"]] if s["out"] else [])] if getattr(a, "_tag", 0) == f["b"]), None)) and self.house(a):
                 how = way if f["a"] == you and you else "shove" if f["at"] == shoved else "burst"
-                if f["a"] in (you, 0) and not (f["a"] == 0 and getattr(a, "quarrel", None)):
+                # what goes off under it is on whoever marked that square, wherever you happen to stand
+                by = g.went.get(tuple(f["at"])) if f["a"] == 0 and "link" in f else None
+                theirs[f["b"]] = f["a"] == 0 and (bool(getattr(a, "quarrel", None)) or by is not None and by.allegiance == "monster" and self.at_odds(g, self.house(by), self.house(a)))
+                if f["a"] in (you, 0) and not theirs[f["b"]]:
                     s["harm"].setdefault(self.house(a), Counter())[how] += f["n"]
                 if how == "blow" and "blow" in getattr(a, "learned", ()):
                     past = getattr(a, "flap", 1) == 0 or getattr(a, "down", 0) or any(o["t"] == "past" and o["b"] == f["b"] for o in new)
@@ -160,7 +163,7 @@ class Hunters(Toy):
                 del at["held"][note]
                 if a.allegiance != "monster":
                     self._good(g, self.house(a))
-                elif not getattr(a, "quarrel", None):       # one that fell to another house is not on you
+                elif not theirs.get(getattr(a, "_tag", 0), getattr(a, "quarrel", None)):       # one that fell to another house is not on you
                     s["hurts"][self.house(a)] += 1
         met = g.__dict__.get("life_met", ())
         for _, land in met[s["met"]:]:

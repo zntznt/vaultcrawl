@@ -164,7 +164,8 @@ def test_what_you_are_told_a_send_does_is_what_goes_off(pair):
             assert p.b.hp == was, kind
             p.g.wait()
         boom = {(x, y): v for f in p.g.fx if f["t"] == "boom" for x, y, v, *_ in f["tiles"]}
-        assert boom[p.b.x, p.b.y] == does and p.b.hp == was - does, (kind, words)
+        ran = sum(f["n"] for f in p.g.fx if f["t"] == "hit" and f["b"] == p.b._tag and "link" not in f)      # its attack can end in a step, right into the other
+        assert boom[p.b.x, p.b.y] == does and p.b.hp == was - does - ran, (kind, words)
 
 
 def test_three_times_and_it_goes_its_own_way(pair):

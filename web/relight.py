@@ -164,7 +164,7 @@ class Relit(Game):
         self.relit = self.spare = self.standins = self.run = self.blows = self.blasts = self.loops = 0
         self.stepped = False
         self.heading, self.law, self.sown, self.damp, self.held, self.fumes = None, PLAIN, [], None, None, []
-        self.marks, self.steam, self.signed, self.sparks, self.ground = {}, {}, {}, 2, None
+        self.marks, self.steam, self.signed, self.sparks, self.ground, self.went = {}, {}, {}, 2, None, {}
         self.last, self.looped, self.trail = {}, {}, deque(maxlen=6)
         grade = self.system("quality")             # grades go to sigils only: a foe's strength is where it lives
         if grade is not None:

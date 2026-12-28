@@ -321,3 +321,17 @@ def test_it_goes_round_a_machine_you_raised_on_your_own_trail(hunt):
     g.rigs[x + 2, y] = ["lens", 0]
     now = T.path(g, a)
     assert (x + 2, y) not in now and now[-1] == (x + 5, y)
+
+
+def test_who_marked_the_square_answers_for_it_wherever_you_stand(hunt):
+    for mine, blamed in ((False, 0), (True, 1)):
+        g, a, (x, y) = hunt(two=True)
+        note, b = next(iter(g.holders.items()))
+        b.faction, b.x, b.y, b._home, b.hp, b.max_hp, b.open = "faction_nobody", x + 6, y, (x + 6, y), 3, 9, 9
+        a.x, a.y, a.open, g.player.x = x, y, 9, x + 4      # you are the nearer one: they are not at each other
+        b.awake = True
+        g.marks.clear()
+        add(g.marks, (b.x, b.y), FIRE, 5, 1)
+        g.signed = {} if mine else {(b.x, b.y): a}
+        g.wait()
+        assert note in g.lit and g.hunt["hurts"]["faction_nobody"] == blamed
