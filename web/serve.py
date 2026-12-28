@@ -329,7 +329,7 @@ class Session:
             things=self.things(known), toys={t.name: v for t in TOYS if (v := t.show(g, known)) is not None},
             props=[[*c, sorted(g.system("reactions").props.get(c, set()) | ({"wet"} if c in pools else set()))]
                    for c in sorted((g.system("reactions").props.keys() | pools) & known)],
-            rigs=[[*c, kind, cool] for c, (kind, cool) in g.rigs.items() if c in known], push=self.push(),
+            rigs=[[*c, kind, cool] for c, (kind, cool) in g.rigs.items() if c in known], push=self.push(), run=self.run(),
             place=[g.country(), PLACES.get(g.country(), ("",))[0]],
             weather="still air" if g.indoors else g.system("weather").weather, waypoint=wp,
             hush=self.flat({*g._town_tiles, *g._weather_suppressed}),
@@ -507,7 +507,7 @@ class Session:
             does = t.strike(g, a) if (t := g.trade(a)) else ""
             if does is None or not does and not g.takes(a, g.might(), "blow"):      # nothing would come of it
                 continue
-            out.append([k, "move", k, f"Strike {name}: {does}" if does else f"Strike {name} for {(d := g.takes(a, g.might(), 'blow'))}" + (", enough to fell it" if d >= a.hp else ", it is open" if free else ""), free])
+            out.append([k, "move", k, f"Strike {name}: {does}" if does else f"Strike {name} for {(d := g.takes(a, g.might(), 'blow'))}" + (", enough to fell it" if d >= a.hp else ", it is open" if free else "") + self.off_it_goes(g.flies(a)), free])
         for k, words, gain, hot, _ in self.shoves():
             if gain > 0:
                 out.append(["p " + k, "shove", k, words, hot])
@@ -566,6 +566,16 @@ class Session:
                 out.append(["o", "explore", None, f"Walk to {on[1]}", False])
         return [out[i] for i in sorted(sorted(range(len(out)), key=lambda i: not out[i][4])[:5])]       # what presses is never cut
 
+    @staticmethod
+    def off_it_goes(w) -> str:
+        """What the run behind a blow adds to it, in words: how far it flies, and what it meets."""
+        if not w:
+            return ""
+        n = f", and {'what is left' if w['body'] else 'it'} flies {w['far']}" if w["far"] else ", and it goes"
+        met = {"who": lambda: f" into {w['other'].name.split(' of ')[0]}" + ("" if w["body"] else f": {w['hurt']} to each"), "wall": lambda: " into the wall" + ("" if w["body"] else f": {w['hurt']} more"),
+               "rig": lambda: " into the machine", "load": lambda: " into what lies there: it goes off"}.get(w["stop"], str)()
+        return n + met + (f", onto the {w['due']}" if w["due"] and not w["body"] else "") if w["far"] or met else ""
+
     def shoves(self) -> list:
         """Everything a shove could do from here, the most harmful first: [way, words, harm it adds, worth doing now, where it ends]."""
         g, out = self.game, []
@@ -582,6 +592,13 @@ class Session:
                      "body": lambda: f"Shove the {g.lying(w['at'])} into {name}: {self.tale(w)}" if name else f"Slide the {g.lying(w['at'])} that way, {ELEMENTS[w['element']]} and all"}[w["kind"]]()
             out.append([k, words, w["gain"], w["gain"] > 0 and w["kind"] != "wall" and not w.get("me"), w.get("to") or w.get("at")])
         return sorted(out, key=lambda s: -s[2])
+
+    def run(self) -> list:
+        """The straight steps behind you: how many, which way, and where your next blow would send whom: [who, from, to, into, what stops it]."""
+        g, p = self.game, self.game.player
+        near = (a for i, j in DIRS.values() if (a := g.actor_at(p.x + i, p.y + j)) is not None and g.hostile(p, a) and hasattr(a, "awake"))
+        fly = [[tag(a), [a.x, a.y], [*w["to"]], [*w["at"]], w["stop"]] for a in near if (w := g.flies(a))]
+        return [g.run, [*(g.heading or (0, 0))], fly]
 
     def tale(self, w) -> str:
         """What a burst would do, in as few words as will say it."""

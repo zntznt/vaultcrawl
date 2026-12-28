@@ -43,6 +43,7 @@ SNAP = 3                              # turns the one left standing is open, whe
 CHAIN = 2                             # how many more of its power the last to fall can give, one for each tie snapped in the same fight
 KNOT, LEAD = 8, 3                     # rooms lit before anything may tie a knot, ground you cannot walk out of, and the turns you get
 CALL, KNOWN = 3, 1                    # how many of your blows from falling a keeper is when it calls; rooms lit before any of them does
+FLY = 4                               # how far a blow with a run behind it can send something
 SLIDE = 5                             # how far a body goes when you shove it, if nothing stops it
 BLAST = 2                             # how many steps a body or a crystal reaches when it goes off
 THROW, SCRAP = 6, 2                   # how far you can throw a piece of matter, and what it does to a creature
@@ -796,6 +797,72 @@ class Relit(Game):
         self.fx.append(dict(t="rig", what=kind, at=list(c), way=list(way)))
         super().wait(allow_heal=False)
         return True
+
+    def flight(self, c, way, n) -> dict:
+        """Where whatever is on this square ends up if it is sent `n` squares that way, and what stops it. Not a list of kinds: a creature,
+        a body and a crystal all go, and a wall, somebody, a machine or something loaded is what they meet. Nothing is changed by asking."""
+        slick, shut = ({t for toy in TOYS for t in f(toy)} for f in (lambda toy: toy.slick(self), lambda toy: toy.solid(self)))
+        at, me, far, who = c, (self.player.x, self.player.y), 0, self.actor_at(*c)
+        while far < n or at in slick and far:      # on ice it goes on until something stops it
+            t = self.lap((at[0] + way[0], at[1] + way[1]))
+            if t == me or t in self.steps or t in self._gates:
+                break
+            if (other := self.actor_at(*t)) is not None and other is not who:
+                return dict(to=at, far=far, stop="who", at=t, other=other)
+            if t in self.rigs:
+                return dict(to=at, far=far, stop="rig", at=t)
+            if not self.level.walkable(*t) or t in shut:
+                return dict(to=at, far=far, stop="wall", at=t)
+            if t in self.loads:
+                return dict(to=at, far=far, stop="load", at=t)
+            at, far = t, far + 1
+        return dict(to=at, far=far, stop="", at=at)
+
+    def runs(self, foe) -> int:
+        """How far a blow would send this one: as many squares as you have run at it in a straight line, from two on."""
+        way = octant(*self.off((self.player.x, self.player.y), (foe.x, foe.y)))
+        still = foe.is_boss or getattr(foe, "kind", "") == "warden" or getattr(foe, "braced", False)
+        return min(self.run, FLY) if self.run > 1 and self.heading == way and not still else 0
+
+    def flies(self, foe) -> dict | None:
+        """What the run behind your next blow would add to it: `flight`, and the harm where it ends."""
+        if not (n := self.runs(foe)) or not (d := self.takes(foe, self.might(), "blow")):      # a blow that is not felt moves nothing
+            return None
+        w = self.flight((foe.x, foe.y), octant(*self.off((self.player.x, self.player.y), (foe.x, foe.y))), n)
+        now = (self.ahead() or [{}])[0].get(w["to"], (0,))[0]
+        return dict(w, n=n, body=d >= foe.hp, due=now, hurt=self._crash(w["stop"]))
+
+    def _crash(self, stop) -> int:
+        return {"who": self.might(), "wall": max(1, self.might() // 2)}.get(stop, 0)
+
+    def _send(self, c, way, n):
+        """And off it goes: whoever stands there, or else what is left of it."""
+        w, who, ok = self.flight(c, way, n), self.actor_at(*c), self.fair()
+        if who is None and c not in self.loads:
+            return
+        if who is not None:
+            who.x, who.y = w["to"]
+            if ok and not self.fair():             # it would shut you in
+                who.x, who.y = c
+                return
+        self.fx.append(dict(t="fly", b=tag(who) if who else 0, at=[*c], to=[*w["to"]], into=[*w["at"]], stop=w["stop"]))
+        if who is None:
+            if w["stop"] in ("who", "load"):       # what is loaded goes off on whatever it meets
+                self._burst(c, w["at"], ride=False)
+            elif w["far"]:
+                self._slide(c, w["to"])
+        elif w["stop"] == "wall" and not getattr(who, "slammed", False):
+            who._staggered, who.slammed = 1, True
+        if w["stop"] == "rig" and not self.rigs[w["at"]][1]:
+            self._set_off(w["at"])
+        elif w["stop"] == "load" and who is not None and w["at"] in self.loads:
+            self._burst(w["at"], ride=False)
+        hurt = self._crash(w["stop"])
+        for a in [who, w.get("other")] if hurt and who is not None else ():
+            if a is not None and a in self.actors:
+                self.fx.append(dict(t="hit", a=0, b=tag(a), at=[a.x, a.y], n=self.feels(a, hurt)))
+                self._rouse(a) if a.allegiance == "monster" else None
+                self._ping(a, hurt)
 
     def thrown(self, foe, dx, dy):
         """Where a shove would leave this creature: one tile along, or two in the wastes. None if it cannot move."""
@@ -1687,6 +1754,7 @@ class Relit(Game):
                 for c in own[:n["wartable"]]:
                     pile(marks, at, marks.pop(c))
             self.sown.append(("wartable", drag))
+        sent, way = self.runs(foe), octant(*self.off(me, at))
         foe.coated, self.stepped, self.run = True, False, 0
         self._rouse(foe)
         foe.hp -= (d := self.takes(foe, d, "blow"))
@@ -1696,6 +1764,8 @@ class Relit(Game):
             t.missed(self, foe)
         if foe.hp <= 0:
             self._fell(foe)
+        if d and sent:
+            self._send(at, way, sent)
 
     def _ping(self, a, n, by=None):
         """A wound that is not a blow of yours: sparks, stars, one foe standing in another's way."""

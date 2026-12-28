@@ -198,7 +198,7 @@ function take(s) { st = s; alarm = s.fx.some(f => f.t === "hit" && f.b === me.id
   if (s.me.x * 2 !== me.x || s.me.y * 2 !== me.y) { strides++; stirred = time; } if (s.marks.length || s.me.hp < s.me.max * .6 || s.actors.some(a => a.foe && !a.asleep) || s.fx.some(f => f.t === "hit" || f.t === "relit" || f.t === "open")) strides = 0;
   me.was = at(me); me.ride = null; const ride = !calm && s.fx.find(f => f.t === "ride" && f.me); if (ride) { board(ride); Object.assign(me, { x: s.me.x * 2, y: s.me.y * 2, fx: s.me.x * 2, fy: s.me.y * 2, mt: 1 }); } else go2(me, s.me.x * 2, s.me.y * 2); me.hp = s.me.hp; me.max = s.me.max;
   const here = new Set(s.actors.map(a => a.id)), slain = new Set(s.fx.filter(f => f.t === "die").map(f => f.b));
-  for (const a of s.actors) { const w = find(a.id); if (!w) { meet(a); if (a.foe && !met.has(a.id)) { met.add(a.id); alarm = true; } continue; } const { x, y, ...rest } = a; Object.assign(w, rest); go2(w, x * 2, y * 2); }
+  for (const a of s.actors) { const w = find(a.id); if (!w) { meet(a); if (a.foe && !met.has(a.id)) { met.add(a.id); alarm = true; } continue; } const { x, y, ...rest } = a; Object.assign(w, rest); (s.fx.some(f => f.t === "fly" && f.b === a.id) ? move : go2)(w, x * 2, y * 2); }
   for (let i = who.length; i--;) if (!here.has(who[i].id) && !slain.has(who[i].id)) who.splice(i, 1);
   let t = 0; for (const f of s.fx) { if (f.t === "hit") { later(t, () => strike(f)); t += f.a === me.id ? .10 : .07; } else if (f.t === "die") later(t, () => fall(f)); else if (f.t === "bolt") later(t + Math.random() * .2, () => bolt(f)); else if (ACT[f.t]) { const T0 = t; later(t, () => ACT[f.t](f, T0)); if (f.t === "swing") t += .03; } else later(t, () => mark(f)); }
   for (const [m, tag] of s.log) say(m, tag === "ambient");
