@@ -37,7 +37,8 @@ HP, ATK = 30, 4                       # the player, before any room is lit
 #        danger: 0  1  2   3   4   5   6
 LIFE = (0, 12, 18, 26, 38, 52, 70)
 BLOW = (0, 4, 6, 8, 10, 13, 15)
-WAKE, LEASH = 4, 9                    # it notices you this close, and follows you this far from home
+WAKE, LEASH = 4, 9                    # it notices you this close, and follows you until you are this far from it
+HEEL, BEHIND = 2, 3                   # who is this close when you go through a door comes out of it after you, so many turns later, your own step counted
 LAMPS = 4                             # rooms that open a region's way down; wardens that open the last
 SNAP = 3                              # turns the one left standing is open, when what it was bound to falls
 CHAIN = 2                             # how many more of its power the last to fall can give, one for each tie snapped in the same fight
@@ -164,7 +165,7 @@ class Relit(Game):
         self.relit = self.spare = self.standins = self.run = self.blows = self.blasts = self.loops = 0
         self.stepped = False
         self.heading, self.law, self.sown, self.damp, self.held, self.fumes = None, PLAIN, [], None, None, []
-        self.marks, self.steam, self.signed, self.sparks, self.ground, self.went = {}, {}, {}, 2, None, {}
+        self.marks, self.steam, self.signed, self.sparks, self.ground, self.went, self.behind = {}, {}, {}, 2, None, {}, []
         self.last, self.looped, self.trail = {}, {}, deque(maxlen=6)
         grade = self.system("quality")             # grades go to sigils only: a foe's strength is where it lives
         if grade is not None:
@@ -324,7 +325,7 @@ class Relit(Game):
         here, know = self._realm, self.system("knowledge")
         self._realms[here] = self._snapshot()
         self._kept[here] = know.seen, {(n, f): getattr(self.system(n), f) for n, fields in LYING.items() for f in fields if hasattr(self.system(n), f)}
-        self._realm, know.seen = to, {}
+        self._realm, know.seen, self.behind = to, {}, []
         again = to in self._realms
         if again:
             snap = self._realms[to]
@@ -1010,8 +1011,8 @@ class Relit(Game):
         return self.player.y >= getattr(self.level, "below", 1 << 30)
 
     def _cross(self, to):
-        """Through a door. It shuts on whatever was going on: the marks go out, and nothing follows."""
-        p = self.player
+        """Through a door. It shuts on whatever was going on: the marks go out, and only who was at your heels comes after you."""
+        p, was = self.player, (self.player.x, self.player.y)
         near = sorted(self._reach(to).items(), key=lambda c: (c[1], c[0]))
         side = to[1] >= self.level.below
         p.x, p.y = next(c for c, _ in near if (c[1] >= self.level.below) == side and c not in self.steps and c not in self.ways and (c == (p.x, p.y) or self.actor_at(*c) is None))
@@ -1019,12 +1020,12 @@ class Relit(Game):
         self.sown.clear()
         self.fumes.clear()
         self.run = 0
+        after = sorted((gap((a.x, a.y), was), a.x, a.y, i) for i, a in enumerate(self.actors) if self.holders.get(a.source) is a and getattr(a, "awake", False)
+                       and gap((a.x, a.y), was) <= HEEL and self.hostile(a, p))
+        self.behind = [[self.actors[i], BEHIND + n, (p.x, p.y)] for n, (*_, i) in enumerate(after)]
         for a in self.actors:
             if getattr(a, "awake", False):
-                a.awake, a.wind, a.open, a.hp = False, None, 0, a.max_hp
-                self._unbind(a)
-                if getattr(a, "post", None):
-                    self._go_home(a)
+                self._go_home(a)
         self.show("door", inside=self.indoors)
         self._arrive()
 
@@ -1488,8 +1489,7 @@ class Relit(Game):
             if gap(here, me) <= (2 if busy else WAKE) and here in self._eyes:
                 self._rouse(a)
             return None
-        # it lets you go that far from its room. On a plain it stops there even beside you, well short of the seam
-        if home and gap(me, home) > LEASH and (gap(here, me) > 2 or self.loop):
+        if self.loses(a, me):
             return self._retire(a, home)
         if any(toy.leads(self, a) for toy in TOYS):
             return None
@@ -1656,13 +1656,41 @@ class Relit(Game):
         return True
 
     def _go_home(self, a):
-        """Back to its own room, asleep, as if nobody had called."""
-        x, y = a.stood
+        """Back to its own room, asleep. What you did to it, it still has."""
+        x, y = a.stood if getattr(a, "post", None) else getattr(a, "_home", None) or (a.x, a.y)
         if self.actor_at(x, y) in (None, a) and (x, y) != (self.player.x, self.player.y) and self.level.walkable(x, y):
             a.x, a.y = x, y
-        a.awake, a.wind, a.open, a.commit, a.hp = False, None, 0, 0, a.max_hp
-        a.post, a.guarded = None, a.kept
+        a.awake, a.wind, a.open, a.commit = False, None, 0, 0
+        if getattr(a, "post", None):
+            a.post, a.guarded = None, a.kept
         self._unbind(a)
+
+    def loses(self, a, me=None) -> bool:
+        """Does it let you go? A keeper comes after you as far as you like, as long as it is near you; on a plain it stops well short of the seam."""
+        me, here, home = me or (self.player.x, self.player.y), (a.x, a.y), getattr(a, "post", None) or getattr(a, "_home", None)
+        if not home:
+            return False
+        if self.holders.get(a.source) is not a:    # a warden keeps to its hall, and the loose ones to their lord's room
+            return gap(me, home) > LEASH and (gap(here, me) > 2 or bool(self.loop))
+        return gap(here, me) > LEASH or bool(self.loop) and min(here[0], here[1], self.level.w - 1 - here[0], self.level.h - 1 - here[1]) < 4
+
+    def _come_through(self):
+        """Who was at your heels comes out of the door you came by, and stands open that turn. While somebody is on that square it waits."""
+        for b in list(getattr(self, "behind", ())):
+            a, n, at = b
+            b[1] = max(0, n - 1)
+            if self.holders.get(a.source) is not a or a.hp <= 0 or not self.hostile(a, self.player):
+                self.behind.remove(b)
+            elif not b[1] and self.actor_at(*at) is None and at != (self.player.x, self.player.y):
+                was, sure = (a.x, a.y), self.fair()
+                a.x, a.y = at
+                if sure and not self.fair():
+                    a.x, a.y = was
+                    continue
+                self.behind.remove(b)
+                a.awake, a.open = True, 2
+                self.fx.append(dict(t="behind", b=tag(a), at=list(at)))
+                self.log(f"{a.name} comes through the door after you.")
 
     def lent(self, a, element):
         """While two are tied, every mark either lays has a little of the other's element in it: two kinds, so it more than doubles."""
@@ -1681,9 +1709,10 @@ class Relit(Game):
         self._unbind(a)
         a.called = a                               # it has given up on help until it has slept
         if gap((a.x, a.y), home) > 1:
-            self._walk(a, home)
+            if not self._walk(a, home) and (a.x, a.y) not in self._eyes and self.holders.get(a.source) is a:
+                self._go_home(a)                   # no way back on foot, and nobody is looking
         elif not getattr(a, "small", False):
-            a.awake, a.hp, a.called = False, a.max_hp, None
+            a.awake, a.called = False, None
 
     def _walk(self, a, goal) -> bool:
         lit = () if getattr(a, "post", None) else self._town_tiles     # one that was called walks in the light until that fight is over
@@ -2081,6 +2110,10 @@ class Relit(Game):
             self.trail.append((p.x, p.y))
         else:                                      # whatever you did, it was no step
             self.run = 0
+        self._come_through()
+        for a in self.actors:                      # asleep in its own room it mends, one a turn
+            if a.allegiance == "monster" and not getattr(a, "awake", True) and 0 < a.hp < a.max_hp:
+                a.hp += 1
         self._tick()
         for rig in self.rigs.values():
             rig[1] = max(0, rig[1] - 1)

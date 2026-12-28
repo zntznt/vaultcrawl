@@ -329,7 +329,7 @@ class Session:
             things=self.things(known), toys={t.name: v for t in TOYS if (v := t.show(g, known)) is not None},
             props=[[*c, sorted(g.system("reactions").props.get(c, set()) | ({"wet"} if c in pools else set()))]
                    for c in sorted((g.system("reactions").props.keys() | pools) & known)],
-            rigs=[[*c, kind, cool] for c, (kind, cool) in g.rigs.items() if c in known], push=self.push(), run=self.run(),
+            rigs=[[*c, kind, cool] for c, (kind, cool) in g.rigs.items() if c in known], push=self.push(), run=self.run(), behind=[[*at, max(1, n), g._title(a.source)] for a, n, at in g.behind],
             place=[g.country(), PLACES.get(g.country(), ("",))[0]],
             weather="still air" if g.indoors else g.system("weather").weather, waypoint=wp,
             hush=self.flat({*g._town_tiles, *g._weather_suppressed}),

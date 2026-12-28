@@ -65,9 +65,8 @@ class Echo(Trade):
 
     def _heeds(self, g, a) -> bool:
         """Does it copy you now? Not when it has lost its turn, cannot see you for steam, or has let you go and is on its way home."""
-        from web.relight import LEASH, gap
-        me, home = (g.player.x, g.player.y), getattr(a, "post", None) or getattr(a, "_home", None)
-        if home and gap(me, home) > LEASH and (gap(me, (a.x, a.y)) > 2 or g.loop):
+        me = g.player.x, g.player.y
+        if g.loses(a):
             return False
         return getattr(a, "_staggered", 0) < 1 and (g.hostile(a, g.player) or a.allegiance == "companion") and me not in g.steam
 

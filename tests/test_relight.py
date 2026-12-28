@@ -356,8 +356,8 @@ def test_a_keeper_calls_a_linked_note_and_the_tie_snaps(play):
     g._fell(a)
     assert [f["t"] for f in g.fx].count("snap") == 1 and b.open >= SNAP and not b.wind and not b.bound
     b.open = 0
-    g._retire(b, b.post)                           # and one you walk away from is back in its own room, whole
-    assert (b.x, b.y) == was and not b.awake and b.hp == b.max_hp and g.holders[b.source] is b
+    g._retire(b, b.post)                           # and one you walk away from is back in its own room
+    assert (b.x, b.y) == was and not b.awake and g.holders[b.source] is b
 
 
 def test_talking_one_round_snaps_the_tie_too(play):

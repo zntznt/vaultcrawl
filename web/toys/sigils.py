@@ -148,9 +148,8 @@ class Sigils(Toy):
     def aims(self, g, a):
         if not self.at(g) or a.allegiance != "monster" or a.is_boss or not getattr(a, "awake", False):
             return None
-        from web.relight import LEASH
-        here, home = (a.x, a.y), getattr(a, "post", None) or getattr(a, "_home", None)
-        near = [c for c in self.at(g) if gap(here, c) < min(REACH + 1, gap(here, (g.player.x, g.player.y))) and g._sees(here, c) and not (home and gap(c, home) > LEASH)]
+        here = a.x, a.y
+        near = [c for c in self.at(g) if gap(here, c) < min(REACH + 1, gap(here, (g.player.x, g.player.y))) and g._sees(here, c)]
         return min(near, key=lambda c: gap(here, c), default=None)
 
     def leads(self, g, a) -> bool:
