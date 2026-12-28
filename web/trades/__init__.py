@@ -47,12 +47,15 @@ class Trade:
         """The line on its card: what its trade means for you right now, in the page's plain words."""
         return ""
 
-    def strike(self, g, a) -> str:
-        """What a blow of yours would do right now, if "Strike it for 4" would not say it. At most five words or so."""
-        return ""
+    def strike(self, g, a) -> str | None:
+        """What a blow of yours would do right now, if "Strike it for 4" would not say it, in five words or so. None: do not offer one."""
+        return "" if self.takes(g, a, 1, "blow", 0) else None
+
+    def missed(self, g, a):
+        """You struck it, and felt nothing give."""
 
     def show(self, g, a):
-        """What the page needs to draw it: plain lists and dicts, or None."""
+        """What the page needs to draw it: a plain dict, or None. `mood` in it takes the place of "Coming for you" on the card."""
         return None
 
 

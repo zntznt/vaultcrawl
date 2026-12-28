@@ -33,7 +33,4 @@ MORE.trades.revenant = {
 const petals = (x, y, n, v) => { for (let i = 0; i < n; i++) { const a = i * 2.4; bit({ x, y, h: 16, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .7, vh: 40 + i % 5 * 12, g: 90, life: .9 + i % 3 * .3, c: i % 3 ? ROSE : [1, .92, .8], k: 1.4 }); } };
 MORE.acts.lies = f => { const [x, y] = px2(f.at); shake = Math.max(shake, 5); petals(x, y, 16, 34); cry("not done", x, y, ROSE, 46); };
 MORE.acts.rises = f => { for (const [a, b, c, d] of f.who) { const [x, y] = px2([a, b]), [X, Y] = px2([c, d]); petals(x, y, 14, 50); hoop(X, Y + 4, 30, 5, .35, ROSE, { n: 40 }); } alarm = true; run = null; shake = Math.max(shake, 5); };
-
-// the card says of whoever is neither open nor winding up that it is coming for you. This one is lying down
-MORE.each.push(() => { for (const w of who) if (w.trade?.down && w.arch === "revenant") { const p = document.querySelector(`#foes [data-id="${w.id}"] > p`), t = w.trade.broken ? "Going off" : "Down, but not done"; if (p && p.textContent !== t) p.textContent = t; } });
 }

@@ -145,6 +145,7 @@ class Round(System):
 class Relit(Game):
     fx: list = []
     shown, at, phased, _eyes = (), None, False, frozenset()
+    struck_way = None                 # the way of your last blow, until a trade has read it
     dark_rules = False                # the engine builds the world first; then the lights go out
 
     # ================================================================ the lights go out
@@ -1529,6 +1530,7 @@ class Relit(Game):
             self._arm(foe, 1)
         self.blows += 1
         at, me = (foe.x, foe.y), (self.player.x, self.player.y)
+        self.struck_way = octant(*self.off(me, at))
         if n["sword"]:
             self._pop("sword")
         if n["jar"]:
@@ -1558,7 +1560,10 @@ class Relit(Game):
         foe.coated, self.stepped, self.run = True, False, 0
         self._rouse(foe)
         foe.hp -= (d := self.takes(foe, d, "blow"))
-        self.log(f"You strike {foe.name} for {d}.", ambient=True)
+        if d:
+            self.log(f"You strike {foe.name} for {d}.", ambient=True)
+        elif t := self.trade(foe):
+            t.missed(self, foe)
         if foe.hp <= 0:
             self._fell(foe)
 

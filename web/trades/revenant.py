@@ -152,4 +152,4 @@ class Revenant(Trade):
         return "Fell it now and the blast beside it ends it for good" if self._due(g, a) else f"Fell it now and it gets up again in {LIES} turns"
 
     def show(self, g, a):
-        return dict(down=a.down, broken=a.broken, rose=a.rose, to=[[o.x, o.y, *c] for o, c in self._where(g, a)] if a.down and not a.broken else [])
+        return dict(mood="Going off" if a.broken else "Down, but not done" if a.down else "", down=a.down, broken=a.broken, rose=a.rose, to=[[o.x, o.y, *c] for o, c in self._where(g, a)] if a.down and not a.broken else [])

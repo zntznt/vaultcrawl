@@ -21,15 +21,9 @@ class Echo(Trade):
 
     def arm(self, g, a):
         a.copying, a.struck, a.rest = False, False, 0
-        if "_blow" not in g.__dict__:              # which way you struck is written down nowhere else
-            blow = g._blow
 
-            def heard(foe):
-                self.at(g)["blow"] = self._way(g, (g.player.x, g.player.y), (foe.x, foe.y))
-                if isinstance(g.trade(foe), Echo) and self.slips(g, foe):
-                    g.fx.append(dict(t="past", b=self._tag(foe), at=[foe.x, foe.y]))
-                blow(foe)
-            g._blow = heard
+    def missed(self, g, a):
+        g.fx.append(dict(t="past", b=self._tag(a), at=[a.x, a.y]))
 
     @staticmethod
     def _way(g, a, b):
@@ -51,7 +45,8 @@ class Echo(Trade):
     def world(self, g):
         """Write down what you did this turn: [what, which way], or None if it was nothing a creature could do after you."""
         at, me = self.at(g), (g.player.x, g.player.y)
-        blow, was = at.pop("blow", None), at.get("me", me)
+        blow, was = g.struck_way, at.get("me", me)
+        g.struck_way = None
         thing = next((f for f in reversed(g.fx) if f["t"] in ("shove", "throw") and "by" not in f), None)
         if at.get("turn") != g.turn - 1:
             at["did"], was = [], me

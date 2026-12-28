@@ -124,6 +124,9 @@ class Wisp(Trade):
         return a.let                               # letting go is all it does that turn
 
     # ---------------------------------------------------------------- what the page is told
+    def strike(self, g, a):
+        return "" if self.wide(a) else f"{g.might()} go in"
+
     def says(self, g, a):
         if not self.wide(a):
             return f"Wings shut: a hit goes in, and comes out next turn {'slanted' if a.slant else 'straight'} round it"
