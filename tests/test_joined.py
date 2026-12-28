@@ -2,18 +2,27 @@
 import json
 import random
 
-from tests.test_relight import add, arena, play  # noqa: F401
-from web.marks import FIRE, Floor, Stone, Bent, forecast, step
+from tests.test_relight import play  # noqa: F401
+from web.marks import Bent, Floor, Law, Stone, forecast, step
 
 
 def test_a_ward_throws_fire_into_grass_and_it_walks_on():
     ward = Stone((5, 5), "Ward", 3, frozenset({(4, 5), (6, 5)}), {(4, 5): (6, 5)})
-    law, wet = Bent(0, 0, 0, 0, (ward,)), Floor(set(), {}, frozenset({(6, 5), (7, 5), (8, 5)}))
+    law, wet = Bent(0, 0, 0, 0, (), (ward,)), Floor(set(), {}, frozenset({(6, 5), (7, 5), (8, 5)}))
     marks = {(4, 5): ((6, 0, 0, 0, 0, 0), 1, 0)}
     ahead = forecast(marks, wet, law)
     assert [sorted(g) for g in ahead] == [[(6, 5)], [(7, 5)], [(8, 5)]] and ahead[0][6, 5][0] == 12
     marks, wet, gone = step(marks, wet, law)
     assert gone == ahead[0] and (6, 5) not in wet.grass
+
+
+def test_a_stitch_is_foretold_once_and_works_with_a_ward():
+    ends, fire = ((6, 5), (9, 9)), (6, 0, 0, 0, 0, 0)
+    marks = {(4, 5): (fire, 1, 0), (9, 9): (fire, 3, 0)}
+    ward = Stone((5, 5), "Ward", 3, frozenset({(4, 5), (6, 5)}), {(4, 5): (6, 5)})
+    ahead = forecast(marks, set(), Bent(0, 0, 0, 0, (ends,), (ward,)))
+    assert [{t: v[0] for t, v in g.items() if v[0]} for g in ahead] == [{(6, 5): 6, (9, 9): 6}, {}, {(9, 9): 6}]
+    assert (6, 5) not in forecast(marks, set(), Law(sewn=(((8, 8), (9, 9)),)))[0]
 
 
 def test_everything_at_once_keeps_its_word(play):  # noqa: F811
@@ -44,4 +53,4 @@ def test_everything_at_once_keeps_its_word(play):  # noqa: F811
             if o[1] == "use":
                 used.add(o[2][0])
                 assert g.turn > turn or len(g.messages) > said, o
-    assert blasts > 20 and used >= {"ground", "sigils"}, (blasts, used)
+    assert blasts > 20 and used >= {"brews", "ground", "sigils"}, (blasts, used)

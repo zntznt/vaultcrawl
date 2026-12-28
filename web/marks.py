@@ -41,8 +41,8 @@ FIRE, WATER, CHARGE, ICE, ACID, LIGHT = range(6)
 ORTH = ((1, 0), (-1, 0), (0, 1), (0, -1))
 CORNERS = ((1, 1), (-1, 1), (1, -1), (-1, -1))
 NOTHING = (0,) * 6
-# how much further fire reaches, longer ice waits, further acid splashes, and what three kinds together add
-Law = namedtuple("Law", "fire cold splash kinds", defaults=(0, 0, 0, 0))
+# how much further fire reaches, longer ice waits, further acid splashes, what three kinds together add, and which tiles are sewn together
+Law = namedtuple("Law", "fire cold splash kinds sewn", defaults=(0, 0, 0, 0, ()))
 PLAIN = Law()
 # What somebody has set down on the ground bends the law round it (web/toys/sigils.py). A stone: where it stands, which ability, how many
 # blasts it will still stand, the tiles it works on, and for a Ward and a Recall where each of those tiles leads.
@@ -137,7 +137,9 @@ def borne(marks: dict, law) -> dict:
 
 
 def worn(law, gone: dict):
-    """The law after this has gone off: every stone it reached can stand one blast less."""
+    """The law after this has gone off: a stitch it reached is torn, and every stone it reached can stand one blast less."""
+    if law.sewn:
+        law = law._replace(sewn=tuple(ends for ends in law.sewn if not any(gone.get(t, (0,))[0] for t in ends)))
     if not getattr(law, "stones", ()):
         return law
     left = [s._replace(left=s.left - any(gone.get(t, (0,))[0] for t in s.near)) for s in law.stones]
@@ -239,6 +241,10 @@ def step(marks: dict, wet: set, law: Law = PLAIN) -> tuple[dict, set, dict]:
                 left[t] = (again, 1, 100 if twice else max(99, had))
         kinds = sum(has) + (t in burnt and t in dry)      # dry grass counts as wet ground does: one thing more on the tile
         out[t] = (sum(v) * (kinds + law.kinds * (kinds > 2)), sum(1 << i for i, h in enumerate(has) if h), link.get(t, 1), steam)
+    for ends in law.sewn:                          # what goes off at one end goes off at the other as well
+        both = [out.get(t, (0, 0, 1, False)) for t in ends]
+        if hit := sum(o[0] for o in both):
+            out.update({t: (hit, both[0][1] | both[1][1], *o[2:]) for t, o in zip(ends, both)})
     for t, power in walks.items():
         add(left, t, FIRE, power, 1)
     for t in after & frost.keys():                 # water that comes onto ice, or freezes, lies under it

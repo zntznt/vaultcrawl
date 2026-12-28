@@ -621,7 +621,7 @@ _ALL_RECIPE_NAMES = [
 
 def _pick_undiscovered(game, seed_tag: str) -> str | None:
     known = getattr(game.player, "_known_recipes", set())
-    undiscovered = [r for r in _ALL_RECIPE_NAMES if r not in known]
+    undiscovered = [r for r in _ALL_RECIPE_NAMES if r not in known and not getattr(game, "dark_rules", False)]     # the browser game makes other things
     if not undiscovered:
         return None
     choice = _rng(f"{game.seed}:{game.turn}:recipe_pick:{seed_tag}")
