@@ -97,7 +97,7 @@ def test_what_you_feel_it_loses_and_never_the_other_way(two):
     p.a.hp = 24
     add(g.marks, (g.player.x, g.player.y), FIRE, 5, 1)
     assert g.ahead()[0][g.player.x, g.player.y][0] == 5
-    assert p.t.show(g, {(p.a.x, p.a.y)})["on"] == [[16, [tag(p.a)], True, 5, False]]
+    assert p.t.show(g, {(p.a.x, p.a.y)})["on"] == [[16, [tag(p.a)], True, [5], False]]
     g.wait()
     assert g.player.hp == 19 and p.life() == (19, 9)
     p.b.hp = 19
@@ -113,7 +113,7 @@ def test_one_blast_under_both_counts_for_both(two):
     add(p.g.marks, (p.b.x, p.b.y), FIRE, 7, 1)
     ids = sorted([tag(p.a), tag(p.b)])
     said = p.t.show(p.g, {(p.a.x, p.a.y), (p.b.x, p.b.y)})["on"]
-    assert [(s[0], sorted(s[1]), *s[2:]) for s in said] == [(10, ids, False, 11, True)]
+    assert [(s[0], sorted(s[1]), *s[2:]) for s in said] == [(10, ids, False, [11, 11], True)]
     p.g.wait()
     assert p.life() == (19, 19)
 
