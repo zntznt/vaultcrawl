@@ -9,7 +9,7 @@ somebody else's marks, a sigil and a square that is closed to it all count. What
 """
 from __future__ import annotations
 
-from web.marks import ELEMENTS, add, forecast
+from web.marks import ELEMENTS, add, forecast, step
 from web.toys import Toy
 
 HAND = 3
@@ -49,19 +49,22 @@ class Hands(Toy):
         return n == len(a.score) > 1 and a.commit == 2 and not getattr(a, "tying", False) if a.wind else n == 1 and a.open < 1
 
     # ---------------------------------------------------------------- and its end
-    def undone(self, g, a, at) -> tuple:
-        """What would undo its last colour for whoever stands there, and where that lies: "closed", "ground", "beside", "held", or nothing."""
-        e, wet = self.left(a)[-1], g.wet()
+    def undone(self, g, a, at, soon=False) -> tuple:
+        """What would undo its last colour for whoever stands there, and where that lies: "closed", "ground", "beside", "held", or nothing.
+        `soon` asks before the turn is over: what goes off in it will not be there any more, nor what it sets off."""
+        e, wet, marks, gone = self.left(a)[-1], g.wet(), g.marks, {}
+        if soon:
+            marks, wet, gone = step(marks, wet, g.law)
         if any(at in t.closes(g, e) for t in self._toys()):
             return "closed", at
-        lies = {c: m for c, m in g.marks.items() if g.signed.get(c) is not a}       # its own do not count: it would trip over itself
+        lies = {c: m for c, m in marks.items() if g.signed.get(c) is not a}       # its own do not count: it would trip over itself
 
         def does(*what):
-            marks = dict(lies)
+            there = dict(lies)
             for k in what:
-                add(marks, at, k, HAND * 2, 1)
-            return sum(gone.get(at, (0,))[0] for gone in forecast(marks, wet, g.law))
-        was, help = does(), [("beside", c, k) for c, k in sorted(g.loads.items()) if max(map(abs, g.off(at, c))) < 2]
+                add(there, at, k, HAND * 2, 1)
+            return sum(due.get(at, (0,))[0] for due in forecast(there, wet, g.law))
+        was, help = does(), [("beside", c, k) for c, k in sorted(g.loads.items()) if max(map(abs, g.off(at, c))) < 2 and not any(max(map(abs, g.off(c, t))) < 2 for t in gone)]
         if g.held is not None and a.allegiance == "monster" and at == (g.player.x, g.player.y):
             help.append(("held", at, g.held))
         return ("ground", at) if does(e) <= was else next(((why, c) for why, c, k in help if does(e, k) <= was), ())
@@ -71,10 +74,10 @@ class Hands(Toy):
         from web.toys import TOYS
         return TOYS
 
-    def _stuck(self, g, a) -> tuple:
+    def _stuck(self, g, a, soon=False) -> tuple:
         """Does it come to its last now, near enough to use it, and is that nothing there?"""
         at = g.prey(a)
-        return self.undone(g, a, at) if self.ends(a) and (a.wind or at in g._drawn(a, a.score[0][0])) else ()
+        return self.undone(g, a, at, soon) if self.ends(a) and (a.wind or at in g._drawn(a, a.score[0][0])) else ()
 
     def _pay(self, g, a, why):
         """What undid it is used up, unless it is part of your way out of something else, and it is left with the colour in it."""
@@ -148,7 +151,7 @@ class Hands(Toy):
             if a.allegiance != "monster" or (a.x, a.y) not in g._eyes or not self.ends(a) or g.prey(a) != me:
                 continue
             it, e = a.name.split(" of ")[0], ELEMENTS[self.left(a)[-1]]
-            if g.haven(me) and self._stuck(g, a):
+            if g.haven(me) and self._stuck(g, a, True):
                 out.append(["Space", "wait", None, f"Stay: {it} ends its hand with {e} now, and that is nothing here", True])
                 continue
             for k, w in WAYS.items():
@@ -156,7 +159,7 @@ class Hands(Toy):
                 if g.actor_at(*c) or not g.level.walkable(*c) or c in g.steps or c in g._gates or not g.haven(c) or g.glide(c, w) != c:
                     continue
                 with g.as_if([], c):
-                    good = self._stuck(g, a)
+                    good = self._stuck(g, a, True)
                 if good:
                     out.append([k, "move", k, f"Step here: {it} ends its hand with {e} now, and that is nothing there", True])
                     break
@@ -165,7 +168,7 @@ class Hands(Toy):
     def show(self, g, known):
         from web.relight import tag
         yet = lambda a: len(self.left(a)) == len(a.score) and (not a.wind or a.commit > 1 and not getattr(a, "tying", False))      # is its last still to come in this attack?
-        return [[tag(a), [ELEMENTS[e] for e in self.left(a)], yet(a), (*(self.undone(g, a, g.prey(a)) if yet(a) else ()), "")[0]]
+        return [[tag(a), [ELEMENTS[e] for e in self.left(a)], yet(a), (*(self.undone(g, a, g.prey(a), True) if yet(a) else ()), "")[0]]
                 for a in g.actors if a.allegiance != "npc" and self.plays(a) and getattr(a, "awake", False) and (a.x, a.y) in g._eyes]
 
 

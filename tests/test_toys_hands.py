@@ -327,3 +327,12 @@ def test_whole_fights_run_the_same_twice_and_never_trap_you(play):  # noqa: F811
             out.append((g.turn, g.player.x, g.player.y, sorted((a.x, a.y, a.hp) for a in g.actors)))
         return out
     assert run() == run()
+
+
+def test_what_goes_off_this_turn_is_not_promised_to_undo_anything(play):  # noqa: F811
+    g, a, me = ring(play, (CHARGE, ICE, ACID))
+    add(g.marks, me, LIGHT, 3, 1)                  # it would undo the acid, and is gone before the acid comes
+    assert T.show(g, set())[0][3] == "" and T._stuck(g, a)
+    g.marks.clear()
+    add(g.marks, me, LIGHT, 3, 2)
+    assert T.show(g, set())[0][3] == "ground"
