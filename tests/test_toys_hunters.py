@@ -8,7 +8,7 @@ from tests.test_relight import arena, play, reader  # noqa: F401
 from web.marks import CHARGE, ELEMENTS, FIRE, WATER, add
 from web.relight import LAND, Relit
 from web.toys import TOYS
-from web.toys.hunters import BOARD, DOORS, LEAD, NEED
+from web.toys.hunters import BOARD, DOORS, GRUDGE, LEAD, NEED, STAND
 
 T = next(t for t in TOYS if t.name == "hunters")
 spot = lambda a: (a.x, a.y)
@@ -274,7 +274,7 @@ def test_most_of_a_world_is_its_own_houses_and_only_neighbours_hold_the_rest(pla
         g._go(LAND + rid)
         home, them = g.lands[rid]["factionId"], [T.house(a) for a in g.holders.values()]
         theirs = [h for h in them if h != home]
-        assert len(theirs) <= len(them) // 4
+        assert len(theirs) <= max(len(them) // 4, len(them) > 2)
         for n, a in g.holders.items():
             near = {f"faction_{g.m['graph']['nodes'][b]['community']}" for b in g.m["graph"]["nodes"].get(n, {}).get("neighbors", ()) if b in g.m["graph"]["nodes"]}
             assert T.house(a) in {home, *near}
@@ -335,3 +335,158 @@ def test_who_marked_the_square_answers_for_it_wherever_you_stand(hunt):
         g.signed = {} if mine else {(b.x, b.y): a}
         g.wait()
         assert note in g.lit and g.hunt["hurts"]["faction_nobody"] == blamed
+
+
+# ================================================================ the houses among themselves
+@pytest.fixture
+def three(play):  # noqa: F811
+    """You in the open, a keeper of this house, and room for others: (game, keeper, (x, y), put), `put` standing another keeper of a house somewhere."""
+    def start():
+        g, a, (x, y) = arena(play)
+        a.open = 0
+        g.system("knowledge").seen.clear()
+
+        def put(faction, at, hp=200, **more):
+            b = copy(a)
+            b.__dict__.pop("_tag", None)
+            b.faction, b.x, b.y, b._home, b.hp, b.max_hp, b.source, b.awake = faction, *at, at, hp, 200, f"note of {faction}", False
+            b.__dict__.update(more)
+            g.actors.append(b)
+            return b
+        g.wait()
+        g.marks.clear()
+        g.fx = []
+        a.wind, a.open, a.x, a.y, g.player.x, g.player.y = None, 9, x + 3, y, x + 1, y
+        return g, a, (x, y), put
+    return start
+
+
+def told(g):
+    everywhere = {(x, y) for x in range(g.level.w) for y in range(g.level.h)}
+    return T.show(g, everywhere)
+
+
+def test_a_rival_comes_first_and_none_is_invented(play):  # noqa: F811
+    for name in ("world", "world_v2"):
+        g = play(name).game
+        for rid in sorted(r for r in g.lands if not g.lands[r]["still"]):
+            g._go(LAND + rid)
+            home, nodes = g.lands[rid]["factionId"], g.m["graph"]["nodes"]
+            of = lambda n: {f"faction_{nodes[b]['community']}" for b in nodes[n].get("neighbors", ()) if b in nodes}
+            may = [n for n in g.holders if any(T.at_odds(g, home, f) and not T.land(g, f)["still"] for f in of(n) - {home})]
+            have = [n for n, a in g.holders.items() if T.at_odds(g, home, T.house(a))]
+            assert set(have) <= set(may) and bool(have) == bool(may and len(g.holders) > 2)
+
+
+def test_two_at_odds_leave_you_for_each_other_but_not_one_you_struck(three):
+    g, a, (x, y), put = three()
+    b = put("faction_nobody", (x + 6, y))
+    assert T.rival(g, a) is b and [[*spot(a), *spot(b)], [*spot(b), *spot(a)]] == told(g)["feuds"]
+    g.wait()                                       # you stand two steps from it, the other three
+    assert a.quarrel is b and b.quarrel is a and g.prey(a) == spot(b) and b.awake
+    g.player.x = x + 2
+    g.try_move(1, 0)
+    assert a.hp < 200 and a.quarrel is None and g.prey(a) == spot(g.player) and b.quarrel is a
+    turns = 0
+    while T.rival(g, a) is None:
+        g.wait()
+        turns += 1
+        assert g.prey(a) == spot(g.player)
+    assert turns == GRUDGE - 1
+    g.wait()
+    assert a.quarrel is b
+
+
+def test_who_goes_for_whom_is_what_was_shown(three):
+    g, a, (x, y), put = three()
+    a.open = 0
+    put("faction_nobody", (x + 6, y))
+    put("faction_nothing", (x + 5, y + 1))
+    for _ in range(12):
+        shown = sorted(f[:2] for f in told(g)["feuds"])
+        who = {id(o): list(spot(o)) for o in g.actors}
+        g.fx = []
+        g.wait()
+        assert shown == sorted(who[id(o)] for o in g.actors if getattr(o, "quarrel", None)) or any(f["t"] == "die" for f in g.fx)
+
+
+def test_felling_one_pleases_the_rivals_who_are_there_and_costs_its_own(three):
+    g, a, (x, y), put = three()
+    home, h = T.house(a), T.mind(g)["hurts"]
+    put("faction_nobody", (x + 6, y + 1), sore=99)
+    was = h[home]
+    for n in range(1, STAND + 2):
+        T._please(g, home)
+        assert h["faction_nobody"] == -min(n, STAND) and h["faction_elsewhere"] == 0 and h[home] == was
+    assert [f["how"] for f in g.fx if f["t"] == "stand"] == ["with"]
+    T._good(g, "faction_other")
+    assert h["faction_other"] == -2                # a good turn is worth more
+
+
+def test_a_house_that_stands_with_you_leaves_you_be_until_you_strike_one(three):
+    g, a, (x, y), put = three()
+    g.actors.remove(a)
+    b, c = put("faction_nobody", (x + 3, y)), put("faction_nobody", (x + 6, y + 1))
+    g.hunt["hurts"]["faction_nobody"] = -STAND
+    for _ in range(6):
+        g.wait()
+    assert not b.awake and not c.awake and not g.marks and all(s[3] for s in told(g)["strangers"])
+    g.player.x = x + 2
+    assert "no longer stands with you" in T.tells(g, [(b, 4)]) and not T.tells(g, [(b, 0)]) and not T.tells(g, [(a, 4)])
+    g.try_move(1, 0)
+    assert b.awake and not T.spares(g, c) and g.hunt["hurts"]["faction_nobody"] == 1 - STAND
+    for _ in range(3):
+        g.wait()
+    assert b.wind or g.marks
+
+
+def test_one_that_stands_with_you_goes_for_whoever_hurts_you(three):
+    g, a, (x, y), put = three()
+    b = put("faction_nobody", (x + 1, y + 1))
+    g.hunt["hurts"]["faction_nobody"] = -STAND
+    a.open = a.sore = 9
+    g.wait()
+    assert not b.awake and not b.quarrel and T.steps_in(g, a) is b      # nobody has hurt you yet
+    add(g.marks, spot(g.player), FIRE, 5, 1)
+    g.signed = {spot(g.player): a}
+    g.fx = []
+    g.wait()
+    assert b.sworn is a and b.quarrel is a and b.awake and g.prey(b) == spot(a)
+    assert [f["how"] for f in g.fx if f["t"] == "stand"] == ["in"]
+    g.actors.remove(a)
+    g.wait()
+    assert b.quarrel is None and g.prey(b) != spot(g.player)
+
+
+def test_it_does_not_step_in_for_what_you_did_to_yourself_or_against_its_friends(three):
+    for own in (True, False):
+        g, a, (x, y), put = three()
+        b = put("faction_nobody", (x + 1, y + 1))
+        g.hunt["hurts"]["faction_nobody"] = -STAND
+        a.faction, a.sore = a.faction if own else "faction_nobody", 9
+        add(g.marks, spot(g.player), FIRE, 5, 1)
+        g.signed = {} if own else {spot(g.player): a}
+        g.wait()
+        assert not getattr(b, "sworn", None) and not b.awake
+
+
+def test_a_walk_of_the_page_never_ends_in_striking_a_friend(play):  # noqa: F811
+    s = play()
+    g = s.game
+    for a in g.holders.values():
+        g.hunt = g.__dict__.get("hunt") or T.mind(g)
+        g.hunt["hurts"][T.house(a)] = -STAND
+    for _ in range(300):
+        if (s.do_explore(None) or {}).get("arrived"):
+            break
+    a = next(a for a in g.holders.values() if max(abs(a.x - g.player.x), abs(a.y - g.player.y)) == 1)
+    assert a.hp == a.max_hp and not a.awake and any("no longer stands with you" in o[3] for o in s.can(g.ahead()))
+
+
+def test_who_is_called_by_somebody_it_hates_comes_and_goes_for_the_caller(three):
+    g, a, (x, y), put = three()
+    b = put("faction_nobody", (x + 5, y))
+    a.bound, b.bound, a.called, b.awake, a.open = b, a, b, True, 0
+    b.__dict__.pop("called", None)
+    g.wait()
+    assert a.quarrel is b and b.quarrel is a and not a.bound and not b.bound and a.called is b and g.lent(a, FIRE) is None

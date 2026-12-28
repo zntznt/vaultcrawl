@@ -1117,7 +1117,7 @@ class Relit(Game):
 
     def prey(self, a) -> tuple:
         """The tile this one is after: yours, unless something else has its eye."""
-        return next((c for t in TOYS if (c := t.aims(self, a))), (self.player.x, self.player.y))
+        return next((c for t in sorted(TOYS, key=lambda t: t.name != "hunters") if (c := t.aims(self, a))), (self.player.x, self.player.y))      # whom it hates comes first
 
     def born(self, n) -> int:
         """How much of a wound of `n` you would feel."""

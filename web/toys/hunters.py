@@ -9,8 +9,13 @@ fighting that did its house the most harm, and has an answer to that one:
     shoves      it has dug its feet in: it does not move, and you can push off from it and fly
     crystals    with nothing else to do it treads out every mark under it and beside it, and that is its turn
 
-Creatures of two houses at odds go for each other when they see each other. Fell the hunter and you hold its house to one strike of the
+Creatures of two houses at odds hate each other more than you: when they see each other they go for each other, however near you stand, but for
+the one you struck last. What they do to each other is never on you. Fell the hunter and you hold its house to one strike of the
 kind it had. The same for a good turn: a room talked round, or somebody of that country who got what they wanted.
+
+What a house holds against you is one number. Felling one of it is one more, felling one of a house it is at odds with where it can hear of it is
+one less, a good turn two less. At three below nothing the house stands with you: its creatures leave you be, and whoever of them sees you
+hurt by somebody they are at odds with goes for that one. Hurt one of them yourself and that is over.
 """
 from __future__ import annotations
 
@@ -21,6 +26,7 @@ from zlib import crc32
 from web.figures import OWN, REACH, SMALL
 from web.marks import ORTH, add, forecast, survivable
 from web.toys import Toy
+from web.toys.beings import NOWHERE
 
 KEYS = {(1, 0): "l", (-1, 0): "h", (0, 1): "j", (0, -1): "k", (-1, -1): "y", (1, -1): "u", (-1, 1): "b", (1, 1): "n"}
 WAYS = {k: d for d, k in KEYS.items()}
@@ -28,7 +34,10 @@ LEARNS = ("blow", "shove", "burst")
 NEED = 3                               # rooms of one house you can take before it sends somebody; in a small world, and the first time of all, one less
 LEAD, CLOSE = 12, 6                    # turns from the news to the door, and how many steps from you it is let in
 DOORS = 2                              # how many doors it follows you through
-SEE = 4                                # from how far two houses at odds go for each other
+SEE = 7                                # from how far two houses at odds go for each other
+GRUDGE = 3                             # turns for which one you struck is yours, whoever else is about
+STAND = 3                              # how far below nothing a house stands with you: as many of its rivals felled, less what it held against you
+EYES = 9                               # from how far one of a house that stands with you sees you hurt
 HOLD = 7                               # and how far off it waits while you are busy with one of its own
 PATIENCE = 120                         # turns without a scratch on it, and it goes home
 FLY = 3
@@ -80,15 +89,18 @@ class Hunters(Toy):
         return max(2, NEED - (len(self.land(g, house).get("notes", ())) < 6 or not s["sent"]) + s["felled"][house] - s["lost"][house])
 
     def place(self, g, rooms):
-        """On the border, where a quarter of a note's links and more go into one other world, one of that world's house may hold the room: the nearest few."""
+        """On the border, one of another world's house may hold the room: first where a note has any link into the world of a house at odds with this
+        one, then where a quarter of its links and more go into one other world. The nearest few, and where no note knows a rival there is none."""
+        home = g.lands.get(g.land, {}).get("factionId")
         nodes, lean = g.m["graph"]["nodes"], []
         for n in g.holders:
             to = Counter(nodes.get(b, {}).get("community", -1) for b in nodes.get(n, {}).get("neighbors", ()))
             own = nodes.get(n, {}).get("community", -1)
-            c = max((c for c in to if c != own and not self.land(g, f"faction_{c}").get("still", True)), key=lambda c: (to[c], -c), default=None)
-            if c is not None and 4 * to[c] >= to.total():
-                lean.append((-to[c] / to.total(), n, c))
-        for _, n, c in sorted(lean)[:len(g.holders) // 4]:
+            odds = {c: self.at_odds(g, home, f"faction_{c}") for c in to if c != own and not self.land(g, f"faction_{c}").get("still", True)}
+            c = max(odds, key=lambda c: (odds[c], to[c], -c), default=None)
+            if c is not None and (odds[c] or 4 * to[c] >= to.total()):
+                lean.append((not odds[c], -to[c] / to.total(), n, c))
+        for *_, n, c in sorted(lean)[:max(len(g.holders) // 4, len(g.holders) > 2)]:
             g.holders[n].faction = f"faction_{c}"
         self.at(g).update(held=dict(g.holders), way={}, last=None, door=None)
 
@@ -139,8 +151,13 @@ class Hunters(Toy):
         s, at = self.mind(g), self.at(g)
         new = g.fx[s["n"]:] if s.get("fx") is g.fx else g.fx[:]
         s.update(fx=g.fx, n=len(g.fx))
-        way, shoved, you, theirs = "blow", None, getattr(g.player, "_tag", 0), {}
+        way, shoved, you, theirs, acted = "blow", None, getattr(g.player, "_tag", 0), {}, False
         for f in new:
+            acted = f["t"] != "boom" and (acted or f["t"] == "shove" or f["t"] == "hit" and f["a"] == you)       # until the ground goes off it is your doing
+            if f["t"] == "hit" and f["b"] == you and "link" in f and (foe := g.went.get(tuple(f["at"]))):
+                if o := self.steps_in(g, foe):
+                    o.sworn = foe
+                    g.fx.append(dict(t="stand", how="in", house=self.title(g, self.house(o)), at=[*spot(o)], to=[*spot(foe)]))
             if f["t"] in ("shove", "throw"):
                 way = "shove" if f["t"] == "shove" and f["what"] in ("along", "wall", "pair") else "burst"
                 shoved = f.get("to") if way == "shove" else None
@@ -149,6 +166,10 @@ class Hunters(Toy):
                 # what goes off under it is on whoever marked that square, wherever you happen to stand
                 by = g.went.get(tuple(f["at"])) if f["a"] == 0 and "link" in f else None
                 theirs[f["b"]] = f["a"] == 0 and (bool(getattr(a, "quarrel", None)) or by is not None and by.allegiance == "monster" and self.at_odds(g, self.house(by), self.house(a)))
+                if f["n"] and (f["a"] == you or f["at"] == shoved or acted and "link" not in f or by is None and not theirs[f["b"]]):
+                    a.sore, a.sworn = GRUDGE, None
+                    if self.spares(g, a):
+                        self._sway(g, self.house(a), 1)
                 if f["a"] in (you, 0) and not theirs[f["b"]]:
                     s["harm"].setdefault(self.house(a), Counter())[how] += f["n"]
                 if how == "blow" and "blow" in getattr(a, "learned", ()):
@@ -164,7 +185,8 @@ class Hunters(Toy):
                 if a.allegiance != "monster":
                     self._good(g, self.house(a))
                 elif not theirs.get(getattr(a, "_tag", 0), getattr(a, "quarrel", None)):       # one that fell to another house is not on you
-                    s["hurts"][self.house(a)] += 1
+                    self._sway(g, self.house(a), 1)
+                    self._please(g, self.house(a))
         met = g.__dict__.get("life_met", ())
         for _, land in met[s["met"]:]:
             self._good(g, g.lands.get(land, {}).get("factionId"))
@@ -175,12 +197,28 @@ class Hunters(Toy):
         s = self.mind(g)
         if not house:
             return
-        s["hurts"][house] = max(0, s["hurts"][house] - 1)
         if s["out"] and s["out"]["house"] == house:
             self._end(g, "called off")
         elif house not in s["owes"]:
             kind, element = self._kind(g, house)[1:]
             self._owe(g, house, OWN.get(kind, "cross"), element)
+        self._sway(g, house, -2)
+
+    def _sway(self, g, house, n):
+        """It holds this much more against you, or less. The page is told when it comes to stand with you, and when that is over."""
+        s = self.mind(g)
+        was, s["hurts"][house] = s["hurts"][house], max(-STAND, s["hurts"][house] + n)
+        if (was <= -STAND) != (s["hurts"][house] <= -STAND):
+            g.fx.append(dict(t="stand", how="with" if n < 0 else "over", house=self.title(g, house)))
+            g.log(f"{self.title(g, house)} {'stands with you' if n < 0 else 'no longer stands with you'}.")
+            if n < 0 and s["out"] and s["out"]["house"] == house:
+                self._end(g, "called off")
+
+    def _please(self, g, house):
+        """You felled one of this house. Whoever is at odds with it and has somebody on this ground hears of it."""
+        for f in sorted({self.house(o) or "" for o in g.actors if o.allegiance == "monster"}):
+            if self.at_odds(g, house, f):
+                self._sway(g, f, -1)
 
     def _owe(self, g, house, shape, element):
         self.mind(g)["owes"][house] = [shape, element]
@@ -255,6 +293,7 @@ class Hunters(Toy):
         if h["here"] and a.hp <= 0:
             house = h["house"]
             s["felled"][house] += 1
+            self._please(g, house)
             self._end(g, "felled")
             return self._owe(g, house, a.score[0][0], a.score[0][1])
         if h["here"] and not any(o is a for o in g.actors):      # it would have closed your last way: it comes in again later
@@ -274,7 +313,7 @@ class Hunters(Toy):
         """On your trail it has not seen you: it is as good as asleep, and looks at nothing but the footsteps. In sight of you it wakes."""
         a.stood, a.kept, a.post = spot(a), True, g.prey(a) if g.hostile(a, g.player) else None       # as one called away from its room: it walks on lit ground too
         near = far(g, spot(a), spot(g.player)) <= REACH and g._sees(spot(a), spot(g.player))
-        if a.awake and not near and not a.wind and a.open < 1 and getattr(a, "_staggered", 0) < 1:
+        if a.awake and not near and not getattr(a, "quarrel", None) and not a.wind and a.open < 1 and getattr(a, "_staggered", 0) < 1:
             a.awake = False
         if a.awake or self._waits(g, a, h):
             return
@@ -369,24 +408,63 @@ class Hunters(Toy):
         return True
 
     # ================================================================ two houses at odds
+    def spares(self, g, a) -> bool:
+        """Does this one leave you be? A warden never does: it holds the way out, whoever its house stands with."""
+        out = self.mind(g)["out"]
+        return a.allegiance == "monster" and not a.is_boss and self.mind(g)["hurts"][self.house(a)] <= -STAND and not (out and a is out["who"])
+
+    @staticmethod
+    def _bodies(g) -> list:
+        return [a for a in g.actors if a.allegiance == "monster" and hasattr(a, "awake") and a.hp > 0]
+
+    def rival(self, g, a, up=False):
+        """Whom this one goes for in place of you. One that sleeps goes for nobody, but `up`, or if it has seen you hurt."""
+        out, them = self.mind(g)["out"], self._bodies(g)
+        if getattr(a, "sore", 0) > 0:
+            return None
+        o = getattr(a, "sworn", None)
+        if o and any(q is o for q in them) and far(g, spot(a), spot(o)) <= EYES:
+            return o
+        if not (up or a.awake or out and a is out["who"]):
+            return None
+        return min((o for o in them if self.at_odds(g, self.house(a), self.house(o)) and far(g, spot(a), spot(o)) <= SEE and g._sees(spot(a), spot(o))),
+                   key=lambda o: (far(g, spot(a), spot(o)), o.x, o.y), default=None)
+
+    def feuds(self, g) -> list:
+        """[(who, for whom)] next turn, unless you strike one or somebody is moved. The page shows it, and `_quarrel` does it."""
+        them = self._bodies(g)
+        goes = [(a, o) for a in them if (o := self.rival(g, a))]
+        return goes + [(a, o) for a in them if not any(a is q for q, _ in goes) and any(a is o for _, o in goes) and (o := self.rival(g, a, True))]      # who is set upon in its sleep
+
+    def steps_in(self, g, foe):
+        """Who would go for this one if it hurt you where you stand: the nearest of a house that stands with you and is at odds with it."""
+        me = spot(g.player)
+        return min((o for o in self._bodies(g) if self.spares(g, o) and self.at_odds(g, self.house(o), self.house(foe)) and not getattr(o, "sore", 0) and self.rival(g, o) is None
+                    and far(g, spot(o), me) <= EYES >= far(g, spot(o), spot(foe)) and g._sees(spot(o), me)), key=lambda o: (far(g, spot(o), me), o.x, o.y), default=None) if foe.allegiance == "monster" else None
+
     def _quarrel(self, g):
-        them = [a for a in g.actors if a.allegiance == "monster" and hasattr(a, "awake")]
-        for a in them:
-            was, a.quarrel = getattr(a, "quarrel", None), None
-            out = self.mind(g)["out"]
-            if not a.awake and not (out and a is out["who"]):
-                continue
-            foes = [o for o in them if o is not getattr(a, "bound", None) and self.at_odds(g, self.house(a), self.house(o)) and far(g, spot(a), spot(o)) <= SEE and g._sees(spot(a), spot(o))]
-            o = min(foes, key=lambda o: (far(g, spot(a), spot(o)), o.x, o.y), default=None)
-            if o and far(g, spot(a), spot(o)) <= far(g, spot(a), spot(g.player)):
-                a.quarrel, a.awake = o, True
-                g._rouse(o)
+        goes = self.feuds(g)                       # all at once, as the page has shown it
+        for a in self._bodies(g):
+            was, a.quarrel, a.sore = getattr(a, "quarrel", None), next((o for q, o in goes if q is a), None), max(0, getattr(a, "sore", 0) - 1)
+            if o := a.quarrel:
+                if g.holders.get(a.source) is a:
+                    g._rouse(a)
+                a.awake = True
+                if o is getattr(a, "bound", None):         # it called, and somebody came who hates it: nothing ties these two
+                    had = getattr(a, "called", None)
+                    g._unbind(a)
+                    a.called = had
                 if was is None:
                     g.fx.append(dict(t="quarrel", at=[a.x, a.y], to=[o.x, o.y]))
 
     def aims(self, g, a):
         o = getattr(a, "quarrel", None)
-        return spot(o) if o and o.hp > 0 and any(q is o for q in g.actors) else None
+        return spot(o) if o and o.hp > 0 and any(q is o for q in g.actors) else NOWHERE if self.spares(g, a) else None
+
+    def tells(self, g, wounds) -> str:
+        """The page says so beforehand when a wound of yours would cost you a house."""
+        lost = sorted({self.title(g, self.house(a)) for a, n in wounds if n and self.spares(g, a)})
+        return "".join(f", and {h} no longer stands with you" for h in lost)
 
     # ================================================================ what you can do about it
     def _off(self, g, d):
@@ -462,11 +540,16 @@ class Hunters(Toy):
 
     def show(self, g, known):
         s, home = self.mind(g), g.lands.get(g.land, {}).get("factionId")
-        houses = [dict(name=self.title(g, f), hurts=min(s["hurts"][f], self.need(g, f)), need=self.need(g, f), owes=f in s["owes"], here=f == home)
+        houses = [dict(name=self.title(g, f), hurts=max(0, min(s["hurts"][f], self.need(g, f))), stands=s["hurts"][f] <= -STAND, need=self.need(g, f), owes=f in s["owes"], here=f == home)
                   for f in sorted({*(f for f, n in s["hurts"].items() if n), *s["owes"], *([home] if home and self._open(g) else [])}, key=lambda f: (f != home, f))]
         seen = [a for a in g.actors if a.allegiance == "monster" and spot(a) in known and self.house(a)]
-        out = dict(houses=houses, strangers=[[a._tag, self.title(g, self.house(a)), self.at_odds(g, home, self.house(a))] for a in seen if home and self.house(a) != home and hasattr(a, "_tag")],
-                   feuds=[[*spot(a), *spot(a.quarrel)] for a in seen if getattr(a, "quarrel", None)], hunter=None)
+        foes = [a for a in seen if hasattr(a, "awake")]
+        goes, helps = [p for p in self.feuds(g) if any(a is p[0] for a in foes)], [(a, o) for a in foes if a.awake and (o := self.steps_in(g, a))]
+        says = lambda a, pairs: next((o.name.split(" of ")[0] for q, o in pairs if q is a), "")
+        # of whom, are they at odds with this house, do they stand with you, for whom it goes in place of you, and who steps in if it hurts you where you stand
+        out = dict(houses=houses, strangers=[[a._tag, self.title(g, self.house(a)) if self.house(a) != home or self.spares(g, a) else "", self.at_odds(g, home, self.house(a)), self.spares(g, a), says(a, goes), says(a, helps)]
+                                             for a in seen if hasattr(a, "_tag") and (home and self.house(a) != home or self.spares(g, a) or says(a, goes) or says(a, helps))],
+                   feuds=[[*spot(a), *spot(o)] for a, o in goes], hated=[a._tag for a in foes if getattr(a, "calling", 0) and self.at_odds(g, self.house(a), self.house(a.called))], ready=[a._tag for a in {id(o): o for _, o in helps}.values()], hunter=None)
         if h := s["out"]:
             a, at = h["who"], self.at(g)
             out["hunter"] = dict(house=self.title(g, h["house"]), kind=a.kind, here=h["here"], doors=DOORS - h["doors"], open=self._open(g), left=h["left"], door=list(at.get("door") or ()),
