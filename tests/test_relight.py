@@ -719,3 +719,12 @@ def test_the_warden_keeps_the_crystals_laid_in_its_rooms(play):
     g._go(to)
     shards = g.system("structures").crystals
     assert len(shards) > 3 and not set(shards) & set(g.rigs)
+
+
+# ---- what the game says happens, happens
+def test_the_scarab_charm_makes_one_scarab(play):
+    s = play()
+    s.game.player._known_recipes = {"scarab_charm"}
+    s.game.system("salvage").inventory(s.game).add({"paper": 4})
+    s.reply({"do": "craft", "arg": 0})
+    assert [a.allegiance for a in s.game.actors if a.name == "scarab"] == ["companion"]

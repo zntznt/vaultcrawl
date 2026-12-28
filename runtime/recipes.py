@@ -358,13 +358,8 @@ def _eff_scarab_charm(game):
     if not free:
         free = [(px, py)]
     tx, ty = rng.choice(free)
-    scarab = make_critter("scavenger", tx, ty)
+    scarab = make_critter("scarab", "o", tx, ty, SCARAB_HP, 1)
     scarab.allegiance = "companion"
-    scarab.name = "scarab"
-    scarab.glyph = "o"
-    scarab.hp = SCARAB_HP
-    scarab.max_hp = SCARAB_HP
-    scarab.atk = 1
     scarab._companion = True
     scarab._scarab = True
     game.actors.append(scarab)
