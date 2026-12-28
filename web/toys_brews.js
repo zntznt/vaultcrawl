@@ -23,7 +23,7 @@ function where(made) { const all = mine().ways.filter(w => w[0] === made[0]), wa
 function what() { run = null; const { makes, ways } = mine(), able = makes.filter(m => ways.some(w => w[0] === m[0]));
   if (!able.length) return refuse("make", st.matter < 2 ? `Making takes 2 to 4 matter. You have ${st.matter}.` : "Nothing you can make would help from here. It takes marks on the floor, or a creature that is after you.");
   const keyed = Object.fromEntries(able.map(m => [String(makes.indexOf(m) + 1), m]));
-  point("Make what?", k => where(keyed[k]), Object.fromEntries(Object.entries(keyed).map(([k, m]) => [k, { say: `${priced(m)}. ${m[3]}`, hot: ways.some(w => w[0] === m[0] && w[4]) }]))); aiming.brew = []; }
+  point("Make what?", k => where(keyed[k]), Object.fromEntries(Object.entries(keyed).map(([k, m]) => [k, { say: `${priced(m)}: ${m[3].split(". ")[0]}`, hot: ways.some(w => w[0] === m[0] && w[4]) }]))); aiming.brew = []; }
 HANDS.splice(4, 0, { id: "make", key: "W", name: "Make", no: "It takes 2 to 4 matter, and marks on the floor or a creature that is after you.", go: what, on: () => mine()?.ways.length, hot: () => mine()?.ways.some(w => w[4]),
   get tip() { return "Make something out of matter and set it down on a tile you choose, up to four away. " + (mine()?.makes || []).map(m => m[4] ? `${m[1]}: comes when ${some(m[4], "more room")} ${m[4] === 1 ? "is" : "are"} lit.` : `${priced(m)}.`).join(" "); } });
 // a number picks the thing, Space the tile you stand on, and a click the very tile

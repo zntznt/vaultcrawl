@@ -20,8 +20,8 @@ let was = null, box = null;
 function board(d) {
   box = box || make("div", "way houses"); box.style.cssText = "flex-direction:column;gap:0;margin-top:0;font-size:18px;line-height:22px";
   const line = (...kids) => { const e = make("div", "", ...kids); e.style.cssText = "display:flex;align-items:center;gap:4px"; return e; }, h = d.hunter;
-  const worst = d.houses.filter(o => o.here || o.owes || o.hurts).sort((a, b) => b.here - a.here || b.owes - a.owes || b.hurts / b.need - a.hurts / a.need).slice(0, 2);
-  const rows = worst.map(o => line(...(h && h.house === o.name ? [] : Array.from({ length: o.need }, (_, i) => pip(i < o.hurts))), make("span", "", o.name + (o.owes ? ": owes you one strike" : h && h.house === o.name ? ": after you" : o.hurts ? `: ${o.hurts} of ${o.need} before they send somebody` : ""))));
+  const worst = d.houses.filter(o => !h && (o.owes || o.here && o.hurts)).sort((a, b) => b.here - a.here || b.owes - a.owes || b.hurts / b.need - a.hurts / a.need).slice(0, 1);
+  const rows = worst.map(o => line(...Array.from({ length: o.need }, (_, i) => pip(i < o.hurts)), make("span", "", o.name + (o.owes ? ": owes you one strike"  : o.hurts ? `: ${o.hurts} of ${o.need} before they send somebody` : ""))));
   if (h) { const to = h.here ? h.at : h.door, far = `It follows you through ${h.doors ? some1(h.doors, "more door") : "no more doors"}`;
     rows.push(line(...(h.open && to.length ? [needle(Math.atan2(nigh(to[1] - st.me.y, LY / T / 2), nigh(to[0] - st.me.x, LX / T / 2)))] : []), make("span", "", h.here ? `Their ${h.kind} hunter: ${some1(h.steps, "step")} behind you. ${far}` : h.open ? `Their ${h.kind} hunter comes in by that door in ${some1(h.left, "turn")}. ${far}` : "Their hunter does not come in here")));
     if (!st.actors.some(a => a.id === h.id && !a.asleep)) rows.push(line(make("span", "", h.says))); }      // before it is on you, so that you can choose the ground

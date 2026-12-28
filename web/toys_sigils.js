@@ -4,7 +4,7 @@
 // show how far it works, and scraps of paper run from where a mark was laid to where it will go off.
 {
 const DARK = "#1a1423", tones = { Ward: ["#234a66", "#3f86ab", "#8fd0e2", "#e2f6f2"], Recall: ["#1f4d3c", "#3c8a5e", "#86cd84", "#e6f6cc"], Rally: ["#6e2c1e", "#c05a2c", "#f0a04c", "#ffe6b0"],
-  Echo: ["#4b466e", "#7d79ae", "#b8b8dc", "#f4f2fa"], Phase: ["#47286c", "#7a46a8", "#b484dc", "#eedcfa"] };
+  Echo: ["#4b466e", "#7d79ae", "#b8b8dc", "#f4f2fa"], Phase: ["#6a3aa0", "#a05cd8", "#d2a4f6", "#f8eaff"] };
 // a sheet is one colour: its lit face, its shaded face, and the pale edge towards the light
 const sheet = (g, tri, pts, c, edge) => { for (let i = 1; i < pts.length - 1; i++) tri(g, pts[0], pts[i], pts[i + 1], c); if (edge) { const [[x0, y0], [x1, y1]] = edge, n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let i = 0; i <= n; i++) g.p(Math.round(lerp(x0, x1, i / n)), Math.round(lerp(y0, y1, i / n)), g.pale); } };
 const CUT = {
@@ -29,7 +29,7 @@ MORE.toys.sigils = ({ stands, flow }, light) => {
     const [x, y] = px2(s.at), c = hue(s.kind), key = new Set(s.near.map(String)), sway = calm ? 0 : Math.sin(time * 2 + x) * .6;
     // the edge of what it reaches, as a line of short cuts
     for (const [cx, cy] of s.near) { const [X, Y] = px2([cx, cy]); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!key.has([cx + i, cy + j].join())) for (const q of [-9, 0, 9]) spr({ w: j ? 5 : 2, h: j ? 2 : 5 }, X + i * 15 + (j ? q : 0), Y + 3 + j * 15 + (i ? q : 0), { m: 3, c, k: .55 }); }
-    spr("sg" + s.kind, x, y + 11 + sway, { m: 1, flip: s.kind === "Phase" && s.swap && !calm && time * 3 % 2 < 1 ? -1 : 1 });
+    spr("sg" + s.kind, x, y + 11 + sway, { flip: s.kind === "Phase" && s.swap && !calm && time * 3 % 2 < 1 ? -1 : 1 });
     for (let i = 0; i < Math.min(5, s.left); i++) spr("sgpin", x + (i - (Math.min(5, s.left) - 1) / 2) * 7, y + 16, { m: 6, z: 1, k: s.left === 1 && !calm ? .6 + .4 * Math.abs(Math.sin(time * 5)) : 1 });
     light(x, y + 4, 14, 58, c, .45);
     for (const id of s.lured) { const w = find(id); if (w) scraps([w.x / 2, w.y / 2], s.at, [1, .92, .74], .5); }      // who is after it
@@ -48,7 +48,7 @@ MORE.help.push(() => ["s", "Set down a sigil", "beside you, and it works two squ
 
 // S asks which way for the one that would do most good, and S again for the next one you carry
 let asked = null, when = -1;
-HANDS.splice(HANDS.length - 1, 0, { id: "sigil", key: "S", name: "Set down", tip: "Set a sigil down beside you. It changes the marks two squares round it, whoever laid them. Press S again for the next one you carry.",
+HANDS.splice(HANDS.length - 1, 0, { id: "sigil", key: "S", name: "Sigil", tip: "Set a sigil down beside you. It changes the marks two squares round it, whoever laid them. Press S again for the next one you carry.",
   on: () => data().ways.length, hot: () => data().ways.some(w => w[4]), no: "You carry none, or there is no room beside you.",
   go() { const kinds = [...new Set(data().ways.map(w => w[0]))]; run = null; if (!kinds.length) return refuse("sigil", "You carry no sigil, or there is no room beside you. They lie about in dark rooms, and a fabricator makes them."); asked = when === st.turn && kinds.includes(asked) ? kinds[(kinds.indexOf(asked) + 1) % kinds.length] : (data().ways.find(w => w[4]) || data().ways[0])[0]; when = st.turn; const kind = asked;
     point(`Set the ${kind} down where?${kinds.length > 1 ? " S for the next." : ""}`, d => send("use", ["sigils", [kind, d]]), Object.fromEntries(data().ways.filter(w => w[0] === kind).map(([, d, at, say, hot, bad, marks]) => [d, { at, say: say || "nothing yet", hot, bad, marks }]))); } });
