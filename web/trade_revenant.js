@@ -4,10 +4,10 @@
 // you have. A wreath lies where it will get up. Once it has been up, the petals are off, and they lie about its feet.
 {
 // by the pixel, from the tones its own drawing is cut from: skin and green for the stems, rose and cream for the flowers
-const INK = Object.fromEntries(Object.entries({ s: "#e39f78", d: "#7c4148", g: "#337c58", G: "#5c9f68", e: "#153a46", r: "#c0478a", R: "#e4799f", q: "#892f72", c: "#f8edcc", k: "#180f26" }).map(([k, v]) => [k, rgb(v)]));
+const INK = Object.fromEntries(Object.entries({ s: "#e39f78", d: "#7c4148", g: "#337c58", L: "#c6e08c", G: "#5c9f68", e: "#153a46", r: "#c0478a", R: "#e4799f", q: "#892f72", c: "#f8edcc", k: "#180f26" }).map(([k, v]) => [k, rgb(v)]));
 const STALK = ["......ksk......", "......ksdk.....", ".....kksdk.....", ".....kssdkkk...", ".....ksdkssk...", ".....ksdssdk...", ".....kssddk....", "......ksdk.....", "......ksdk.....", "......kssdk....", ".......ksdk....", ".......ksdk...."];
 const DRAWN = {
-  stem0: ["...............", "...............", "...............", "...............", ".......k.......", "......kGk......", ".....kGGgk.....", ".....kGggk.....", "....kGGggek....", "....kGgggek....", ".....kggek.....", "......kkk......", ...STALK],
+  stem0: ["...............", "...............", "...............", "...............", ".......k.......", "......kRk......", ".....kRRrk.....", ".....kcRrk.....", "....kLcLGgk....", "....kLLGggk....", "....kLGGggk....", ".....kkkkk.....", ...STALK],
   stem1: ["...............", "...............", ".......k.......", "......kRk......", ".....kRRrk.....", "....kRRrrqk....", "....kRrRrqk....", "....kRrRrqk....", "....kGrrqek....", "....kGGgeek....", ".....kGgek.....", "......kkk......", ...STALK],
   stem2: [".....kkkkk.....", "....kRRRRRk....", ".kkkRRRRRRrkkk.", "kRRRrRRRRrrRRrk", "kRRRRrcccrRRrrk", "kRRRRcccccRrrqk", ".krrrcccccrrqk.", "..kRRrcccrrrk..", ".kRRRRrrrrrrqk.", ".kRRRrrkrrrrqk.", ".kkrrrk.krrqkk.", "...kkkk.kkkk...", ...STALK],
   petal0: ["..kkk.", ".kRRrk", "kRRrqk", ".krqk.", "..kk.."], petal1: [".kk...", "kRRkk.", "kRrrrk", ".kqqqk", "..kkk."] };

@@ -45,7 +45,7 @@ def test_it_gets_up_once_and_the_room_is_not_won_until_it_stays_down(meet):
     for left in range(LIES - 1, 0, -1):
         g.wait()
         assert a.down == left and not lit(g, a) and a.hp == (a.max_hp + 1) // 2 and g.kills == 0
-        assert f"in {left} turns" in g.trade(a).says(g, a) or left == 1 and "next turn" in g.trade(a).says(g, a)
+        assert f"in {left} turns" in g.trade(a).says(g, a) or left == 1 and "end of this turn" in g.trade(a).says(g, a)
     g.wait()
     assert not a.down and (a.x, a.y) == (x + 2, y) and not g.loads and not lit(g, a)
     g.marks, a.hp, a.wind = {}, 1, None

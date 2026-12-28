@@ -143,10 +143,10 @@ class Revenant(Trade):
 
     def says(self, g, a) -> str:
         if a.broken:
-            return "Coming apart. It goes off next turn, and that is the end of it"
+            return "It goes off this turn, and that is the end of it"
         if a.down:
-            how = ["", " beside you", " beside you, and brings whoever stands by it"][self.rank(a)]
-            return f"Not done: {'next turn' if a.down == 1 else f'in {a.down} turns'} it gets up{how}. Blows do nothing. Blast it, throw at it or shove it into something"
+            how = ["", " beside you", " beside you, with whoever stands by it,"][self.rank(a)]
+            return f"Gets up{how} {'at the end of this turn' if a.down == 1 else f'in {a.down} turns'}. Blows do nothing. Blast it, throw at it or shove it into something"
         if a.rose:
             return "It has got up once. Fell it again and it stays down"
         return "Fell it now and the blast beside it ends it for good" if self._due(g, a) else f"Fell it now and it gets up again in {LIES} turns"
