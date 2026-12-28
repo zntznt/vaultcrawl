@@ -1,5 +1,6 @@
 """One colour to a line: what it promises, and what it does with rules that know nothing of it."""
 import json
+import pathlib
 
 import pytest
 
@@ -152,6 +153,123 @@ def test_the_page_can_read_it(ring):
     assert [*at(1), FIRE] in d["holes"] and d["lines"][0][:2] == [[*at(0)], FIRE] and not d["tug"]
     a.awake = False
     assert T.show(g, known) is None
+
+
+# ---------------------------------------------------------------- it says nothing that this turn's marks undo
+EVERY = [(i, j) for i in range(7) for j in (-1, 0, 1)]
+
+
+def tugs(g, at):
+    return (T.show(g, {at(i, j) for i, j in EVERY}) or {}).get("tug", [])
+
+
+def test_nobody_is_said_to_set_off_what_goes_off_by_itself_first(ring):
+    g, a, put, at = ring
+    put(0, 0, FIRE)
+    a.open = 0
+    assert tugs(g, at)
+    add(g.marks, at(0, 1), ICE, 2, 1)
+    assert not tugs(g, at)
+    g.wait()
+    assert not g.loads and not any(f["t"] == "tug" for f in g.fx)
+
+
+def test_nor_what_a_charge_takes_along(ring):
+    g, a, put, at = ring
+    put(0, 0, FIRE)
+    put(5, 1, CHARGE)
+    a.open = 0
+    assert tugs(g, at)
+    add(g.marks, at(6, 1), ICE, 2, 1)              # beside the charge only, and that finds the fire
+    assert not tugs(g, at)
+    g.wait()
+    assert not g.loads and not any(f["t"] == "tug" for f in g.fx)
+
+
+@pytest.mark.parametrize("element, hp", [(FIRE, 1), (ICE, 200)])
+def test_nor_is_it_said_of_one_the_marks_catch(ring, element, hp):
+    g, a, put, at = ring
+    put(0, 0, FIRE)
+    a.open, a.hp = 0, hp
+    add(g.marks, at(3), element, 2, 1)
+    assert not tugs(g, at)
+    g.wait()
+    assert not any(f["t"] == "tug" for f in g.fx)  # felled, or held for a turn
+
+
+def second(g, a, c):
+    b = type(a).__new__(type(a))
+    b.__dict__.update(a.__dict__)
+    b.source, b._tag, b.x, b.y = "nobody", -1, *c
+    g.actors.append(b)
+    return b
+
+
+def test_nor_of_what_goes_off_with_one_that_falls_this_turn(ring):
+    g, a, put, at = ring
+    put(0, 0, FIRE)
+    a.x, a.y, a.open = *at(3, 1), 0
+    b = second(g, a, at(4))
+    b.hp = 1
+    assert tugs(g, at)
+    add(g.marks, at(4), LIGHT, 2, 1)
+    assert not tugs(g, at)
+    g.wait()
+    assert b not in g.actors and any(f["t"] == "clash" for f in g.fx) and not any(f["t"] == "tug" for f in g.fx)
+
+
+def test_one_crystal_is_promised_to_one_creature(ring):
+    g, a, put, at = ring
+    b = second(g, a, at(3, 1))
+    put(0, 0, FIRE)
+    a.open = b.open = 0
+    said = tugs(g, at)
+    assert len(said) == 1
+    g.wait()
+    assert [[*f["at"], *f["to"]] for f in g.fx if f["t"] == "tug"] == said
+
+
+def shoving(ring):
+    """You at (0,1) with a body of light beside you, another at (6,-1): shoved along, the first comes to rest in line with it."""
+    g, a, put, at = ring
+    g.player.x, g.player.y = at(0, 1)
+    put(1, 1, LIGHT)
+    put(6, -1, LIGHT)
+    a.x, a.y = at(6, 0)
+    return g, a, put, at, lambda: [o[3] for o in T.strike(g) if o[1] == "shove"] + [T.rests(g, at(6, 1), LIGHT, at(1, 1))]
+
+
+@pytest.mark.parametrize("spot", [(5, 1), (5, -1)])
+def test_both_go_off_is_not_said_if_a_mark_sets_one_of_them_off_first(ring, spot):
+    g, a, put, at, said = shoving(ring)
+    assert sum("both go off" in w for w in said()) == 2
+    add(g.marks, at(*spot), ICE, 2, 1)
+    assert not any("both go off" in w for w in said())
+    g.shove(1, 0)
+    assert not any(f["t"] == "clash" for f in g.fx)
+
+
+def test_what_is_burst_that_very_turn_is_not_said_to_close_anything(ring):
+    g, a, put, at = ring
+    g.held = FIRE
+    assert any("no attack in fire" in o[3] for o in T.strike(g))
+    add(g.marks, at(1, 1), ICE, 2, 1)
+    assert not T.strike(g)
+
+
+def test_both_go_off_is_not_said_if_somebody_may_use_it_up_first(ring):
+    g, a, put, at = ring
+    put(4, 0, FIRE)
+    a.x, a.y = at(3, 1)
+    a.score, a.wind, a.commit, a.open = [("wall", ICE), ("wall", WATER)], [at(1, 1)], 2, 0
+    assert not T.rests(g, at(1), FIRE)             # it is about to lay water on you, and fire beside you undoes that
+    a.score = [("wall", WATER), ("wall", ICE)]
+    assert "both go off" in T.rests(g, at(1), FIRE)
+
+
+def test_its_signs_are_its_own():
+    page = (pathlib.Path(__file__).parents[1] / "web" / "toys_lines.js").read_text()
+    assert "brackets(" not in page and "fold" not in page      # those say "it lands here", and "saved up here"
 
 
 # ---------------------------------------------------------------- what nobody wrote
