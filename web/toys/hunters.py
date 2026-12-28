@@ -451,7 +451,7 @@ class Hunters(Toy):
                     g._rouse(a)
                 a.awake = True
                 if o is getattr(a, "bound", None):         # it called, and somebody came who hates it: nothing ties these two
-                    had = a.called
+                    had = getattr(a, "called", None)
                     g._unbind(a)
                     a.called = had
                 if was is None:

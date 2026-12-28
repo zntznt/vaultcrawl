@@ -487,5 +487,6 @@ def test_who_is_called_by_somebody_it_hates_comes_and_goes_for_the_caller(three)
     g, a, (x, y), put = three()
     b = put("faction_nobody", (x + 5, y))
     a.bound, b.bound, a.called, b.awake, a.open = b, a, b, True, 0
+    b.__dict__.pop("called", None)
     g.wait()
     assert a.quarrel is b and b.quarrel is a and not a.bound and not b.bound and a.called is b and g.lent(a, FIRE) is None
