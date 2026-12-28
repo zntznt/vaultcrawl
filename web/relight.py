@@ -144,7 +144,7 @@ class Round(System):
 
 class Relit(Game):
     fx: list = []
-    shown, at, phased, _eyes = (), None, False, frozenset()
+    shown, at, phased, hauling, _eyes = (), None, False, False, frozenset()
     struck_way = None                 # the way of your last blow, until a trade has read it
     dark_rules = False                # the engine builds the world first; then the lights go out
 
@@ -665,7 +665,7 @@ class Relit(Game):
         foe, now = self.actor_at(*c), (self.ahead() or [{}])[0]
         if foe is None:
             if c not in self.loads:
-                return None
+                return self.hauled(dx, dy)
             to, hit = c, None
             for _ in range(SLIDE):
                 n = (to[0] + dx, to[1] + dy)
@@ -692,6 +692,48 @@ class Relit(Game):
         if other is not None and self.hostile(p, other):
             return dict(kind="pair", foe=foe, other=other, gain=self.feels(foe, self.might()) + self.feels(other, self.might()))
         return dict(kind="wall", foe=foe, gain=self.feels(foe, max(1, self.might() // 2)), winds=not getattr(foe, "slammed", False))
+
+    def hauled(self, dx, dy) -> dict | None:
+        """What stepping that way would do if whatever is right behind you came along, into the square you leave. A creature that
+        was pulled digs in: not again until its next attack is over. Nothing follows you onto lit ground."""
+        p, me = self.player, (self.player.x, self.player.y)
+        c, to = (me[0] - dx, me[1] - dy), (me[0] + dx, me[1] + dy)
+        if not self.level.walkable(*to) or self.actor_at(*to) or to in self.steps or to in self._gates or me in self.steps or me in self._gates:
+            return None
+        foe, ahead = self.actor_at(*c), self.ahead()
+        now = ahead[0] if ahead else {}
+        due = lambda t: now.get(t, (0,))[0]
+        if foe is None:
+            if c not in self.loads or me in self.loads or to in self.loads:
+                return None
+            full, more = {(a.x, a.y) for a in self.actors}, dict(at=c, element=self.loads[c], gain=0)
+        else:
+            if not self.hostile(p, foe) or foe.is_boss or getattr(foe, "kind", "") == "warden" or getattr(foe, "dug", 0) or me in self._town_tiles:
+                return None
+            full = {(a.x, a.y) for a in self.actors if a is not foe} | {me}
+            more = dict(hurt=due(me), gain=self.feels(foe, due(me)) - self.feels(foe, due(c)))
+        if ahead and not survivable(to, ahead[1:], lambda t: self.level.walkable(*t) and t not in full):
+            return None
+        return dict(kind="pull", foe=foe, to=me, me=self.born(due(to)) if due(to) else 0, **more)
+
+    def _haul(self, would, dx, dy):
+        """You step, and it comes. That is no clean dodge, so it earns no spark."""
+        foe, (x, y) = would["foe"], would["to"]
+        self.fx.append(dict(t="pull", b=tag(foe) if foe else 0, at=[x - dx, y - dy], to=[x, y], way=[dx, dy]))
+        if foe:
+            foe.x, foe.y, foe.dug = x, y, 1 + bool(foe.wind)
+            self.log(f"You pull {foe.name} along.")
+        else:
+            self._slide(would["at"], (x, y))
+        self.hauling = True
+        self.try_move(dx, dy)
+        self.hauling = False
+
+    def _slide(self, c, to):
+        """What lies there comes to rest somewhere else, as loaded as it was."""
+        for lying in (self.system("structures").crystals, self.system("decay").corpses, getattr(self.level, "bodies", {}), getattr(self, "fell", {})):
+            if c in lying:
+                lying[to] = lying.pop(c)
 
     def tipped(self, c, way) -> dict | None:
         """What working this machine would do: the marks it leaves, and where everyone ends up."""
@@ -757,6 +799,8 @@ class Relit(Game):
         if would is None:
             return self.log("Nothing to shove there.")
         kind, foe, p = would["kind"], would["foe"], self.player
+        if kind == "pull":
+            return self._haul(would, dx, dy)
         if kind == "rig":
             self._rouse(foe)
             return self.work(would["at"], (-dx, -dy))
@@ -766,10 +810,8 @@ class Relit(Game):
             if foe is not None:
                 self.log(f"You shove what is left of it into {foe.name}.")
                 self._burst(c, to)
-            else:                                  # it comes to rest there, as loaded as it was
-                for lying in (self.system("structures").crystals, self.system("decay").corpses, getattr(self.level, "bodies", {}), getattr(self, "fell", {})):
-                    if c in lying:
-                        lying[to] = lying.pop(c)
+            else:
+                self._slide(c, to)
         elif kind == "along":
             foe.x, foe.y = would["to"]
             self.log(f"You shove {foe.name}.")
@@ -1138,7 +1180,7 @@ class Relit(Game):
         by = self.signed.get(me)
         if gone.get(me, (0,))[0]:
             self._wound(by, gone[me][0], gone[me][2])
-        elif due and self.at in due and due[self.at][0] and me != self.at and not self.phased:
+        elif due and self.at in due and due[self.at][0] and me != self.at and not self.phased and not self.hauling:
             landed = slipped = True                # slipped, on foot
             self._slip(self.signed.get(self.at), before.get(self.at))
         for c, rig in self.rigs.items():           # a blast beside a machine sets it off, every way at once
@@ -1267,6 +1309,9 @@ class Relit(Game):
         if not hasattr(a, "awake"):                # a hunter the engine sent: here, every foe holds a room
             self.actors.remove(a)
             return None
+        if getattr(a, "wound", False) and not a.wind:      # an attack of its is over: it lets go of the ground
+            a.dug = max(0, getattr(a, "dug", 0) - 1)
+        a.wound = bool(a.wind)
         if (t := self.trade(a)) and a.awake:
             t.turn(self, a)
         if getattr(a, "_staggered", 0) > 0:
