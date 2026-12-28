@@ -322,3 +322,40 @@ def test_what_is_offered_works_and_the_foot_tells_the_truth(play):  # noqa: F811
                     broken += 1
                     print(seed, g.turn, w["who"].kind, w, (w["who"].x, w["who"].y), g.fx, g.country())
     assert kept > 25 and offered and broken <= kept // 50, (kept, broken, offered)
+
+
+def test_thrown_back_by_its_own_wall_it_is_far_enough_for_a_run(field):
+    g, a, (x, y) = field("wall", 2)
+    a.x, g.player.x = x + 3, x + 4
+    g.wait()
+    g.try_move(1, 0)                                  # you a step off, it a step off: two straight steps, and the blow sends it
+    assert a.x == x + 2
+    g.try_move(-1, 0)
+    g.try_move(-1, 0)
+    assert g.run == 2 and g.flies(a) and g.flies(a)["to"] == (x, y)
+    g.try_move(-1, 0)
+    assert a.x == x
+
+
+def test_pull_it_and_it_runs_from_there(field):
+    g, a, (x, y) = field("lance", 2)
+    g.wait()
+    g.player.x, g.player.y = x + 1, y + 1             # beside it; one step down, and it comes into the square you leave
+    assert g.heft(0, 1)["kind"] == "pull"
+    g.shove(0, 1)
+    assert (a.x, a.y) == (x + 3, y + 1)
+
+
+def test_a_crystal_shoved_into_its_road_and_lit_by_it(field):
+    g, a, (x, y) = field("wall", 2)                   # thrown back onto what you have put behind it
+    a.x, g.player.x = x + 3, x + 4
+    g.wait()
+    g.system("structures").crystals[x + 2, y] = 1
+    g.player.x = x + 5
+    assert told(g)[0]["stop"] == "load" and told(g)[0]["to"] == [x + 3, y]
+    g.wait()
+    assert (x + 2, y) not in g.loads and a.x == x + 3
+    hp = a.hp
+    g.wait()
+    g.wait()
+    assert a.hp < hp
