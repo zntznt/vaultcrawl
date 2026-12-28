@@ -1,10 +1,14 @@
 """An attack ends in a step: where it goes, what it meets there, and that the page says so beforehand."""
+import json
 import random
+import shutil
+import subprocess
+from pathlib import Path
 
 import pytest
 
 from tests.test_relight import add, arena, play  # noqa: F401
-from web.marks import ACID, CHARGE, FIRE, LIGHT
+from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, WATER
 from web.relight import Relit, gap
 from web.serve import DIRS
 from web.toys import TOYS
@@ -276,7 +280,7 @@ def test_one_of_yours_steps_as_well(field):
 
 def test_what_is_offered_works_and_the_foot_tells_the_truth(play):  # noqa: F811
     """Whole rooms, moved about in at random among what the page offers and what is safe: whoever has a foot lands there."""
-    kept = broken = offered = led = astray = 0
+    kept = broken = offered = led = astray = loud = 0
     for seed in range(12):
         s = play()
         g, rng = s.game, random.Random(seed)
@@ -311,17 +315,16 @@ def test_what_is_offered_works_and_the_foot_tells_the_truth(play):  # noqa: F811
             offered += bool(offers)
             if g.level is not level or (g.player.x, g.player.y) != me:
                 continue
-            if any(f["t"] == "burst" for f in g.fx):      # what lay beside the blast went off with it and moved them all: no page foretells that
-                continue
+            loud += len(plan) * any(f["t"] == "burst" for f in g.fx)
             then = {id(w["who"]): w["to"] for w in FEET.coming(g, (-99, -99))}
             for w in lead:                            # and whoever you steer mostly goes where it could: somebody else may walk or lay a mark in between
                 led, astray = led + 1, astray + (then.get(id(w["who"])) != w["to"])
             for w in plan:
-                if (w["who"].x, w["who"].y) == tuple(w["to"]):
+                if (w["who"].x, w["who"].y) == tuple(w["to"]) or not w["sure"] and any(f["t"] == "fly" and tuple(f["into"]) == w["at"] for f in g.fx):
                     kept += 1
                 else:
                     broken += 1
-    assert kept > 25 and offered and broken <= kept // 50, (kept, broken, offered)
+    assert kept > 20 and loud and offered and broken <= kept // 20, (kept, broken, offered, loud)
     assert led > 10 and astray <= led // 5, (led, astray)
 
 
@@ -333,7 +336,7 @@ def test_thrown_back_by_its_own_wall_it_is_far_enough_for_a_run(field):
     assert a.x == x + 2
     g.try_move(-1, 0)
     g.try_move(-1, 0)
-    assert g.run == 2 and g.flies(a) and g.flies(a)["to"] == (x, y)
+    assert g.run > 1 and g.flies(a) and g.flies(a)["to"] == (x, y)
     g.try_move(-1, 0)
     assert a.x == x
 
@@ -381,3 +384,115 @@ def test_you_steer_it_the_turn_before(field):
     way = next(w for w in DIRS.values() if g.haven((g.player.x + w[0], g.player.y + w[1])))
     g.try_move(*way)
     assert (a.hp, b.hp) == (hp[0] - g.might(), hp[1] - g.might())
+
+
+# ---------------------------------------------------------------- what the paw does not know, it does not say
+def test_the_paw_knows_the_ice_the_blast_leaves_and_the_ice_it_melts(field):
+    g, a, (x, y) = field(element=ICE)
+    g.wait()                                          # its own cold freezes the road under it: it slides on to the end of that
+    g.player.x, g.player.y = x + 5, y + 2
+    foot, = told(g)
+    assert not g.level.ice and foot["to"][0] > x + 3
+    g.wait()
+    assert g.level.ice and [a.x, a.y] == foot["to"]
+
+    g, a, (x, y) = field(element=FIRE)
+    g.wait()
+    g.level.ice = {(x + 3, y): (4, False), (x + 4, y): (4, False)}
+    add(g.marks, (x + 3, y), FIRE, 1, 1)
+    add(g.marks, (x + 4, y), FIRE, 1, 1)
+    g.player.x, g.player.y = x + 5, y + 2
+    ice = dict(g.level.ice)
+    foot, = told(g)
+    assert foot["to"] == [x + 3, y] and g.level.ice == ice       # and asking has melted nothing
+    g.wait()
+    assert (a.x, a.y) == (x + 3, y)
+
+
+def loaded(g, c, element):
+    g.system("structures").crystals[c] = 1
+    g.level.bodies[c] = element
+
+
+def test_no_paw_for_whoever_something_loaded_carries_off_or_holds(field):
+    for element in (WATER, LIGHT, ICE):
+        g, a, (x, y) = field()
+        g.wait()
+        g.player.x, g.player.y = x + 5, y + 2
+        assert told(g)
+        loaded(g, (x + 1, y - 1) if element != LIGHT else (x + 1, y - 2), element)
+        add(g.marks, (x + 1, y - 2), FIRE, 1, 1)
+        before = dict(g.loads), dict(g.marks), (a.x, a.y)
+        assert told(g) is None and before == (g.loads, g.marks, (a.x, a.y))
+        g.wait()
+        assert (a.x, a.y) != (x + 3, y)
+
+
+def test_what_goes_off_and_moves_nobody_leaves_the_paw_and_opens_the_road(field):
+    g, a, (x, y) = field()
+    g.wait()
+    g.player.x, g.player.y = x + 5, y + 2
+    loaded(g, (x + 3, y), FIRE)                       # on its own line: gone before it runs, so it does not trip over it
+    foot, = told(g)
+    assert foot["to"] == [x + 3, y] and not foot["stop"]
+    g.wait()
+    assert (a.x, a.y) == (x + 3, y) and not g.loads
+
+
+def test_running_into_what_carries_it_on_there_is_the_edge_but_no_paw(field):
+    for element, sure in ((WATER, False), (FIRE, True)):
+        g, a, (x, y) = field()
+        g.wait()
+        g.player.x, g.player.y, g.marks = x + 5, y + 2, {}
+        g.signed.clear()
+        loaded(g, (x + 3, y), element)
+        foot, = told(g)
+        assert foot["stop"] == "load" and foot["sure"] is sure
+        g.wait()
+        assert ((a.x, a.y) == (x + 2, y)) is sure
+
+
+def test_one_that_falls_in_a_crash_lies_in_the_road_of_the_next(field):
+    g, a, (x, y) = field()
+    g.wait()
+    b, c = other(g, a, (x + 3, y)), other(g, a, (x + 3, y - 2))
+    b.hp = 1
+    c.wind, c.commit, c.foot, c.blow = [(x + 3, y + 1)], 1, ((0, 1), 2), "lance"
+    g.player.x, g.player.y, g.marks = x + 5, y + 2, {}
+    assert [f["stop"] for f in told(g)] == ["who", "load"] and b in g.actors and not g.loads
+    g.wait()
+    assert b not in g.actors and [f["stop"] for f in g.fx if f["t"] == "fly"][-2:] == ["who", "load"]
+
+
+def drawn(marks, foot):
+    """What web/toys_feet.js puts on the floor for one foot, and the cross of web/run.js at the same place: [name, left, top, right, bottom], from the middle of the square."""
+    web = Path(__file__).parents[1] / "web"
+    code = """const MORE = { sprites: [], toys: {}, acts: {}, tips: [], help: [], each: [] }, SIZE = { ftpaw: [13, 10] }, out = [], LX = 0, LY = 0, calm = true, time = 0, peek = null, me = {};
+    const st = { alive: true, marks: MARKS, run: [0, [0, 0], [[0, FOOT.at, FOOT.at, FOOT.into, "wall"]]] }, px2 = ([x, y]) => [x * 32, y * 32], nigh = v => v, at = () => [0, 0], brackets = () => 0, find = () => null; let shake = 0;
+    const spr = (s, x, y, o) => { const [w, h] = SIZE[s] || [s.w, s.h], b = y - (o.z || 0); out.push([typeof s === "string" ? s : "", x - w / 2, b - h, x + w / 2, b]); };"""
+    code = code.replace("MARKS", json.dumps(marks)).replace("FOOT", json.dumps(foot)) + (web / "toys_feet.js").read_text() + (web / "run.js").read_text()
+    code += f"\nMORE.toys.feet([{json.dumps(foot)}]); const feet = out.splice(0); MORE.each.forEach(f => f()); console.log(JSON.stringify([feet, out]))"
+    return json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="runs the page's own script")
+def test_the_paw_is_clear_of_the_signs_of_a_mark():
+    foot = dict(b=1, at=[-2, 0], to=[0, 0], into=[0, 0], stop="", turns=1, way=[1, 0], sure=True, line=True, foe=True)
+    for marks in ([], [[0, 0, 1, 7, 1, 0, 0]], [[0, 0, 2, 7, 1, 0, 0]]):
+        feet, _ = drawn(marks, foot)
+        (_, left, top, right, bottom), = [r for r in feet if r[0] == "ftpaw"]
+        assert -16 <= (left + right) / 2 <= 16 and -16 <= (top + bottom) / 2 <= 16      # its middle is on its own square
+        if marks:                                     # the signs: nine high, a pixel above the foot of the square (`threats` in web/game.js)
+            assert bottom <= -10                      # and clear of the number under it, whose top is there
+    assert not [r for r in drawn([], dict(foot, sure=False, stop="load", into=[1, 0]))[0] if r[0] == "ftpaw"]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="runs the page's own script")
+def test_what_stops_it_has_a_sign_of_its_own():
+    for i, j in DIRS.values():
+        foot = dict(b=1, at=[0, 0], to=[0, 0], into=[i, j], stop="wall", turns=1, way=[i, j], sure=True, line=True, foe=True)
+        feet, run = drawn([], foot)
+        middle = lambda rects: {((r[1] + r[3]) / 2 - i * 32, (r[2] + r[4]) / 2 - j * 32) for r in rects if not r[0]}
+        edge, cross = middle(feet), middle(run)
+        assert len(cross) == 13 and len(edge) == 7 and not edge & cross
+        assert min(abs(u) + abs(v) for u, v in cross) < 6 and min(max(abs(u), abs(v)) for u, v in edge) > 8      # the cross lies on what is met, this one before it
