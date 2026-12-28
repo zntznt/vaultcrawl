@@ -2,7 +2,7 @@
 import json
 import random
 
-from tests.test_relight import play  # noqa: F401
+from tests.test_relight import arena, play  # noqa: F401
 from web.marks import Bent, Floor, Law, Stone, forecast, step
 
 
@@ -23,6 +23,15 @@ def test_a_stitch_is_foretold_once_and_works_with_a_ward():
     ahead = forecast(marks, set(), Bent(0, 0, 0, 0, (ends,), (ward,)))
     assert [{t: v[0] for t, v in g.items() if v[0]} for g in ahead] == [{(6, 5): 6, (9, 9): 6}, {}, {(9, 9): 6}]
     assert (6, 5) not in forecast(marks, set(), Law(sewn=(((8, 8), (9, 9)),)))[0]
+
+
+def test_one_that_has_learned_to_stand_is_not_pulled_either(play):  # noqa: F811
+    g, a, _ = arena(play)
+    g._arm(a, 2)
+    a.x, a.y = g.player.x + 1, g.player.y
+    assert g.heft(-1, 0)["kind"] == "pull"
+    a.braced = True
+    assert g.heft(-1, 0) is None and g.heft(1, 0) is None
 
 
 def test_everything_at_once_keeps_its_word(play):  # noqa: F811

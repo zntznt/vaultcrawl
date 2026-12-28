@@ -680,7 +680,7 @@ class Relit(Game):
                 return None
             to, e = (hit.x, hit.y) if on else to, self.loads[c]
             return dict(self.goes(to, e, c) if on else dict(gain=0), kind="body", at=c, to=to, foe=hit if on else None, element=e)
-        if not self.hostile(p, foe):
+        if not self.hostile(p, foe) or getattr(foe, "braced", False):      # some have learned to stand
             return None
         due = lambda t: now.get(t, (0,))[0]
         if to := self.thrown(foe, dx, dy):
@@ -713,7 +713,7 @@ class Relit(Game):
                 return None
             full, more = {(a.x, a.y) for a in self.actors}, dict(at=c, element=self.loads[c], gain=0)
         else:
-            if not self.hostile(p, foe) or foe.is_boss or getattr(foe, "kind", "") == "warden" or getattr(foe, "dug", 0) or me in self._town_tiles:
+            if not self.hostile(p, foe) or foe.is_boss or getattr(foe, "kind", "") == "warden" or getattr(foe, "dug", 0) or getattr(foe, "braced", False) or me in self._town_tiles:
                 return None
             full = {(a.x, a.y) for a in self.actors if a is not foe} | {me}
             more = dict(hurt=due(me))
@@ -988,7 +988,10 @@ class Relit(Game):
 
     def takes(self, a, n, how="blast", wait=0) -> int:
         """How much of a wound this one would feel: in what is left of this turn, or `wait` turns after it."""
-        return t.takes(self, a, n, how, wait) if (t := self.trade(a)) and n > 0 else n
+        n = t.takes(self, a, n, how, wait) if (t := self.trade(a)) and n > 0 else n
+        for toy in TOYS:
+            n = toy.felt(self, a, n, how, wait)
+        return n
 
     def feels(self, a, n, how="blast", wait=0) -> int:
         """The same, and never more than the life it has: what every promise on the page counts with."""
@@ -1210,14 +1213,14 @@ class Relit(Game):
             if self.loops:
                 self.sown.append(("desk", lambda marks: [pile(marks, c, m) for c, m in self.looped.items()]))
         me, landed, slipped, loads = (p.x, p.y), False, False, self.loads        # what falls now is not set off by what felled it
-        # what stands guard first: when the one they guard falls, they are gone
-        for a in sorted((a for a in self.actors if (a.x, a.y) in gone and a.allegiance != "npc"), key=lambda a: not getattr(a, "small", False)):
-            n, has, link, _ = gone[a.x, a.y]
+        # what stands guard first: when the one they guard falls, they are gone. Each where it stood: one that falls may move another
+        for c, a in sorted((((a.x, a.y), a) for a in self.actors if (a.x, a.y) in gone and a.allegiance != "npc"), key=lambda o: not getattr(o[1], "small", False)):
+            n, has, link, _ = gone[c]
             if not n or a not in self.actors:
                 continue
             landed = landed or a.allegiance == "monster" and bin(has).count("1") > 1
-            by = self.signed.get((a.x, a.y))
-            self.fx.append(dict(t="hit", a=0, b=tag(a), at=[a.x, a.y], n=self.feels(a, n), link=link))
+            by = self.signed.get(c)
+            self.fx.append(dict(t="hit", a=0, b=tag(a), at=[*c], n=self.feels(a, n), link=link))
             if hasattr(a, "awake"):
                 self._rouse(a)
             self._ping(a, n, by)

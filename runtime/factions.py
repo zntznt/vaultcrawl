@@ -402,7 +402,7 @@ class FactionSystem(System):
                 game.log(f"{self.faction_name(cur)} share their maps with you.")
             foes = [a for a in game.actors
                     if not a.is_player and not a.is_boss and a.hp > 0]
-            if foes:
+            if foes and not getattr(game, "dark_rules", False):    # there, whoever holds a room does not vanish unsaid
                 weakest = min(foes, key=lambda a: a.hp)
                 game.actors.remove(weakest)
                 game.log(f"{self.faction_name(cur)} let you pass.")
