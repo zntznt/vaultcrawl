@@ -874,16 +874,9 @@ class Session:
         else:
             g.log("You lack the matter for that.")
 
-    def do_effect(self, _):
-        """Be something else: the next of the ways you have found, and after the last of them yourself again."""
-        g, eff = self.game, self.game.system("effects")
-        if not eff.collected:
-            return g.log("You are only yourself.")
-        if any(getattr(a, "awake", False) and gap((a.x, a.y), (g.player.x, g.player.y)) <= 8 for a in g.actors):
-            return g.log("Not while something is awake near you.")
-        ways = [None, *eff.collected]
-        eff.wear(ways[(ways.index(eff.worn) + 1) % len(ways)])
-        g.show("become", what=eff.worn)
+    def do_effect(self, arg):
+        """Be something else: see web/toys/beings.py"""
+        return next(t for t in TOYS if t.name == "beings").press(self.game, arg)
 
     def do_quests(self, _):
         g, qs = self.game, self.game.system("quests")

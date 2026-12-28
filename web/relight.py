@@ -2026,10 +2026,7 @@ class Relit(Game):
 
     def hostile(self, a, b):
         if self.dark_rules and "monster" in (a.allegiance, b.allegiance):
-            eff = self.system("effects")
-            if a.allegiance == b.allegiance or "npc" in (a.allegiance, b.allegiance):
-                return False                       # they never fight each other, and no house's favour opens a room
-            return not ("player" in (a.allegiance, b.allegiance) and eff and (eff.unseen(self) or eff.calms(self)))
+            return a.allegiance != b.allegiance and "npc" not in (a.allegiance, b.allegiance)      # they never fight each other, no house's favour opens a room, and nothing you turn into stops a fight
         return super().hostile(a, b)
 
     def wait(self, allow_heal=True):

@@ -151,24 +151,19 @@ def test_an_empty_world_holds_something_to_be(tmp_path, monkeypatch):
         g.try_move(*_stand(g, gift, CROSS))
         assert (g.player.x, g.player.y) == gift and eff.worn == r["gift"] and g.gift is None
         assert s.state()["worn"] == r["gift"]
-    s.act("effect")
+    s.act("effect", 0)                              # the first thing it offers is to be yourself again
     assert eff.worn is None
 
 
-def test_small_and_hush_are_left_alone_and_eyeless_sees_everything(tmp_path, monkeypatch):
+def test_nothing_you_are_keeps_one_beside_you_asleep_and_eyeless_sees_everything(tmp_path, monkeypatch):
     s, g, eff = _worlds(tmp_path, monkeypatch, "hub")
     g._go("land:" + next(r["id"] for r in g.lands.values() if not r["still"]))
-    foe = next(a for n, a in sorted(g.holders.items()) if a.allegiance == "monster")
-    for worn, woken in (("small", False), ("hush", False), (None, True)):
+    foes = [a for n, a in sorted(g.holders.items()) if a.allegiance == "monster"]
+    for worn, foe in zip(("small", "hush", None), foes):
         eff.worn = worn
-        way = _stand(g, (foe.x, foe.y), CROSS)
-        hp = foe.hp
-        for _ in range(3):
-            g.wait()
-        assert foe.awake == woken
-        if worn:
-            g.try_move(*way)
-            assert foe.hp == hp
+        _stand(g, (foe.x, foe.y), CROSS)
+        g.wait()
+        assert foe.awake
     few = len(s.visible())
     eff.worn = "eyeless"
     assert len(s.visible()) > few * 3
