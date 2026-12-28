@@ -444,8 +444,9 @@ class SigilSystem(System):
         p = game.player
         for dx, dy in _ORTHO:
             nx, ny = p.x + dx, p.y + dy
-            if game.level.walkable(nx, ny) and game.actor_at(nx, ny) is None:
-                return  # has an escape; not boxed in
+            by = game.actor_at(nx, ny)
+            if game.level.walkable(nx, ny) and (by is None or getattr(game, "dark_rules", False) and by.allegiance == "companion"):
+                return  # has an escape; not boxed in (in the browser game you change places with one of yours)
         self._fire_phase(game, phase)
 
     def _fire_phase(self, game, phase) -> bool:

@@ -933,6 +933,7 @@ class Relit(Game):
 
     def takes(self, a, n, how="blast", wait=0) -> int:
         """How much of a wound this one would feel: in what is left of this turn, or `wait` turns after it."""
+        n = min(n, a.max_hp // 3) if a.allegiance == "companion" else n      # yours bears no more at once than you do
         return t.takes(self, a, n, how, wait) if (t := self.trade(a)) and n > 0 else n
 
     def feels(self, a, n, how="blast", wait=0) -> int:
@@ -1110,6 +1111,7 @@ class Relit(Game):
         if not gone:
             return
         self.last = {c: (before[c][0], 1, 99) for c in gone if c in before}
+        self.went = {c: a for c, a in self.signed.items() if c in gone}      # whose they were
         self.steam.update({c: STEAM for c, g in gone.items() if g[3]})
         self.fx.append(dict(t="boom", tiles=[[*c, *g] for c, g in sorted(gone.items())]))
         if self.boons["desk"]:
@@ -1302,7 +1304,7 @@ class Relit(Game):
             return self._retire(a, home)
         if any(toy.leads(self, a) for toy in TOYS):
             return None
-        if yours and (t and t.plan(self, a) or self._hurl(a) or self._knot(a)):
+        if t and t.plan(self, a) or yours and (self._hurl(a) or self._knot(a)):
             return None
         fuse = len(a.score)
         slow = self.boons["signal"] if not getattr(a, "signalled", False) else 0
@@ -1583,11 +1585,13 @@ class Relit(Game):
             return
         a.hp -= self.takes(a, n)
         if a.hp <= 0:
-            self._fell(a) if a.allegiance == "monster" else self.kill(a, "struck down", killer=by)
+            self._fell(a, by)
 
-    def _fell(self, foe):
+    def _fell(self, foe, by=None):
         if (t := self.trade(foe)) and t.falls(self, foe):
             return
+        if foe.allegiance != "monster":            # one of yours, or nobody's: no room, no power, nobody's victory
+            return self.kill(foe, "struck down", killer=by)
         self.kills += 1
         self.beaten.add(self.creature_look(foe)[0])
         for s in self.systems:

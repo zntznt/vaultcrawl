@@ -521,9 +521,6 @@ class Session:
                 out.append(["z " + k, "toss", k, words, hot])
         if awake and not ahead and (plan := max((b for b in self.builds() if b[2]), key=lambda b: b[2], default=None)):
             out.append(["r " + plan[0], "build", plan[0], plan[1], False])
-        for k, a in foes[:1]:                      # one that cannot answer can be reasoned with instead
-            if not a.is_boss and hasattr(a, "awake") and (not a.awake or getattr(a, "open", 0) > 0) and not ahead:
-                out.append(["t", "talk", None, f"Talk {a.name.split(' of ')[0]} round instead", False])
         to = g._gates.get(me)
         if me in g.ways:
             out.append([">", "down", None, "Go back through the door", False])
@@ -927,7 +924,7 @@ class Session:
         if g.commune_landmark() is not None or g.commune() is not None:
             return None
         who = next((a for d in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1))
-                    for a in [g.actor_at(p.x + d[0], p.y + d[1])] if a is not None), None)
+                    for a in [g.actor_at(p.x + d[0], p.y + d[1])] if a is not None and a.allegiance != "monster"), None)      # what wins a creature over is something you do: web/toys/allies.py
         if who is None:
             return None
         line = g._weave_note(who.source, salt="talk") if who.source else ""

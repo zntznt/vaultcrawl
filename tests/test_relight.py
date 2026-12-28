@@ -43,8 +43,8 @@ def reader(s, rng):
         what, name, way = g.outs(most=1)[0]
         return {"art": lambda: g.art(name, way), "shove": lambda: g.shove(*way), "toss": lambda: g.toss(*way) and g.wait()}.get(
             what, lambda: g.try_move(*way))()
-    foes = sorted((a for a in g.actors if getattr(a, "awake", False) and gap((a.x, a.y), me) <= 8),
-                  key=lambda a: (gap((a.x, a.y), me), a.hp))
+    foes = sorted((a for a in g.actors if getattr(a, "awake", False) and a.allegiance == "monster" and gap((a.x, a.y), me) <= 8),
+                  key=lambda a: (gap((a.x, a.y), me), a.hp))      # walking into one of yours changes places with it
     if not safe(g, me):
         outs = [d for d in ORTH if g.level.walkable(me[0] + d[0], me[1] + d[1]) and safe(g, (me[0] + d[0], me[1] + d[1]))]
         return g.try_move(*rng.choice(outs)) if outs else g.wait()

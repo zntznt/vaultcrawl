@@ -69,11 +69,11 @@ class Echo(Trade):
         me, home = (g.player.x, g.player.y), getattr(a, "post", None) or getattr(a, "_home", None)
         if home and gap(me, home) > LEASH and (gap(me, (a.x, a.y)) > 2 or g.loop):
             return False
-        return getattr(a, "_staggered", 0) < 1 and g.hostile(a, g.player) and me not in g.steam
+        return getattr(a, "_staggered", 0) < 1 and (g.hostile(a, g.player) or a.allegiance == "companion") and me not in g.steam
 
     def _free(self, g, a, to) -> bool:
         return g.level.walkable(*to) and to != (g.player.x, g.player.y) and g.actor_at(*to) in (None, a) and to not in g.steps and to not in g._gates \
-            and (to not in g._town_tiles or bool(getattr(a, "post", None)))
+            and (to not in g._town_tiles or bool(getattr(a, "post", None)) or a.allegiance == "companion")
 
     def _meets(self, g, a, at, what, way):
         """The tile where it would strike somebody or something: right beside it, or the first on the line for a throw. None if nobody is there."""
