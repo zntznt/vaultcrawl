@@ -306,7 +306,7 @@ class Hunters(Toy):
         out, c, me, reach = [], spot(a), spot(g.player), None
         while c != me and len(out) < 400:
             n = self._after(g, c)
-            if n is None or n in out:
+            if n is None or n in out or not g.level.walkable(*n):      # you may have raised something there since
                 reach = reach or g._reach(me)
                 n = min((t for i, j in ORTH for t in [g.steps.get((c[0] + i, c[1] + j), (c[0] + i, c[1] + j))] if reach.get(t, 9999) < reach.get(c, 9999)),
                         key=lambda t: (reach[t], t), default=None)
