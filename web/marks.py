@@ -17,6 +17,12 @@ Each element also has one habit:
 and two pairs undo each other, leaving whatever else was there: fire on wet ground is steam, and
 light unmakes acid.
 
+What goes off changes what lies on its tile, and everybody can see what lies there. A tile holds one thing at a time (`Floor`):
+
+    fire    does double in dry grass, walks on through it a tile a turn, and leaves none
+    cold    leaves ice for a few turns. Whoever comes onto it slides on. Under it water is out of a charge's reach
+    fire    on ice leaves water, and ice that has had its time gives back the water that was under it
+
 What you can do is move the marks about, and each way is a plain map of the ground: `slide` them one
 tile, turn them `about` you, `hurry` them, or lay the last blast down again.
 
@@ -38,6 +44,17 @@ NOTHING = (0,) * 6
 # how much further fire reaches, longer ice waits, further acid splashes, and what three kinds together add
 Law = namedtuple("Law", "fire cold splash kinds", defaults=(0, 0, 0, 0))
 PLAIN = Law()
+
+
+HOLD = 4                              # turns ice lies there
+
+
+class Floor(set):
+    """The wet ground, and what else lies on it: `ice` {tile: (turns it still holds, is there water under it)}, and dry `grass`.
+    It goes wherever the wet ground goes, so whoever looks ahead sees all of it."""
+    def __init__(self, wet=(), ice=None, grass=frozenset()):
+        super().__init__(wet)
+        self.ice, self.grass = ice or {}, grass
 
 
 def pair(e: int) -> int:
@@ -88,6 +105,8 @@ def pools(wet) -> dict:
 def step(marks: dict, wet: set, law: Law = PLAIN) -> tuple[dict, set, dict]:
     """One turn. Returns the marks left, the wet ground left, and what went off:
     {tile: (damage, elements, link of the chain, is it steam)}."""
+    ice, dry = getattr(wet, "ice", {}), getattr(wet, "grass", frozenset())
+    frost, wetter = {t: (n - 1, w) for t, (n, w) in ice.items() if n > 1}, {t for t, (n, w) in ice.items() if n < 2 and w}
     due, left = set(), {}
     for t, (v, fuse, waited) in marks.items():
         if v[ICE] and sum(map(bool, v)) > 1 and waited <= law.cold:
@@ -97,7 +116,7 @@ def step(marks: dict, wet: set, law: Law = PLAIN) -> tuple[dict, set, dict]:
         else:
             left[t] = (v, fuse - 1, waited)
     if not due:
-        return left, set(wet), {}
+        return left, Floor(wetter.union(wet), frost, dry), {}
     soaked = set(wet) | {t for t, m in marks.items() if m[0][WATER]}
     body = pools(soaked) if any(m[0][CHARGE] for m in marks.values()) else {}
     water = {}
@@ -136,8 +155,22 @@ def step(marks: dict, wet: set, law: Law = PLAIN) -> tuple[dict, set, dict]:
                 for k in range(1, 2 + law.splash):
                     c = (t[0] + dx * k, t[1] + dy * k)
                     splash[c] = splash.get(c, 0) + v[ACID]
-    out, after = {}, set(wet)
+    out, after = {}, wetter.union(wet)
     left = {t: m for t, m in left.items() if t not in link}
+    # what this does to the floor: fire walks on through dry grass and melts ice, cold freezes
+    burnt, walks = set(), {}
+    for t in link.keys() & marks.keys():
+        v = marks[t][0]
+        if v[FIRE] and t in ice:
+            frost.pop(t, None)
+            after.add(t)
+        elif v[FIRE] and t not in soaked:
+            burnt.add(t)
+            for c in ((t[0] + i, t[1] + j) for i, j in near) if dry else ():
+                if c in dry and c not in link and c not in ice:
+                    walks[c] = max(walks.get(c, 0), v[FIRE])
+        elif v[ICE] and not v[FIRE]:
+            frost[t] = (HOLD + law.cold, t in after)
     for t in link.keys() | splash.keys():
         own = marks[t][0] if t in link and t in marks else NOTHING
         v = list(own)
@@ -158,9 +191,14 @@ def step(marks: dict, wet: set, law: Law = PLAIN) -> tuple[dict, set, dict]:
             again = tuple(p if v[e] and e != LIGHT else 0 for e, p in enumerate(own))
             if any(again):
                 left[t] = (again, 1, 99)
-        kinds = sum(has)
+        kinds = sum(has) + (t in burnt and t in dry)      # dry grass counts as wet ground does: one thing more on the tile
         out[t] = (sum(v) * (kinds + law.kinds * (kinds > 2)), sum(1 << i for i, h in enumerate(has) if h), link.get(t, 1), steam)
-    return left, after, out
+    for t, power in walks.items():
+        add(left, t, FIRE, power, 1)
+    for t in after & frost.keys():                 # water that comes onto ice, or freezes, lies under it
+        after.discard(t)
+        frost[t] = (frost[t][0], True)
+    return left, Floor(after, frost, dry - burnt if dry and burnt else dry), out
 
 
 def forecast(marks: dict, wet: set, law: Law = PLAIN) -> list[dict]:
