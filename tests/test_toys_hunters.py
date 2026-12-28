@@ -1,5 +1,6 @@
 """The houses: whom they send after you, what it has learned, and what they owe."""
 import random
+from copy import copy
 
 import pytest
 
@@ -275,3 +276,21 @@ def test_most_of_a_world_is_its_own_houses_and_only_neighbours_hold_the_rest(pla
         for n, a in g.holders.items():
             near = {f"faction_{g.m['graph']['nodes'][b]['community']}" for b in g.m["graph"]["nodes"].get(n, {}).get("neighbors", ()) if b in g.m["graph"]["nodes"]}
             assert T.house(a) in {home, *near}
+
+
+def test_one_that_falls_may_move_another_in_the_middle_of_a_blast(hunt, monkeypatch):
+    g, a, (x, y) = hunt()
+    b = copy(a)
+    b.hp, b.x, b._tag = 200, a.x + 1, 9999
+    g.actors.append(b)
+    was = Relit._ping
+
+    def ping(g, o, n, by=None):
+        was(g, o, n, by)
+        if o is a:
+            b.x += 1
+    monkeypatch.setattr(Relit, "_ping", ping)
+    for c in (spot(a), spot(b)):
+        add(g.marks, c, FIRE, 5, 1)
+    g._tick()
+    assert a.hp == b.hp == 195
