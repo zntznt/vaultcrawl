@@ -461,7 +461,7 @@ def test_what_falls_is_loaded_and_bursts_on_whoever_it_is_shoved_into(play):
     g, a, (x, y) = arena(play)
     lie(g, (x + 2, y), 0)
     w = g.heft(1, 0)
-    assert (w["kind"], w["foe"], w["gain"]) == ("body", a, g.force()) and g.heft(-1, 0) is None
+    assert (w["kind"], w["foe"], w["gain"]) == ("body", a, g.force()) and g.heft(-1, 0)["kind"] == "pull"      # or walk away, and take it along
     g.shove(1, 0)
     assert a.hp == 200 and g.ahead()[0][a.x, a.y][0] == g.force() and not g.loads      # seen for a turn first
     g.wait()
