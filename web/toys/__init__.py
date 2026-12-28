@@ -85,6 +85,10 @@ class Toy:
     def blown(self, g, gone: dict):
         """This has just gone off: {tile: (damage, elements, link of the chain, is it steam)}."""
 
+    def spares(self, g, a) -> bool:
+        """Does this creature leave you be? Then no walk of the page's own choosing ends in striking it. It must change nothing."""
+        return False
+
     def felt(self, g, a, n, how, wait) -> int:
         """How much of a wound of `n` this creature would feel: as `takes` in web/trades, asked after it, and it must change nothing."""
         return n

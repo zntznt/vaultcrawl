@@ -20,8 +20,8 @@ let was = null, box = null;
 function board(d) {
   box = box || make("div", "way houses"); box.style.cssText = "flex-direction:column;gap:0;margin-top:0;font-size:18px;line-height:22px";
   const line = (...kids) => { const e = make("div", "", ...kids); e.style.cssText = "display:flex;align-items:center;gap:4px"; return e; }, h = d.hunter;
-  const worst = d.houses.filter(o => !h && (o.owes || o.here && o.hurts)).sort((a, b) => b.here - a.here || b.owes - a.owes || b.hurts / b.need - a.hurts / a.need).slice(0, 1);
-  const rows = worst.map(o => line(...Array.from({ length: o.need }, (_, i) => pip(i < o.hurts)), make("span", "", o.name + (o.owes ? ": owes you one strike"  : o.hurts ? `: ${o.hurts} of ${o.need} before they send somebody` : ""))));
+  const worst = d.houses.filter(o => !h && (o.owes || o.here && (o.hurts || o.stands))).sort((a, b) => b.here - a.here || b.owes - a.owes || b.hurts / b.need - a.hurts / a.need).slice(0, 1);
+  const rows = worst.map(o => line(...Array.from({ length: o.need }, (_, i) => pip(i < o.hurts)), make("span", "", o.name + (o.owes ? ": owes you one strike" : o.stands ? " stands with you" : o.hurts ? `: ${o.hurts} of ${o.need} before they send somebody` : ""))));
   if (h) { const to = h.here ? h.at : h.door, far = `It follows you through ${h.doors ? some1(h.doors, "more door") : "no more doors"}`;
     rows.push(line(...(h.open && to.length ? [needle(Math.atan2(nigh(to[1] - st.me.y, LY / T / 2), nigh(to[0] - st.me.x, LX / T / 2)))] : []), make("span", "", h.here ? `Their ${h.kind} hunter: ${some1(h.steps, "step")} behind you. ${far}` : h.open ? `Their ${h.kind} hunter comes in by that door in ${some1(h.left, "turn")}. ${far}` : "Their hunter does not come in here")));
     if (!st.actors.some(a => a.id === h.id && !a.asleep)) rows.push(line(make("span", "", h.says))); }      // before it is on you, so that you can choose the ground
@@ -30,8 +30,10 @@ function board(d) {
 // what the card of a creature leaves out: which house it is of, and what it has learned
 function cards(d) {
   const put = (id, words) => { const c = document.querySelector(`#foes [data-id="${id}"]`); if (c && !c.querySelector(".house")) { const p = make("p", "trade house", words); c.insertBefore(p, c.querySelector(".how")); } };
+  for (const [id, name, odds, stands, goes, helps] of d.strangers) { const own = d.hunter?.here && id === d.hunter.id ? d.hunter.says : name && `Of ${name}${stands ? ", which stands with you" : odds ? ", at odds with this house" : ""}`;
+    put(id, [own, helps && `If it hurts you here, ${helps} goes for it`].filter(Boolean).join(". "));
+    const c = goes && document.querySelector(`#foes [data-id="${id}"] p`); if (c && c.textContent === "Coming for you") c.textContent = `Going for ${goes}, not for you`; }
   if (d.hunter?.here) put(d.hunter.id, d.hunter.says);
-  for (const [id, name, odds] of d.strangers) if (id !== d.hunter?.id) put(id, `Of ${name}${odds ? ", at odds with this house" : ""}`);
 }
 const lit = (cx, cy) => (vis[idx(tileX(2 * cx), tileY(2 * cy))] || 0) > .25;
 
@@ -42,7 +44,9 @@ MORE.toys.hunters = (d, light) => {
   const h = d.hunter, beat = calm ? 1 : .8 + .2 * Math.sin(time * 5);
   // whom it would stop for: a stitched line between two that are at odds
   for (const [a, b, c, e] of d.feuds) { if (!lit(a, b) && !lit(c, e)) continue; const [x, y] = px2([a, b]), [X, Y] = px2([c, e]), dx = nigh(X - x, LX), dy = nigh(Y - y, LY), n = Math.max(3, Math.hypot(dx, dy) / 9 | 0); for (let i = 1; i < n; i++) spr({ w: 5, h: 3 }, x + dx * i / n, y + dy * i / n + 6, { m: 3, z: 2, c: RED, k: 1.5 * (calm ? 1 : .5 + .5 * Math.max(0, Math.sin(time * 6 - i))) }); }
-  for (const [id, , odds] of d.strangers) { const w = find(id); if (!w || w === me || !lit(w.x / 2 | 0, w.y / 2 | 0) && w.id !== h?.id) continue; const [x, y] = at(w); spr("hnribbon", x, y + 13, { m: 5, c: odds ? [1, 1, 1] : [.6, 1.05, .8] }); }
+  for (const w of who) w.stands = false;
+  // the ribbon of its house, gold when that house stands with you. Whoever would step in for you right here holds it up
+  for (const [id, name, odds, stands] of d.strangers) { if (!name) continue; const w = find(id); if (!w || w === me || !lit(w.x / 2 | 0, w.y / 2 | 0) && w.id !== h?.id) continue; const [x, y] = at(w); const up = d.ready.includes(id); w.stands = stands; spr("hnribbon", x, y + 13, { m: up ? 6 : 5, z: up ? 34 + (calm ? 0 : 3 * Math.sin(time * 5)) : 0, c: stands ? [1.35, 1.75, .8] : odds ? [1, 1, 1] : [.6, 1.05, .8] }); }
   if (!h) return;
   if (!h.here) { if (!h.open || !h.door.length) return; const [x, y] = px2(h.door), k = calm ? .5 : time * .8 % 1; spr("hnribbon", x, y + 14, { m: 6, z: 34 }); tagline(String(h.left), x, y, 48, RED.map(v => v * beat)); light(x, y + 4, 14, 80, RED, .4 + .3 * beat); if (!calm) hoop(x, y + 4, 30 * k + 4, 30 * k + 6, .05, RED, { n: 10 }); return; }
   // your own footsteps, from it to you: it will stand on each in turn. The next three stand out
@@ -63,8 +67,10 @@ MORE.acts.called = f => { const [x, y] = px2(f.at), c = ELS[f.what]; stop = .06;
 MORE.acts.board = f => { const [x, y] = px2(f.at); shake = Math.max(shake, 3); tiny(x, y, f.left ? 7 : 22, PALE); cry(f.left ? "board" : "in pieces", x, y, PALE, 46); };
 MORE.acts.tread = f => { for (const c of f.tiles) { const [x, y] = px2(c); hoop(x, y + 4, 15, 3, .28, PALE, { n: 18 }); } const [x, y] = px2(f.at); cry("trodden out", x, y, PALE, 46); };
 MORE.acts.flew = f => { const [x, y] = px2(f.at), [X, Y] = px2(f.to), dx = nigh(X - x, LX), dy = nigh(Y - y, LY); shake = Math.max(shake, 4); for (let i = 0; i < 14; i++) later(i * .012, () => bit({ x: x + dx * i / 14, y: y + dy * i / 14 + 5, h: 6 + 12 * Math.sin(i / 14 * Math.PI), g: 0, life: .35, c: PALE, k: 1.5 })); };
+MORE.acts.stand = f => { say({ with: `${f.house} stands with you. None of them touches you, until you hurt one.`, over: `${f.house} no longer stands with you.`, in: `One of ${f.house} saw that, and goes for whoever hurt you.` }[f.how]);
+  if (f.how === "in") { const [x, y] = px2(f.at); cry("for you", x, y, GOLD, 50); hoop(x, y + 4, 6, 34, .4, GOLD, { n: 30 }); } };
 MORE.acts.quarrel = f => { const [x, y] = px2(f.at), [X, Y] = px2(f.to); cry("at odds", x + nigh(X - x, LX) / 2, y + nigh(Y - y, LY) / 2, RED, 50); };
 
 MORE.tips.push((cx, cy) => { const h = st.toys.hunters?.hunter; if (!h) return; if (!h.here && h.door[0] === cx && h.door[1] === cy) return ["The hunter comes in here", `In ${some1(h.left, "turn")}. Then it walks where you walked, tile for tile.`]; const n = h.here ? h.way.findIndex(c => c[0] === cx && c[1] === cy) : -1; if (n >= 0) return ["Your own footsteps", `The hunter stands here in ${some1(n + 1, "turn")}, and does not look what is marked there.`]; });
-MORE.help.push(() => ["", "The houses", "Every creature is of a house. Take enough rooms of one and it sends a hunter. It walks in your footsteps until it sees you, so where you went is where it goes. It has learned what you use most: go round its board, push off from it if it will not budge, burst things on it while it is busy. Two houses at odds go for each other. Fell the hunter, or do its house a good turn, and it owes you one strike."]);
+MORE.help.push(() => ["", "The houses", "Every creature is of a house. Take enough rooms of one and it sends a hunter. It walks in your footsteps until it sees you, so where you went is where it goes. It has learned what you use most: go round its board, push off from it if it will not budge, burst things on it while it is busy. Two houses at odds go for each other sooner than for you, but not one you have just struck. Fell three of a house and its rivals on that ground stand with you: a gold ribbon. They leave you be, and go for whoever hurts you in their sight, until you hurt one of them. Fell the hunter, or do its house a good turn, and it owes you one strike."]);
 }
