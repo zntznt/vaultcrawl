@@ -229,8 +229,9 @@ def test_the_card_and_the_ground_never_lie(scribe, danger):
         due, mine = g.feels(a, now.get((a.x, a.y), (0,))[0]), now.get(me, (0,))[0]
         assert said and "\u2014" not in said and (not shown["held"] or due or not now.get((a.x, a.y), (0,))[0])
         steps = [c for c in ((i, j) for i in (-1, 0, 1) for j in (-1, 0, 1)) if g.haven((me[0] + c[0], me[1] + c[1]))]
-        near = [c for c in steps if max(abs(me[0] + c[0] - x - 3), abs(me[1] + c[1] - y)) < 5]
-        way = rng.choice(near or steps or [(0, 0)])
+        off = lambda c: max(abs(me[0] + c[0] - x - 3), abs(me[1] + c[1] - y))
+        near = [c for c in steps if off(c) < 5]
+        way = rng.choice(near or sorted(steps, key=off)[:2] or [(0, 0)])      # ice can carry you far off: come back
         g.fx = []
         g.try_move(*way) if way != (0, 0) else g.wait()
         assert a.hp == was - due and g.fair()
