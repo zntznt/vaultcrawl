@@ -164,6 +164,46 @@ def test_what_it_is_stuck_with_goes_off_under_it_and_lights_the_grass_there(play
     assert n == 2 * a.atk and a.hp == 200 - n
 
 
+def test_what_it_is_stuck_with_bursts_a_crystal_beside_it_and_sets_off_a_mark(play):  # noqa: F811
+    g, a, me = ring(play)
+    g.held = WATER
+    lie(g, (a.x + 1, a.y), CHARGE)
+    add(g.marks, (a.x, a.y + 1), LIGHT, 3, 6)
+    g.wait()
+    g.fx = []
+    g.wait()
+    boom = next(f for f in g.fx if f["t"] == "boom")
+    assert [a.x, a.y + 1] in [t[:2] for t in boom["tiles"]] and any(f["t"] == "burst" for f in g.fx)
+
+
+def test_a_shove_takes_it_off_what_it_is_stuck_with(play):  # noqa: F811
+    g, a, me = ring(play)
+    g.held, a.x = WATER, me[0] + 1
+    g.wait()
+    assert g.ahead()[0][a.x, a.y][0] == a.atk
+    g.shove(1, 0)
+    assert a.hp == 200 and a.x > me[0] + 1
+
+
+def test_a_stuck_scribe_is_open_to_everything(play):  # noqa: F811
+    g, a, me = ring(play, kind="scribe")
+    g.held = WATER
+    g.wait()
+    assert stuck(g) == ["held"] and g.takes(a, 4, "blow") == 4
+    g.wait()
+    assert a.hp == 200 - a.atk
+
+
+def test_whoever_it_is_after_stands_for_you(play, monkeypatch):  # noqa: F811
+    g, a, me = ring(play)
+    c = (me[0], me[1] + 1)
+    wet(g, c)
+    monkeypatch.setattr(type(g), "prey", lambda self, _: c)       # a paper double, or one of yours
+    g.held = WATER
+    g.wait()
+    assert stuck(g) == ["ground"] and c not in g.wet() and g.held == WATER
+
+
 def test_somebody_elses_mark_undoes_it(play):  # noqa: F811
     g, a, me = ring(play, (FIRE, ICE, ACID))
     add(g.marks, me, LIGHT, 5, 3)
