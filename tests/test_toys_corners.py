@@ -352,8 +352,8 @@ def test_an_empty_corner_is_one_piece_of_paper():
     far, on, at, full = drawn([dict(me=(3, 3), corner=empty), dict(me=(11, 11), corner=empty), dict(me=(3, 3), at=(10, 11), corner=empty), dict(me=(3, 3), corner=block(1, 1, 4, [0], [1])[1])])
     names = lambda d: [b[0] for b in d[0]]
     assert len(far[0]) == 1 and names(far)[0].startswith("cnfold")          # no dots
-    for d in (on, at, full):                                                # which squares it is, once you stand there, or ask, or it holds something
-        assert names(d).count("dot") == 24
+    assert names(on).count("dot") == names(at).count("dot") == 24          # which squares it is, once you stand there, or ask
+    assert names(full).count("dot") == 6                                    # and else only the one that has paid
 
 
 def test_its_number_lies_on_no_other_number():
