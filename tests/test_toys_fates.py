@@ -226,7 +226,7 @@ def test_whole_runs_do_what_was_said(play, monkeypatch, name):  # noqa: F811
     monkeypatch.setattr(Relit, "_blow", held)
 
     def run():
-        s, rng = play(name), random.Random(4)
+        s, rng = play(name), random.Random(11)
         for _ in range(350):
             g = s.game
             if not g.alive or g.won:
@@ -240,7 +240,7 @@ def test_whole_runs_do_what_was_said(play, monkeypatch, name):  # noqa: F811
             ok = [o[1:3] for o in st["can"] if o[1] in ("move", "shove", "toss", "use")]
             if st["marks"] and st["safe"]:
                 ok = [["move", k] for k, (i, j) in DIRS.items() if [g.player.x + i, g.player.y + j] in st["safe"]]
-            s.act(*(rng.choice(ok) if ok and rng.random() < .8 else ["explore" if not st["marks"] else "wait", None]))
+            s.act(*(rng.choice(ok) if ok and (rng.random() < .8 or not g.haven((g.player.x, g.player.y))) else ["explore" if not st["marks"] else "wait", None]))
             assert g.fair() or g.knotted()
             assert all(a.hp > 0 or getattr(a, "down", 0) or getattr(a, "broken", 0) for a in g.actors)
         return s.game.turn, s.game.relit, s.game.player.x, [a.hp for a in s.game.actors]

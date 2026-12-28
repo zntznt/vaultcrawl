@@ -124,7 +124,7 @@ def test_a_whole_hand_in_one_attack_leaves_the_last_one_out(play):  # noqa: F811
     while a.wind:
         g.player.hp = 999
         g.wait()
-    assert a.open == 3 and len(a.score) == 3
+    assert a.open == max(abs(a.x - me[0]), abs(a.y - me[1])) + 1 and len(a.score) == 3      # as far as you have to go, and one more
 
 
 # ---------------------------------------------------------------- what nobody wrote

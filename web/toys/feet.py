@@ -145,9 +145,9 @@ class Feet(Toy):
         """Every step that is settled, if you end this turn on `me`: `_goes`, who, in how many turns, and if it is `sure` to rest there: what it runs into may carry it off."""
         if not any(getattr(a, "foot", None) and a.wind for a in g.actors):
             return []
-        ally, whose, out = getattr(g, "ally", None), g.signed, []
+        ally, whose, out, lies = getattr(g, "ally", None), g.signed, [], {*g.loads}
         with self._after(g, me or (g.player.x, g.player.y)) as then:
-            you = g.player.x, g.player.y
+            you, fresh = (g.player.x, g.player.y), {*g.loads} - lies
             turns = {id(a): (1 if self._last(g, a) else a.commit) + (getattr(a, "_staggered", 0) or (id(a) in then.held)) for a in g.actors if getattr(a, "foot", None) and a.wind}
             for a in sorted((a for a in g.actors if id(a) in turns), key=lambda a: (turns[id(a)] > 1, a.blow in LEAPS)):      # leaps come after steps
                 was, n, _ = then.hit[id(a)]
@@ -176,7 +176,8 @@ class Feet(Toy):
                     self._felled(g, then)
         for w in out:
             w["sure"] = id(w["who"]) not in then.stray
-        return [w for w in out if w["sure"] or w["stop"]]
+        # where two or more are about to fall, nothing is said of whoever would trip over one of them: they may set each other off first
+        return [w for w in out if (w["sure"] or w["stop"]) and not (len(fresh) > 1 and w["stop"] == "load" and w["at"] in fresh)]
 
     def led(self, g, me) -> list:
         """Whose last shape is still to come: where it would step if you ended this turn on `me` and it aimed there. The turn in which you steer it."""
