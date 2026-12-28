@@ -47,6 +47,10 @@ class Trade:
         """The line on its card: what its trade means for you right now, in the page's plain words."""
         return ""
 
+    def strike(self, g, a) -> str:
+        """What a blow of yours would do right now, if "Strike it for 4" would not say it. At most five words or so."""
+        return ""
+
     def show(self, g, a):
         """What the page needs to draw it: plain lists and dicts, or None."""
         return None

@@ -715,7 +715,7 @@ class Country(Toy):
         w["do"]()
         at["solid"] = {c for q in at["pieces"] for c in q["solid"]}
         for a in w.get("hit", ()):
-            g.fx.append(dict(t="hit", a=0, b=tag(a), at=[a.x, a.y], n=min(a.hp, g.force())))
+            g.fx.append(dict(t="hit", a=0, b=tag(a), at=[a.x, a.y], n=g.feels(a, g.force())))
             g._rouse(a)
             g._ping(a, g.force())
         if to := w.get("to"):

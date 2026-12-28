@@ -501,7 +501,7 @@ class Session:
         foes = sorted(((k, a) for k, a in near if g.hostile(p, a)), key=lambda f: (getattr(f[1], "open", 0) < 1, f[1].hp))
         for k, a in foes[:2]:
             name, free = a.name.split(" of ")[0], getattr(a, "open", 0) > 0 or not getattr(a, "awake", True)
-            out.append([k, "move", k, f"Strike {name} for {(d := g.takes(a, g.might(), 'blow'))}" + (", enough to fell it" if d >= a.hp else ", it is open" if free else ""), free])
+            out.append([k, "move", k, f"Strike {name}: {t.strike(g, a)}" if (t := g.trade(a)) and t.strike(g, a) else f"Strike {name} for {(d := g.takes(a, g.might(), 'blow'))}" + (", enough to fell it" if d >= a.hp else ", it is open" if free else ""), free])
         for k, words, gain, hot, _ in self.shoves():
             if gain > 0:
                 out.append(["p " + k, "shove", k, words, hot])
