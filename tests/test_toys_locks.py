@@ -20,6 +20,12 @@ LOCKS = next(t for t in TOYS if t.name == "locks")
 KEY = {d: k for k, d in DIRS.items()}
 
 
+@pytest.fixture(autouse=True)
+def nobody_sent(monkeypatch):
+    """No house sends anybody after you here: these are about what you do in peace. tests/test_toys_hunters.py is about them."""
+    monkeypatch.setattr(next(t for t in TOYS if t.name == "hunters"), "turn", lambda g: None)
+
+
 def walk(s, to) -> bool:
     """Go there on foot, one real step after another, corners and stairs and all."""
     g = s.game

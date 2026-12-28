@@ -11,8 +11,9 @@ import pytest
 
 from web.marks import ACID, FIRE, LIGHT, add
 from web.relight import LAND
+from web.toys import TOYS
 from web.serve import Session
-from web.toys import TOYS, life
+from web.toys import life
 
 ROOT = Path(__file__).resolve().parent.parent
 LIFE = next(t for t in TOYS if t.name == "life")
@@ -29,6 +30,12 @@ def start(tmp_path, monkeypatch):
             g._go(LAND + (land or g.m["first"][0]))
         return s
     return go
+
+
+@pytest.fixture(autouse=True)
+def nobody_sent(monkeypatch):
+    """No house sends anybody after you here: these are about what you do in peace. tests/test_toys_hunters.py is about them."""
+    monkeypatch.setattr(next(t for t in TOYS if t.name == "hunters"), "turn", lambda g: None)
 
 
 def alone(g, k=None, at=1, **more):
@@ -165,12 +172,12 @@ def test_somebody_gets_what_they_want_and_stays(start):
 def test_every_want_can_be_met(start):
     s = start()
     g = s.game
-    f = alone(g, "post", want=["matter", life.THRICE])
+    f = alone(g, "post", want=["matter", life.THRICE + 3])      # you start with a little
     assert not offers(g)
     g.system("salvage").inventory(g).add({"scrap": life.THRICE})
     g.sparks, g.player.hp = 0, 5
     g.fx.clear()
-    assert LIFE.act(g) and f["pose"] == "glad" and g.system("salvage").inventory(g).total() < life.THRICE
+    assert LIFE.act(g) and f["pose"] == "glad" and g.system("salvage").inventory(g).total() < life.THRICE + 3
     # with no fighter left every room lights up in the same turn and pays too, so count only what was handed over
     assert [(e["what"], e["n"]) for e in g.fx if e["t"] == "gave"] == [("spark", 1), ("life", 6)]
 

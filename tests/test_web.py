@@ -161,7 +161,7 @@ def test_the_page_never_offers_what_does_not_work(tmp_path, monkeypatch, seed):
     s = Session(str(shutil.copy(EXAMPLES / "world_mega.json", tmp_path)), None, "exploiter", False)
     rng, took, asked = random.Random(seed), Counter(), 0
     s.game.relit = 9                               # every art learned from the start
-    while s.game.alive and not s.game.won and s.game.turn < 260 and asked < 900:
+    while s.game.alive and not s.game.won and s.game.turn < 330 and asked < 1100:
         g, asked = s.game, asked + 1
         g.sparks = max(g.sparks, 1)
         g.player.hp = g.player.max_hp

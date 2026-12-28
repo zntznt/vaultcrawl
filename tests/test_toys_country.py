@@ -159,8 +159,8 @@ for n, kind in enumerate(json.loads(sys.argv[2])):
     g.lands[rid]["biome"] = kind
     g._go(LAND + rid)
     for _ in range(60):
+        g.player.hp = g.player.max_hp
         st = s.state()
-        if not g.alive: break
         o = rng.choice(st["can"] or [["", "wait", None]])
         s.act(o[1], o[2])
         s.talk = None
