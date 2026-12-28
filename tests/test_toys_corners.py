@@ -253,20 +253,45 @@ def test_it_is_in_the_rooms_and_gone_from_a_lit_one(play):
     assert not CORNERS.at(g)
 
 
-def test_whatever_it_offers_works_and_the_same_moves_do_the_same(play):
+def test_the_number_comes_true_whatever_else_is_on_the_ground(cage):
+    g, a, (x, y), c = cage()
+    rng, held_to = random.Random(3), 0
+    for n in range(400):
+        g.marks, g.steam, g.signed, g.run, g.level.ice, g.player.hp, g.fumes, g.sown = {}, {}, {}, 0, {}, 999, [], []
+        g.system("reactions").props.clear()
+        g.system("decay").corpses.clear()
+        g.player.x, g.player.y, a.x, a.y, a.open, a.hp, a.dug, a.wind, a._staggered, a.slammed = x + 2, y, x + 3, y, 9, 200, 0, None, 0, False
+        g.level.pools = {(c[0] + rng.randrange(-1, 3), y + rng.randrange(2)) for _ in range(rng.randrange(3))}
+        CORNERS.at(g)[c].update(kept=tuple(rng.choice((0, 0, 3, 5)) for _ in range(6)), paid=rng.sample(CORNERS.at(g)[c]["four"], rng.randrange(4)), there=[], off=False)
+        for _ in range(rng.randrange(5)):
+            add(g.marks, (x + rng.randrange(1, 7), y + rng.randrange(-1, 2)), rng.randrange(6), rng.randint(1, 4), rng.randint(1, 3))
+        mine = [o for o in CORNERS.strike(g) if "corner: " in o[3]] if g.haven(me(g)) else []
+        if not mine:
+            continue
+        g.shove(1, 0)
+        was, said = a.hp, int(mine[0][3].split("corner: ")[1].split()[0])
+        assert mine[0][4] and (a.x, a.y) == c and g.fair()
+        if g.haven(me(g)):
+            g.wait()
+        else:
+            g.try_move(*next(d for d in ((-1, 0), (0, 1), (0, -1)) if g.haven((g.player.x + d[0], y + d[1]))))
+        assert was - a.hp == said and g.player.hp == 999, (n, mine)
+        held_to += 1
+    assert held_to > 100
+
+
+def test_the_same_moves_do_the_same_and_nothing_safe_hurts(play):
     def run(seed):
-        s, rng, used, log = play(("world", "world_v2")[seed]), random.Random(seed), 0, []
+        s, rng, log = play(("world", "world_v2")[seed]), random.Random(seed), []
         g = s.game
         for _ in range(300):
             if not g.alive or g.won:
                 break
             turn, g.fx = g.turn, []
-            mine = CORNERS.strike(g) if g.ahead() or any(getattr(a, "awake", False) for a in g.actors) else []
-            mine = [o for o in mine if g.haven(me(g))]
+            mine = [o for o in CORNERS.strike(g) if g.haven(me(g))]
             if mine:
                 o = rng.choice(mine)
                 s.act(o[1], o[2])
-                used += 1
                 assert g.turn == turn + 1, o
             else:
                 reader(s, rng)
@@ -275,6 +300,6 @@ def test_whatever_it_offers_works_and_the_same_moves_do_the_same(play):
             assert g.fair() or g.knotted()
             assert not any(f["t"] == "hit" and f["b"] == getattr(g.player, "_tag", 0) for f in g.fx)
             log.append((me(g), g.player.hp, str(CORNERS.show(g, set(CORNERS.at(g))))))
-        return used, log
+        return log
     first = [run(n) for n in range(2)]
     assert run(0) == first[0]
