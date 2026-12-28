@@ -19,7 +19,7 @@ MORE.toys.allies = (d, light) => {
   for (const b of after) { const o = find(b); if (!o) continue; const [X, Y] = at(o), dx = nigh(x - X, LX), dy = nigh(y - Y, LY), n = Math.hypot(dx, dy) / 9 | 0; for (let i = 2; i < n - 1; i++) spr({ w: 5, h: 2 }, X + dx * i / n, Y + dy * i / n + 6, { m: 3, c: [1.2, .5, .2], k: calm ? .8 : .5 + .5 * Math.max(0, Math.sin(time * 6 - i)) }); }
 };
 MORE.acts.ally = f => { const [x, y] = px2(f.at);
-  if (f.what === "warm") { cry(`${f.n} of ${f.of}`, x, y, CREAM, 60); hoop(x, y + 6, 22, 8, .35, CREAM, { n: 30 }); }
+  if (f.what === "warm") { if (f.n < f.of) cry(`${f.n} of ${f.of}`, x, y, CREAM, 60); hoop(x, y + 6, 22, 8, .35, CREAM, { n: 30 }); }
   else if (f.what === "joins") { cry("yours now", x, y, WARM, 60); hoop(x, y + 6, 6, 40, .5, WARM, { n: 50 }); burst(x, y, "", 24, CREAM, .8); flashes.push({ x, y, c: WARM, t: -.1 }); run = null; }
   else { cry("goes its way", x, y, CREAM, 50); burst(x, y, "", 18, CREAM, .7); } };
 

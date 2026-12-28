@@ -156,7 +156,7 @@ class Hunters(Toy):
                     a.side = self._from(g, a)
         s["n"] = len(g.fx)
         for note, a in list(at.get("held", {}).items()):
-            if g.holders.get(note) is not a:
+            if g.holders.get(note) is not a or a.allegiance != "monster":      # won over this very turn: before anybody is sent
                 del at["held"][note]
                 if a.allegiance != "monster":
                     self._good(g, self.house(a))

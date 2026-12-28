@@ -17,7 +17,7 @@
   .chip,#can p,.tag,.foe,#tip,#lesson,#menu{box-sizing:border-box;border:12px solid;border-image:var(--card) 6 6 6 6 fill/12px repeat;border-image-repeat:round}
   #tip{border-image-source:var(--lit)} .chip,#can p{border-image-source:var(--slip)} #lesson{border-image-source:var(--lesson)} .chip.hot{border-image-source:var(--good)} .chip.art{border-image-source:var(--art)} .chip.safe{border-image-source:var(--safe)} .foe.wind{border-image-source:var(--cwind)} .foe.open{border-image-source:var(--copen)} #menu{border-image-source:var(--page)}
 
-  #place{left:0;right:0;top:15vh;text-align:center;opacity:0;transition:opacity 1.4s} #place.on{opacity:1} .houses{transition:opacity .4s} body:has(#place.on) .houses{opacity:0}
+  #place{left:390px;right:390px;top:15vh;text-align:center;opacity:0;transition:opacity 1.4s} #place.on{opacity:1} .houses{transition:opacity .4s} body:has(#place.on) .houses{opacity:0}
   #place b{display:block;font-size:60px;line-height:66px} #place i{display:block;margin-top:10px;color:#dcc99c}
   #kit{right:32px;top:26px;text-align:right;white-space:pre;color:#dcc99c}
 
@@ -81,7 +81,7 @@
   @media(max-height:960px){.foe:nth-child(n+2) .call{display:none}}
   @media(max-height:800px){.foe:nth-child(n+2) .how,.foe:nth-child(n+3){display:none}}
   /* a small window, a phone, or a page made much larger: every key in reach, and the words apart from each other */
-  @media(max-width:930px){#wax,#stand,#sill{display:none} #life{left:0;bottom:20px} #hp{position:static;width:70px;margin:0} #bar{position:relative;height:auto;flex-wrap:wrap;gap:0;padding:0 0 4px 70px;background-repeat:repeat} .quiet #bar{margin-bottom:-350px}
+  @media(max-width:930px){#place{left:0;right:0} #wax,#stand,#sill{display:none} #life{left:0;bottom:20px} #hp{position:static;width:70px;margin:0} #bar{position:relative;height:auto;flex-wrap:wrap;gap:0;padding:0 0 4px 70px;background-repeat:repeat} .quiet #bar{margin-bottom:-350px}
     .group{display:contents} .slot{margin-top:0} .sparks{position:absolute;left:0;top:4px;width:70px} .sparks span{position:absolute;clip-path:inset(50%)} #can{margin:0 8px 10px;max-width:none} #foes{right:8px} #lesson{z-index:1} body:has(#lesson.on) :is(#log,#foes,.way){opacity:0} #log{overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}}
   @media(max-width:600px){#menu .cols{grid-template-columns:1fr} #menu{padding-left:46px} #goal,#lesson,#log{left:8px;right:8px;width:auto} #foes{left:8px;width:auto;top:122px} body:has(.foe) .way,body:has(#lesson.on) .way{opacity:0} .how,.foe:nth-child(n+2){display:none} #log{bottom:auto;top:250px;max-height:78px;max-width:none}
     /* a lesson takes the goal's place, small and at the top, so that the fight it is about stays in sight */

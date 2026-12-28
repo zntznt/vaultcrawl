@@ -181,7 +181,7 @@ def test_it_leaves_you_to_its_own_kin(hunt):
     g, a, (x, y) = hunt(two=True)
     b = next(iter(g.holders.values()))
     b.faction, b.x, b.y, b.awake, b.open = a.faction, x + 2, y + 1, True, 99
-    a.x = x + 6
+    a.x, b.temper = x + 6, ""                       # not one you win over by standing here
     for _ in range(4):
         g.wait()
     assert spot(a) == (x + 6, y) and not a.wind
@@ -294,3 +294,18 @@ def test_one_that_falls_may_move_another_in_the_middle_of_a_blast(hunt, monkeypa
         add(g.marks, c, FIRE, 5, 1)
     g._tick()
     assert a.hp == b.hp == 195
+
+
+def test_whoever_you_win_over_counts_before_the_house_sends_anybody(play):  # noqa: F811
+    g = play().game
+    g.wait()
+    house = g.lands[g.land]["factionId"]
+    assert not g.hunt["owes"], "nobody owes you for walking in"
+    a = next(a for a in g.holders.values() if T.house(a) == house)
+    g.hunt["hurts"][house] = T.need(g, house)
+    g.marks.clear()
+    a.allegiance = "companion"
+    g.fx = []
+    T._count(g)
+    T._news(g)
+    assert g.hunt["out"] is None and not any(f["t"] == "hunt" for f in g.fx)
