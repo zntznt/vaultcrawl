@@ -103,6 +103,10 @@ class Toy:
     def hurt(self, g, a, n, how):
         """This creature has just lost `n` life, by a "blow" of yours or by anything else ("blast"). It may be down; it has not been taken away yet."""
 
+    def tells(self, g, wounds: list) -> str:
+        """What else to say, on the page, of something that deals these wounds one after the other: [(creature, how much it feels), ...]."""
+        return ""
+
     def show(self, g, known: set):
         """What the page needs to draw it: plain lists and dicts, only of tiles you have seen. None for nothing."""
         return None

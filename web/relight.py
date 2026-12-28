@@ -691,7 +691,7 @@ class Relit(Game):
             spikes = 4 * (self.system("structures").traps.get(to) == "spike")
             with self.as_if([(foe, to)]):
                 there = self.feels(foe, due(to) + spikes)
-            return dict(kind="along", foe=foe, to=to, spikes=spikes, hurt=due(to) + spikes, gain=there - self.feels(foe, due(c)))
+            return dict(kind="along", foe=foe, to=to, spikes=spikes, hurt=due(to) + spikes, felt=there, gain=there - self.feels(foe, due(c)))
         n = (c[0] + dx, c[1] + dy)
         if n in self.rigs and not self.rigs[n][1] and (w := self.tipped(n, (-dx, -dy))) and w["way"] and not w["me"]:
             base = sum(self.feels(a, due((a.x, a.y))) for a in self.actors if a.allegiance == "monster")
@@ -726,7 +726,7 @@ class Relit(Game):
         if foe:
             with self.as_if([(foe, me)], to):
                 there = self.feels(foe, due(me))
-            more["gain"] = there - self.feels(foe, due(c))
+            more.update(felt=there, gain=there - self.feels(foe, due(c)))
         if ahead and not survivable(to, ahead[1:], lambda t: self.level.walkable(*t) and t not in full):
             return None
         return dict(kind="pull", foe=foe, to=me, me=self.born(due(to)) if due(to) else 0, **more)
