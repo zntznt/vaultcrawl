@@ -19,6 +19,7 @@ import random
 import re
 import zlib
 from collections import Counter, deque
+from contextlib import contextmanager
 
 from runtime.entities import Actor
 from runtime.game import Game, _spend_matter
@@ -684,7 +685,9 @@ class Relit(Game):
         due = lambda t: now.get(t, (0,))[0]
         if to := self.thrown(foe, dx, dy):
             spikes = 4 * (self.system("structures").traps.get(to) == "spike")
-            return dict(kind="along", foe=foe, to=to, spikes=spikes, hurt=due(to) + spikes, gain=self.feels(foe, due(to) + spikes) - self.feels(foe, due(c)))
+            with self.as_if([(foe, to)]):
+                there = self.feels(foe, due(to) + spikes)
+            return dict(kind="along", foe=foe, to=to, spikes=spikes, hurt=due(to) + spikes, gain=there - self.feels(foe, due(c)))
         n = (c[0] + dx, c[1] + dy)
         if n in self.rigs and not self.rigs[n][1] and (w := self.tipped(n, (-dx, -dy))) and w["way"] and not w["me"]:
             base = sum(self.feels(a, due((a.x, a.y))) for a in self.actors if a.allegiance == "monster")
@@ -713,12 +716,13 @@ class Relit(Game):
             if not self.hostile(p, foe) or foe.is_boss or getattr(foe, "kind", "") == "warden" or getattr(foe, "dug", 0) or me in self._town_tiles:
                 return None
             full = {(a.x, a.y) for a in self.actors if a is not foe} | {me}
-            more = dict(hurt=due(me), gain=self.feels(foe, due(me)) - self.feels(foe, due(c)))
-        if foe:                                    # over ice you go on, and how far depends on where it has got to
-            foe.x, foe.y = me
-        to = self.glide(to, (dx, dy))
+            more = dict(hurt=due(me))
+        with self.as_if([(foe, me)] if foe else []):
+            to = self.glide(to, (dx, dy))          # over ice you go on, and how far depends on where it has got to
         if foe:
-            foe.x, foe.y = c
+            with self.as_if([(foe, me)], to):
+                there = self.feels(foe, due(me))
+            more["gain"] = there - self.feels(foe, due(c))
         if ahead and not survivable(to, ahead[1:], lambda t: self.level.walkable(*t) and t not in full):
             return None
         return dict(kind="pull", foe=foe, to=me, me=self.born(due(to)) if due(to) else 0, **more)
@@ -766,7 +770,9 @@ class Relit(Game):
             return None
         ahead, foes = forecast(marks, self.wet(), self.law), [a for a in self.actors if a.allegiance == "monster"]
         now, full = ahead[0] if ahead else {}, set(stand.values())
-        return dict(put=marks, stand=stand, ahead=ahead, at=me, hurt=sum(self.feels(a, now.get(stand[id(a)], (0,))[0]) for a in foes),
+        with self.as_if([(a, stand[id(a)]) for a in foes]):
+            hurt = sum(self.feels(a, now.get((a.x, a.y), (0,))[0]) for a in foes)
+        return dict(put=marks, stand=stand, ahead=ahead, at=me, hurt=hurt,
                     me=now.get(me, (0,))[0], way=survivable(me, ahead[1:], lambda t: free(t) and t not in full))
 
     def work(self, c, way) -> bool:
@@ -988,6 +994,19 @@ class Relit(Game):
         """The same, and never more than the life it has: what every promise on the page counts with."""
         return min(a.hp, self.takes(a, n, how, wait))
 
+    @contextmanager
+    def as_if(self, stand, me=None):
+        """Ask while they, [(creature, tile)], and you stand somewhere else: what some of them feel depends on where they are."""
+        p = self.player
+        was = [(a, (a.x, a.y)) for a in (*(a for a, _ in stand), p)]
+        for a, (x, y) in (*stand, (p, me or (p.x, p.y))):
+            a.x, a.y = x, y
+        try:
+            yield
+        finally:
+            for a, (x, y) in was:
+                a.x, a.y = x, y
+
     def _guard(self, lord, n):
         """Higher rooms do not hold alone: loose lines of the notes this one links to."""
         links = self.m["graph"]["nodes"].get(lord.source, {}).get("neighbors") or [lord.source]
@@ -1194,13 +1213,13 @@ class Relit(Game):
             if not n or a not in self.actors:
                 continue
             landed = landed or a.allegiance == "monster" and bin(has).count("1") > 1
-            if has >> 3 & 1:
-                a._staggered = 1
             by = self.signed.get((a.x, a.y))
             self.fx.append(dict(t="hit", a=0, b=tag(a), at=[a.x, a.y], n=self.feels(a, n), link=link))
             if hasattr(a, "awake"):
                 self._rouse(a)
             self._ping(a, n, by)
+            if has >> 3 & 1:                       # cold takes its turn, once the harm is done: some do not feel it while they can move
+                a._staggered = 1
         by = self.signed.get(me)
         if gone.get(me, (0,))[0]:
             self._wound(by, gone[me][0], gone[me][2])
@@ -1835,7 +1854,9 @@ class Relit(Game):
                 return None
             ahead = forecast(marks, self.wet(), self.law)
         now, full = ahead[0] if ahead else {}, {(a.x, a.y) for a in self.actors} - {at} | ({me} if at != me else set())
-        return dict(ahead=ahead, at=at, hurt=sum(self.feels(a, now.get(c, (0,))[0]) for c, a in stand.items()),
+        with self.as_if([(a, c) for c, a in stand.items()], at):
+            hurt = sum(self.feels(a, now.get(c, (0,))[0]) for c, a in stand.items())
+        return dict(ahead=ahead, at=at, hurt=hurt,
                     me=now.get(at, (0,))[0], way=survivable(at, ahead[1:], lambda c: self.level.walkable(*c) and c not in full))
 
     def in_reach(self, way=None) -> list:

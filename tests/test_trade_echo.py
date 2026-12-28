@@ -186,3 +186,15 @@ def test_two_turns_late_it_comes_into_you_if_you_step_out_and_in_again(echo):
     hp = g.player.hp
     g.wait()
     assert g.player.hp == hp - g.might() and (a.x, a.y) == (x + 1, y)
+
+
+@pytest.mark.parametrize("element", range(6))
+def test_what_a_blast_would_do_to_it_is_what_it_does(echo, element):
+    """Cold takes its turn as well, but only after it has slipped away, or the page would have said 0 and it would take 5."""
+    g, a, (x, y) = echo()
+    g.try_move(0, 1)                               # it is about to go the same way
+    add(g.marks, (a.x, a.y), element, 5, 1)
+    said, hp = g.feels(a, 5), a.hp
+    assert said == 0
+    g.wait()
+    assert a.hp == hp - said
