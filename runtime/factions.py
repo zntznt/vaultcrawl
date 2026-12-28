@@ -328,7 +328,9 @@ class FactionSystem(System):
 
         # --- Escalation: a sufficiently disturbed faction sends hunters ---
         floor_tier = min(5, 1 + game.floor // 4)
-        for fac in list(self.disturbance.keys()):
+        # In the relighting game every foe holds a room, and a hunter is taken away at its first
+        # turn (`Relit._act`). Until they have a part to play there, none is sent and none announced.
+        for fac in [] if getattr(game, "dark_rules", False) else list(self.disturbance.keys()):
             grudge = self.pursuit.get(fac, 0)
             # The threshold FALLS as the grudge deepens: a house that has already had to
             # come after you twice does not wait as long the third time. This is the term

@@ -728,3 +728,13 @@ def test_the_scarab_charm_makes_one_scarab(play):
     s.game.system("salvage").inventory(s.game).add({"paper": 4})
     s.reply({"do": "craft", "arg": 0})
     assert [a.allegiance for a in s.game.actors if a.name == "scarab"] == ["companion"]
+
+
+def test_hunters_the_game_announces_are_there_a_turn_later(play):
+    g = play().game
+    houses, told = g.system("factions"), len(g.messages)
+    houses.disturbance = {r["factionId"]: 4 for r in g.m["regions"] if r.get("factionId")}
+    houses.on_floor_enter(g)
+    said = any("dispatches hunters" in m or "hunts you in earnest" in m for m in g.messages[told:])
+    g.wait()
+    assert not said or any(getattr(a, "is_hunter", False) for a in g.actors)
