@@ -738,3 +738,18 @@ def test_hunters_the_game_announces_are_there_a_turn_later(play):
     said = any("dispatches hunters" in m or "hunts you in earnest" in m for m in g.messages[told:])
     g.wait()
     assert not said or any(getattr(a, "is_hunter", False) for a in g.actors)
+
+
+def beside(g, who):
+    return next((who.x + i, who.y + j) for i in (-1, 0, 1) for j in (-1, 0, 1)
+                if (i or j) and g.level.walkable(who.x + i, who.y + j) and g.actor_at(who.x + i, who.y + j) is None)
+
+
+def test_the_key_the_page_offers_beside_a_keeper_gives_the_charge(play):
+    s = play()
+    g = s.game
+    g.player.x, g.player.y = beside(g, g.system("dialogue").npcs[0])
+    talk = next(o for o in s.state()["can"] if o[3] == "Talk to Keeper")
+    told = len(g.messages)
+    s.reply({"do": talk[1], "arg": talk[2]})
+    assert any("entrusts you" in m for m in g.messages[told:])

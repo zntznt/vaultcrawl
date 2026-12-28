@@ -926,7 +926,9 @@ class Session:
         if who is None:
             return None
         line = g._weave_note(who.source, salt="talk") if who.source else ""
-        self.talk = dict(who=who, said=[f'"{line}"' if line else "It regards you."])
+        told, dia = len(g.messages), g.system("dialogue")
+        given = any(k is who for k in dia.npcs) and dia._try_quest(g, who)      # a Keeper's charge comes before the small talk
+        self.talk = dict(who=who, said=[f'"{line}"' if line else "It regards you.", *(g.messages[told:] if given else ())])
         return self.speech()
 
     def speech(self):
