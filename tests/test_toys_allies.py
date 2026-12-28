@@ -170,7 +170,7 @@ def test_what_you_are_told_a_send_does_is_what_goes_off(pair):
 def test_three_times_and_it_goes_its_own_way(pair):
     p = won(pair())
     p.a.x, p.a.y = p.x + 3, p.y - 1
-    p.g.player.x = p.x
+    p.g.player.x, p.b.hp, p.b.max_hp = p.x, 999, 999      # it outlasts all three, whatever colours they are
     sent = 0
     for _ in range(40):
         if "send" in p.offers():
