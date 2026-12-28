@@ -318,7 +318,8 @@ class Session:
         ahead, pools = g.ahead(), getattr(g.level, "pools", set())
         self.due = {}                               # when the next mark of each foe goes off
         for n, gone in reversed(list(enumerate(ahead, 1))):
-            self.due.update({tag(g.signed[c]): n for c in gone if c in g.signed})
+            by = g.whose(n)
+            self.due.update({tag(by[c]): n for c in gone if c in by})
         out = dict(
             realm=self.realm_id(), turn=g.turn, region=g.region_name, room=g.room_at(p.x, p.y),
             me=dict(id=tag(p), x=p.x, y=p.y, hp=max(0, p.hp), max=p.max_hp, atk=p.atk, defense=p.defense, feels=g.born(ahead[0].get((p.x, p.y), (0,))[0]) if ahead else 0),
@@ -557,8 +558,8 @@ class Session:
                 out.append(["Space", "wait", None, "Rest in the light: 3 life a turn", p.hp * 2 < p.max_hp])
             if near_:
                 out.append(["g", "goto", list(near_[0]), near_[2], False])
-            if can_forge := self.forgeable():
-                out.append(["f", "forge", None, f"Forge a sigil: it pays for {' or '.join(can_forge[:2])}" + (" and more" if len(can_forge) > 2 else ""), False])
+            if self.forgeable():
+                out.append(["f", "forge", None, "Forge a sigil, to set down in a fight", False])
             if (on := self.onward()) and on[0] != me:
                 out.append(["o", "explore", None, f"Walk to {on[1]}", False])
         return out[:5]
@@ -740,9 +741,6 @@ class Session:
     def do_shield(self, _):
         self.game.shield()
 
-    def do_recover(self, _):
-        self.paid(self.game.recover())
-
     def do_shove(self, arg):
         if d := self.way(arg):
             self.game.shove(*d)
@@ -841,7 +839,7 @@ class Session:
         if i is None:
             have = g.system("salvage").inventory(g).total()
             return self.ask("forge", "Forge a sigil", [f"{a}: {ARTS[a][2]}" for a in able],
-                            [f"A sigil pays for its ability when you have no spark. It costs 2 of your {have} matter."])
+                            [f"Set down on the ground, it does this round itself. Kept, it pays once for it in place of a spark. It costs 2 of your {have} matter."])
         if g.system("forge").forge(g, able[i]):
             exercise(able[i])
             g.wait()
@@ -858,16 +856,6 @@ class Session:
             return self.ask("breakdown", "Break down", [s["ability"] for s in slots])
         g.system("salvage").breakdown_sigil(g, slots[i]["ability"])
         g.wait()
-
-    def do_deploy(self, arg):
-        g, slots = self.game, self.game.system("sigils").slots
-        if not slots:
-            g.log("Nothing slotted to set down.")
-            return None
-        i = self.chosen(arg, slots)
-        if i is None:
-            return self.ask("deploy", "Set down", [s["ability"] for s in slots])
-        g.deploy(i)
 
     def do_craft(self, arg):
         from runtime.wear import RECIPE_COSTS, craft_consumable

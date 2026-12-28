@@ -137,11 +137,17 @@ class SigilSystem(System):
         # One deterministic stream per floor (placement + any phase blinks).
         self.rng = random.Random(f"{game.seed}:{game.floor}:sigils")
         self._place(game)
+        if getattr(game, "dark_rules", False):
+            return                      # in the browser a sigil does what you do with it, and nothing by itself
         # passive / on-arrival effects from already-slotted sigils
         self._recall(game)
         self._rally(game)
 
     def on_player_act(self, game):
+        if getattr(game, "dark_rules", False):
+            if game.alive and len(self.slots) < self.max_slots(game):
+                self._pickup(game)
+            return
         # Echo is a one-shot save: it must run even though the player is "dead".
         if not game.alive:
             self._echo(game)

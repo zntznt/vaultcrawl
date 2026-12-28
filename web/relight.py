@@ -27,7 +27,7 @@ from runtime.play import bfs_step
 from runtime.systems import System
 from web.ground import disc, hall, lap, lay
 from web.figures import CLOCK, KNOTS, LEAPS, OWN, REACH, SMALL, WIDE
-from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, ORTH, WATER, PLAIN, Floor, Law, add, beside, forecast, moved, pair, pile, step, survivable
+from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, ORTH, WATER, PLAIN, Floor, Law, add, beside, borne, forecast, moved, pair, pile, sent, step, survivable
 from web.places import COOL, KIND, PLACES, blown, printed, reach, spare
 from web.toys import TOYS
 from web.trades import TRADES
@@ -1183,8 +1183,9 @@ class Relit(Game):
             return
         p, was = self.player, self.wet()
         due = self.shown and self.shown[0]
-        before = self.marks
-        self.marks, now, gone = step(before, was, self.law)
+        before = borne(self.marks, self.law)
+        self._follow()
+        self.marks, now, gone = step(self.marks, was, self.law)
         fire = self.system("reactions")
         for c in now - was:
             fire.add_prop(*c, "wet")
@@ -1195,6 +1196,8 @@ class Relit(Game):
         if not gone:
             return
         self.last = {c: (before[c][0], 1, 99) for c in gone if c in before}
+        for t in TOYS:
+            t.blown(self, gone)
         self.steam.update({c: STEAM for c, g in gone.items() if g[3]})
         self.fx.append(dict(t="boom", tiles=[[*c, *g] for c, g in sorted(gone.items())]))
         if self.boons["desk"]:
@@ -1240,6 +1243,25 @@ class Relit(Game):
             self.sparks = min(self.most(), self.sparks + (2 if slipped and self.country() == "archive" else 1))
             self.fx.append(dict(t="spark", b=tag(p)))
         self.signed = {c: a for c, a in self.signed.items() if c in self.marks}
+
+    def _follow(self):
+        """What stands about has moved the marks: whose they are goes with them."""
+        if to := getattr(self.law, "stones", ()) and {c: sent(c, m, self.law)[0] for c, m in self.marks.items()}:
+            self.signed = {to.get(c, c): a for c, a in self.signed.items()}
+            for a in self.actors:
+                if getattr(a, "wind", None):
+                    a.wind = [to.get(c, c) for c in a.wind]
+
+    def whose(self, n) -> dict:
+        """{tile: whose mark goes off there}, `n` turns from now."""
+        out = {}
+        for c, a in self.signed.items():
+            m = self.marks.get(c)
+            for _ in range(n if m and getattr(self.law, "stones", ()) else 0):
+                c, m = sent(c, m, self.law)
+                m = m[0], m[1] - 1, m[2]
+            out[c] = a
+        return out
 
     def _slip(self, by, was):
         n = self.boons
@@ -1312,6 +1334,8 @@ class Relit(Game):
         here = self.country()                      # and the place you are in
         law = Law(fire=n["stove"] + (here == "foundry"), cold=n["hourglass"] + (here == "spire"),
                   splash=n["paints"] + (here == "garden"), kinds=n["assembler"] + (here == "observatory"))
+        for t in TOYS:
+            law = t.law(self, law)
         if law != self.law:
             self.law = law
             if not self.fair():

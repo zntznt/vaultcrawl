@@ -1,0 +1,47 @@
+"""What was made apart, used together: the floor still says what will happen, and everything offered works."""
+import json
+import random
+
+from tests.test_relight import add, arena, play  # noqa: F401
+from web.marks import FIRE, Floor, Stone, Bent, forecast, step
+
+
+def test_a_ward_throws_fire_into_grass_and_it_walks_on():
+    ward = Stone((5, 5), "Ward", 3, frozenset({(4, 5), (6, 5)}), {(4, 5): (6, 5)})
+    law, wet = Bent(0, 0, 0, 0, (ward,)), Floor(set(), {}, frozenset({(6, 5), (7, 5), (8, 5)}))
+    marks = {(4, 5): ((6, 0, 0, 0, 0, 0), 1, 0)}
+    ahead = forecast(marks, wet, law)
+    assert [sorted(g) for g in ahead] == [[(6, 5)], [(7, 5)], [(8, 5)]] and ahead[0][6, 5][0] == 12
+    marks, wet, gone = step(marks, wet, law)
+    assert gone == ahead[0] and (6, 5) not in wet.grass
+
+
+def test_everything_at_once_keeps_its_word(play):  # noqa: F811
+    """Long walks that take whatever the page offers. Whatever it offers does something, and on every turn that is only waited out,
+    what the floor said would go off is what goes off, for exactly that much."""
+    used, blasts = set(), 0
+    for seed in range(5):
+        s, rng = play("world_v2"), random.Random(seed)
+        for _ in range(220):
+            g = s.game
+            if not g.alive or g.won:
+                break
+            g.player.hp = g.player.max_hp
+            st = json.loads(json.dumps(s.state()))
+            offers = [c for c in st["can"] if c[1] == "use"]
+            if g.marks and rng.random() < .5:
+                said = {c: v[0] for c, v in g.ahead()[0].items()}
+                s.act("wait", None)
+                boom = next((f for f in g.fx if f["t"] == "boom"), dict(tiles=[]))
+                assert {(x, y): n for x, y, n, *_ in boom["tiles"]} == said, (seed, g.turn)
+                blasts += bool(said)
+                continue
+            o = rng.choice(offers) if offers and rng.random() < .7 else rng.choice(st["can"]) if st["can"] else [".", "wait", None, "", False]
+            turn, said = g.turn, len(g.messages)
+            r = s.act(o[1], o[2])
+            if r and r.get("menu"):
+                s.act(r["menu"]["do"], -1)
+            if o[1] == "use":
+                used.add(o[2][0])
+                assert g.turn > turn or len(g.messages) > said, o
+    assert blasts > 20 and used >= {"ground", "sigils"}, (blasts, used)

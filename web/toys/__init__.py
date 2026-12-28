@@ -74,6 +74,14 @@ class Toy:
         """How much of a wound of `n` you would feel. Asked beforehand as well, so it must change nothing."""
         return n
 
+    def law(self, g, law):
+        """The law of the ground (`Law` in web/marks.py), as this bends it. Asked at the end of every turn; if you change something in the
+        middle of one, call `g._legislate()`. Everything that looks ahead goes by it, so what the page shows is what happens."""
+        return law
+
+    def blown(self, g, gone: dict):
+        """This has just gone off: {tile: (damage, elements, link of the chain, is it steam)}."""
+
     def show(self, g, known: set):
         """What the page needs to draw it: plain lists and dicts, only of tiles you have seen. None for nothing."""
         return None
