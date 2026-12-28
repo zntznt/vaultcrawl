@@ -541,7 +541,7 @@ class Relit(Game):
         left, damp, _ = step(self.marks, self.wet(), self.law)
         laid = self._fit(left, damp, me, self._seeds(seeds), {*stand.values()})
         was, now = ((forecast(m, damp, self.law) or [{}])[0] for m in (left, left if laid is None else laid))
-        gain = sum(self.feels(a, now.get(stand[id(a)], (0,))[0], wait=1) - self.feels(a, was.get((a.x, a.y), (0,))[0], wait=1) for a in foes if self.hostile(self.player, a))
+        gain = sum(self.feels(a, now.get(stand[id(a)], (0,))[0], wait=1, at=stand[id(a)]) - self.feels(a, was.get((a.x, a.y), (0,))[0], wait=1) for a in foes if self.hostile(self.player, a))
         return dict(lit=lit, seeds=seeds, stand=stand, me=me, froze=froze, gain=max(0, gain), moved=sum(stand[id(a)] != (a.x, a.y) for a in foes))
 
     def _lands(self, at, full) -> bool:
@@ -682,7 +682,7 @@ class Relit(Game):
         due = lambda t: now.get(t, (0,))[0]
         if to := self.thrown(foe, dx, dy):
             spikes = 4 * (self.system("structures").traps.get(to) == "spike")
-            return dict(kind="along", foe=foe, to=to, spikes=spikes, hurt=due(to) + spikes, gain=self.feels(foe, due(to) + spikes) - self.feels(foe, due(c)))
+            return dict(kind="along", foe=foe, to=to, spikes=spikes, hurt=due(to) + spikes, gain=self.feels(foe, due(to) + spikes, at=to) - self.feels(foe, due(c)))
         n = (c[0] + dx, c[1] + dy)
         if n in self.rigs and not self.rigs[n][1] and (w := self.tipped(n, (-dx, -dy))) and w["way"] and not w["me"]:
             base = sum(self.feels(a, due((a.x, a.y))) for a in self.actors if a.allegiance == "monster")
@@ -711,7 +711,7 @@ class Relit(Game):
             if not self.hostile(p, foe) or foe.is_boss or getattr(foe, "kind", "") == "warden" or getattr(foe, "dug", 0) or me in self._town_tiles:
                 return None
             full = {(a.x, a.y) for a in self.actors if a is not foe} | {me}
-            more = dict(hurt=due(me), gain=self.feels(foe, due(me)) - self.feels(foe, due(c)))
+            more = dict(hurt=due(me), gain=self.feels(foe, due(me), at=me) - self.feels(foe, due(c)))
         if ahead and not survivable(to, ahead[1:], lambda t: self.level.walkable(*t) and t not in full):
             return None
         return dict(kind="pull", foe=foe, to=me, me=self.born(due(to)) if due(to) else 0, **more)
@@ -759,7 +759,7 @@ class Relit(Game):
             return None
         ahead, foes = forecast(marks, self.wet(), self.law), [a for a in self.actors if a.allegiance == "monster"]
         now, full = ahead[0] if ahead else {}, set(stand.values())
-        return dict(put=marks, stand=stand, ahead=ahead, at=me, hurt=sum(self.feels(a, now.get(stand[id(a)], (0,))[0]) for a in foes),
+        return dict(put=marks, stand=stand, ahead=ahead, at=me, hurt=sum(self.feels(a, now.get(stand[id(a)], (0,))[0], at=stand[id(a)]) for a in foes),
                     me=now.get(me, (0,))[0], way=survivable(me, ahead[1:], lambda t: free(t) and t not in full))
 
     def work(self, c, way) -> bool:
@@ -977,9 +977,12 @@ class Relit(Game):
         """How much of a wound this one would feel: in what is left of this turn, or `wait` turns after it."""
         return t.takes(self, a, n, how, wait) if (t := self.trade(a)) and n > 0 else n
 
-    def feels(self, a, n, how="blast", wait=0) -> int:
-        """The same, and never more than the life it has: what every promise on the page counts with."""
-        return min(a.hp, self.takes(a, n, how, wait))
+    def feels(self, a, n, how="blast", wait=0, at=None) -> int:
+        """The same, and never more than the life it has: what every promise on the page counts with. `at`: if it stood there."""
+        was, (a.x, a.y) = (a.x, a.y), at or (a.x, a.y)
+        n = min(a.hp, self.takes(a, n, how, wait))
+        a.x, a.y = was
+        return n
 
     def _guard(self, lord, n):
         """Higher rooms do not hold alone: loose lines of the notes this one links to."""
@@ -1811,7 +1814,7 @@ class Relit(Game):
                 return None
             ahead = forecast(marks, self.wet(), self.law)
         now, full = ahead[0] if ahead else {}, {(a.x, a.y) for a in self.actors} - {at} | ({me} if at != me else set())
-        return dict(ahead=ahead, at=at, hurt=sum(self.feels(a, now.get(c, (0,))[0]) for c, a in stand.items()),
+        return dict(ahead=ahead, at=at, hurt=sum(self.feels(a, now.get(c, (0,))[0], at=c) for c, a in stand.items()),
                     me=now.get(at, (0,))[0], way=survivable(at, ahead[1:], lambda c: self.level.walkable(*c) and c not in full))
 
     def in_reach(self, way=None) -> list:
