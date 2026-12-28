@@ -51,6 +51,6 @@ let asked = null, when = -1;
 HANDS.splice(HANDS.length - 1, 0, { id: "sigil", key: "S", name: "Set down", tip: "Set a sigil down beside you. It changes the marks two squares round it, whoever laid them. Press S again for the next one you carry.",
   on: () => data().ways.length, hot: () => data().ways.some(w => w[4]), no: "You carry none, or there is no room beside you.",
   go() { const kinds = [...new Set(data().ways.map(w => w[0]))]; run = null; if (!kinds.length) return refuse("sigil", "You carry no sigil, or there is no room beside you. They lie about in dark rooms, and a fabricator makes them."); asked = when === st.turn && kinds.includes(asked) ? kinds[(kinds.indexOf(asked) + 1) % kinds.length] : (data().ways.find(w => w[4]) || data().ways[0])[0]; when = st.turn; const kind = asked;
-    point(`Set the ${kind} down where?${kinds.length > 1 ? " S for the next." : ""}`, d => send("use", ["sigils", [kind, d]]), Object.fromEntries(data().ways.filter(w => w[0] === kind).map(([, d, at, say, hot, bad, marks]) => [d, { at, say, hot, bad, marks }]))); } });
+    point(`Set the ${kind} down where?${kinds.length > 1 ? " S for the next." : ""}`, d => send("use", ["sigils", [kind, d]]), Object.fromEntries(data().ways.filter(w => w[0] === kind).map(([, d, at, say, hot, bad, marks]) => [d, { at, say: say || "nothing yet", hot, bad, marks }]))); } });
 PICT.sigil = ["............", "...######...", "..#......#..", "..#.####.#..", "..#.#..#.#..", "..#.####.#..", "..#......#..", "...######...", ".....##.....", ".....##.....", "..########..", ".##########."];
 }
