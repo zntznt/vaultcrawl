@@ -6,7 +6,8 @@ through the rest, counted from the ground as it will then lie. So what the page 
 """
 from __future__ import annotations
 
-from web.marks import ELEMENTS, beside, moved
+from web.figures import CLOCK
+from web.marks import ELEMENTS, beside, moved, survivable
 from web.toys import Toy
 
 FAR = 4                               # how many tiles away you can set one down, if you can see the tile
@@ -16,7 +17,7 @@ START = 3                             # matter you set out with, so that there i
 # what it is called, its price, the rooms lit before you know it, and what it does
 MAKES = {"double": ("Paper double", 2, 0, f"Whoever is after you goes for it instead, and its marks land there. It lasts {STAYS} turns, or until something goes off on it."),
          "cup": ("Paper cup", 2, 0, "Takes the mark off one tile. Next turn it is a crystal of that element, to shove, throw or carry."),
-         "string": ("Drawstring", 3, 2, "Draws the marks on the four tiles beside a tile together onto it, where they add up."),
+         "string": ("Drawstring", 4, 2, "Draws the marks on the four tiles beside a tile together onto it, where they add up."),
          "weight": ("Paperweight", 2, 4, f"The marks on a tile and all round it wait {HOLD} turns longer. Whoever laid them stays open until they go off."),
          "stitch": ("Stitch", 3, 6, f"Sews the tile you stand on to a creature's. What goes off at one end goes off at both, once, within {STAYS} turns.")}
 
@@ -97,20 +98,21 @@ class Brews(Toy):
     def would(self, g, kind, c, ahead=None) -> dict | None:
         """What changes, and what that does. None if it would do nothing, hurt you or trap you. `ahead` is `g.ahead()`, if you have it."""
         me, foes = (g.player.x, g.player.y), {(a.x, a.y): a for a in g.actors if a.allegiance == "monster"}
-        was, first = (g.marks, g.law), ((g.ahead() if ahead is None else ahead) or [{}])[0]
+        ahead = g.ahead() if ahead is None else ahead
+        was, first = (g.marks, g.law), (ahead or [{}])[0]
         new = getattr(self, f"_{kind}_at")(g, c, me, foes, first)
         if new is None:
             return None
         g.marks, g.law = new.get("marks", g.marks), g.law._replace(sewn=((me, c),)) if kind == "stitch" else g.law
-        try:
-            then, clear = g.ahead(), g.haven(me)
-        finally:
-            g.marks, g.law = was
-        if not clear:
+        then = g.ahead() if (g.marks, g.law) != was else ahead
+        g.marks, g.law = was
+        full = {(a.x, a.y) for a in g.actors}
+        if then and then[0].get(me, (0,))[0] or not survivable(me, then[1:], lambda t: g.level.walkable(*t) and t not in full):
             return None
         hurt = lambda gone: sum(g.feels(a, gone.get(t, (0,))[0]) for t, a in foes.items())
         due = next(((n, gone[c][0]) for n, gone in enumerate(then) if gone.get(c, (0,))[0]), None) if c in foes else None
-        return dict(new, gain=hurt((then or [{}])[0]) - hurt(first), saves=first.get(me, (0,))[0] > 0, due=due, foe=foes.get(c))
+        more = g.feels(foes[c], due[1], wait=due[0]) - max((g.feels(foes[c], gone.get(c, (0,))[0]) for gone in ahead), default=0) if due and due[0] else 0
+        return dict(new, gain=hurt((then or [{}])[0]) - hurt(first), more=more, saves=first.get(me, (0,))[0] > 0, due=due, foe=foes.get(c))
 
     def _double_at(self, g, c, me, foes, first):
         if c == me or self._double(g) or first.get(c, (0,))[0]:
@@ -128,10 +130,10 @@ class Brews(Toy):
 
     def _string_at(self, g, c, me, foes, first):
         pulled = [t for t in beside(c) if t in g.marks]
-        return dict(marks=moved(g.marks, lambda t: c if t in pulled else t), pulled=pulled) if c != me and len(pulled) > (c not in foes) else None
+        return dict(marks=moved(g.marks, lambda t: c if t in pulled else t), pulled=pulled) if pulled and c != me and (c in foes or me in pulled) else None
 
     def _weight_at(self, g, c, me, foes, first):
-        held = sorted(t for t in g.marks if gap(t, c) < 2)
+        held = {t: 1 for t in sorted(g.marks) if gap(t, c) < 2}
         return dict(marks={t: (v, fuse + HOLD * (t in held), waited) for t, (v, fuse, waited) in g.marks.items()}, held=held) if held else None
 
     def _stitch_at(self, g, c, me, foes, first):
@@ -149,7 +151,7 @@ class Brews(Toy):
         if kind == "cup":
             return f"catch the {ELEMENTS[w['holds']]}{clear}. Next turn it is a crystal"
         if kind == "string":
-            return f"draw {len(w['pulled'])} mark{'s' * (len(w['pulled']) > 1)} together" + (f" under {short(w['foe'])}: {due}" if due else "") + clear
+            return f"draw {len(w['pulled'])} mark{'s' * (len(w['pulled']) > 1)} " + (f"under {short(w['foe'])}" + f": {due}" * bool(due) if w["foe"] else "onto one tile") + clear
         if kind == "weight":
             return f"{len(w['held'])} mark{'s wait' if len(w['held']) > 1 else ' waits'} {HOLD} turns longer{clear}"
         return f"sew your tile to {short(w['foe'])}'s: " + (due or "what goes off here hits it too")
@@ -157,21 +159,22 @@ class Brews(Toy):
     def options(self, g) -> list:
         """Everything you could make now, and where, the best first: [kind, x, y, words, is it pressing, how good]."""
         have, out, ahead = g.system("salvage").inventory(g).total(), [], g.ahead()
-        up = [a for a in g.actors if a.allegiance == "monster" and getattr(a, "awake", False)]
+        up, me = [a for a in g.actors if a.allegiance == "monster" and getattr(a, "awake", False)], (g.player.x, g.player.y)
+        # a step off your tile is free: staying is worth paying for if there is no such step, or somebody beside you to strike
+        stay = bool(ahead) and ahead[0].get(me, (0,))[0] > 0 and (any(gap((a.x, a.y), me) == 1 for a in up) or not any(g.haven((me[0] + i, me[1] + j)) for i, j in CLOCK))
         for kind, (_, price, need, _) in MAKES.items():
             if g.relit < need or have < price or not (up if kind in ("double", "stitch") else g.marks):
                 continue
-            for c in self.tiles(g, kind):
+            near = sorted(self.tiles(g, kind), key=lambda c: (g.actor_at(*c) is None, gap(c, me)))
+            for c in near[:81 if len(g.marks) < 40 else 16]:       # with the whole floor marked, only what is close and who is there
                 if w := self.would(g, kind, c, ahead):
-                    out.append([kind, *c, self.words(kind, w), w["gain"] > 0 or w["saves"], self._good(g, kind, c, w, up)])
+                    out.append([kind, *c, self.words(kind, w), w["gain"] > 0 or w["saves"] and stay, self._good(g, kind, c, w, up, stay)])
         return sorted(out, key=lambda o: (-o[5], o[2], o[1], o[0]))
 
-    def _good(self, g, kind, c, w, up) -> float:
+    def _good(self, g, kind, c, w, up, stay) -> float:
         """What to put first. It only sorts, and promises nothing."""
         me = g.player.x, g.player.y
-        good = w["gain"] + 6 * w["saves"] - .1 * gap(c, me) - MAKES[kind][1]
-        if w["due"] and w["due"][0]:
-            good += .7 * g.feels(w["foe"], w["due"][1], wait=w["due"][0])
+        good = w["gain"] + .7 * w["more"] + (6 + (kind == "weight")) * (w["saves"] and stay) - .1 * gap(c, me) - MAKES[kind][1]
         if kind == "double":                       # best where the next attack lands on somebody else, and not on you
             at = self.at(g)
             at[c] = ["double", STAYS]
@@ -179,8 +182,6 @@ class Brews(Toy):
                 drawn = {} if a.is_boss or a.open > 0 or a.wind else g._drawn(a, a.score[0][0])
                 good += 3 * bool(drawn) - 5 * (me in drawn) + sum(4 for o in up if o is not a and (o.x, o.y) in drawn)
             del at[c]
-        if kind == "weight":                       # time to strike in
-            good += 3 * any(gap((a.x, a.y), me) == 1 for a in up) + .1 * len(w["held"])
         return good
 
     # ---------------------------------------------------------------- the page, and your hand
@@ -220,8 +221,7 @@ class Brews(Toy):
     def show(self, g, known):
         at = self.at(g)
         return dict(makes=[[k, name, price, line, max(0, need - g.relit)] for k, (name, price, need, line) in MAKES.items()], ways=[o[:5] for o in self.options(g)],
-                    lies=[[*c, *v] for c, v in sorted((c, v) for c, v in at.items() if isinstance(c, tuple)) if c in known],
-                    stitch=at.get("stitch"))
+                    double=next(([*c, at[c][1]] for c in [self._double(g)] if c in known), None), stitch=at.get("stitch"))
 
 
 TOYS = (Brews,)
