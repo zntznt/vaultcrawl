@@ -12,7 +12,7 @@ from web.toys import Toy
 from web.toys.ground import Ground
 
 WAYS = {"l": (1, 0), "h": (-1, 0), "j": (0, 1), "k": (0, -1), "y": (-1, -1), "u": (1, -1), "b": (-1, 1), "n": (1, 1)}
-SMALL, WIDE = 12, 100                                 # a room with fewer squares has none, one with more has two
+SMALL, WIDE = 12, 45                                  # a room with fewer squares has none, one with more has two
 MINDS = 3                                             # from this danger on one that stands beside you pushes you onto it
 LOAD = object()                                       # something loaded lies there, whatever it is
 gap = lambda a, b: max(abs(a[0] - b[0]), abs(a[1] - b[1]))
@@ -131,7 +131,7 @@ class Corners(Toy):
                 continue
             name, stays = a.name.split(" of ")[0], Ground._sits(g, a, 1)
             tail = lambda n: f"onto the corner: {n} next turn" + ("" if stays else " if it stays")
-            for j, e in WAYS.items() if Ground._sits(g, a, 2) and not getattr(a, "dug", 0) else ():     # stand on it yourself, and take it along next turn
+            for j, e in WAYS.items() if stays and not getattr(a, "dug", 0) else ():     # stand on it yourself, and take it along next turn
                 c, on = g.lap((g.player.x + e[0], g.player.y + e[1])), None
                 if c in have and gap(c, (a.x, a.y)) == 1 and g.haven(c):
                     on = c[0] * 2 - a.x, c[1] * 2 - a.y

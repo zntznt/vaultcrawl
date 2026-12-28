@@ -102,9 +102,10 @@ def test_you_set_it_off_too_and_can_always_step_off(cage):
 # ---------------------------------------------------------------- what came by itself: none of these is named in the rule
 def test_stand_on_it_yourself_and_pull_somebody_onto_what_you_saved(cage):
     g, a, (x, y), c = cage(at=3, fire=3, charge=3)
-    a.x, g.player.x = x + 1, x + 2
-    g.try_move(1, 0)                               # onto the corner: it is lit under you
-    a.x = x + 2                                    # and it has come after you
+    a.x, a.y, a.open, g.player.x = x + 2, y, 1, x + 2
+    g.player.y = y + 1                             # it stands beside the corner, and so do you: the page says how
+    assert [o[1:4] for o in offers(g) if "then pull" in o[3]] == [["move", "u", "Step onto the corner, then pull " + a.name.split(" of ")[0] + " onto it for 12"]]
+    g.try_move(1, -1)                              # onto the corner: it is lit under you
     w = g.heft(1, 0)
     assert w["kind"] == "pull" and w["gain"] == w["hurt"] == 12
     g.shove(1, 0)
