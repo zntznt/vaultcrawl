@@ -93,6 +93,10 @@ class Toy:
         """The tiles on which no creature can mark this element. Its attack is laid with holes there, or not at all if nothing is left."""
         return set()
 
+    def rests(self, g, c, element, own=None) -> str:
+        """What the page should add to words that would leave something loaded lying on this tile, brought from `own`. It must change nothing."""
+        return ""
+
     def over(self, g, a):
         """The attack of this creature has just gone off and it stands open (`a.open`). `a.blow` is the last shape, `a.goal` whom it was after."""
 
