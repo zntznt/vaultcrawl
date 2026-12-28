@@ -48,6 +48,9 @@ class Toy:
     def turn(self, g):
         """Once a turn, after the marks have gone off and before the creatures move. It cannot close your last way out."""
 
+    def settled(self, g):
+        """Once a turn, when the creatures have moved as well. Only to take note of where they are."""
+
     def act(self, g) -> bool:
         """You pressed `a` here. True if that did something; you must then have spent the turn."""
         return False

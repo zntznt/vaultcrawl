@@ -2012,6 +2012,8 @@ class Relit(Game):
         for t in TRADES.values():
             self._mind_the_way(t.world, self)
         super().enemies_act()
+        for toy in TOYS:
+            toy.settled(self)
         self._come_round()
         # one that was talked round, or burned, has let go of its room all the same
         if self._on_surface():

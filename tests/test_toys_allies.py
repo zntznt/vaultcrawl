@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from tests.test_relight import arena, lie, play  # noqa: F401
-from web.marks import CHARGE, FIRE, ICE, add
+from web.marks import CHARGE, FIRE, ICE, LIGHT, add
 from web.relight import LAND, SCRAP, Relit, gap
 from web.serve import DIRS, Session, tag
 from web.toys.allies import SENDS, TEMPERS, Allies
@@ -31,6 +31,7 @@ def pair(play, monkeypatch):  # noqa: F811
         g._arm(b, danger)
         a.name, a.x, a.y, a.temper, a.won, a.saw = "Friend of them", x + 2, y, temper, 0, []
         for o in (a, b):
+            o.spot, o.trace = (o.x, o.y), None
             o.awake, o.hp, o.max_hp, o.open, o.guarded = True, 100, 100, 99, True
         g.actors.append(b)
         g.holders.clear()                          # nobody's room lights, and no power gets in the way
@@ -47,21 +48,40 @@ def won(p):
     return p
 
 
+def attacks(p, at, by=None):
+    """This one's attack goes off on that square next turn."""
+    add(p.g.marks, at, p.a.score[0][1], 1, 1)
+    p.g.signed[at] = by or p.a
+
+
 def test_each_temper_is_won_by_what_it_says(pair):
-    for temper, turns in (("shy", 5), ("lonely", 7)):
-        p = pair(temper)
-        for n in range(turns - 1):
-            assert p.a.won == n and p.a.allegiance == "monster" and "still" in p.offers()
-            p.t.do(p.g, "still")
-        assert p.offers()["still"][4] and p.offers()["still"][3] == "Stand still by Friend: it is yours"
+    p = pair("shy")
+    for n, words in enumerate(("1 more and it is yours", "it is yours")):
+        assert p.a.won == n and "still" not in p.offers()
+        attacks(p, (p.x + 2, p.y + 1))
+        assert p.offers()["still"][3] == f"Stay right here as its attack goes off: {words}" and p.offers()["still"][4] == n
         p.t.do(p.g, "still")
-        assert p.a.allegiance == "companion" and p.g.ally is p.a
+    assert p.a.allegiance == "companion" and p.g.ally is p.a
+
+    p = pair("lonely")
+    p.g.wait()
+    for n in range(2):
+        was = p.a.x, p.a.y
+        p.a.x += 1 - 2 * n                         # it goes a step, and you go where it was
+        p.a.y += n
+        p.t.settled(p.g)
+        assert p.a.trace == was and p.a.won == n and p.t.show(p.g, {was, (p.a.x, p.a.y)})["woo"][0][5] == [*was]
+        p.t.do(p.g, "step")
+        assert (p.g.player.x, p.g.player.y) == was and p.a.trace is None
+    assert p.g.ally is p.a
 
     p = pair("proud")
+    attacks(p, (p.x + 2, p.y + 1))
     assert "still" not in p.offers()
     p.a.hp = p.g.might() + 1
     p.g.try_move(1, 0)
-    assert p.a.hp == 1 and not p.a.won             # a blow is not standing still
+    assert p.a.hp == 1 and not p.a.won             # a blow is not holding your ground
+    attacks(p, (p.x + 2, p.y + 1))
     p.t.do(p.g, "still")
     assert p.g.ally is p.a and p.a.hp == 1        # it comes with the life it has
 
@@ -76,15 +96,40 @@ def test_each_temper_is_won_by_what_it_says(pair):
 
     p = pair("curious")
     p.a.score = [("ripple", FIRE)]
-    for e, n in ((FIRE, 0), (ICE, 1), (ICE, 1), (CHARGE, 2)):       # its own colour is no news, and nor is the same one twice
+    for e, n in ((FIRE, 0), (ICE, 1), (ICE, 1), (CHARGE, 2), (LIGHT, 3)):       # its own colour is no news, and nor is the same one twice
         add(p.g.marks, (p.a.x, p.a.y + 1), e, 1, 1)
         p.g.wait()
         assert p.a.won == n
     assert p.g.ally is p.a
 
 
+def test_waiting_about_wins_nobody(pair):
+    """It is something you set out to do: not waiting, not being struck, and not what another one marked."""
+    for temper in TEMPERS:
+        p = pair(temper)
+        p.a.hp = 1
+        for _ in range(12):
+            p.g.wait()
+        assert p.a.won == 0 and p.a.allegiance == "monster", temper
+    p = pair("shy")
+    attacks(p, (p.g.player.x, p.g.player.y))
+    p.g.wait()
+    attacks(p, (p.x + 2, p.y + 1), by=p.b)
+    p.g.wait()
+    assert p.a.won == 0
+
+
+def test_whoever_yours_hits_stands_open(pair):
+    p = won(pair())
+    p.b.open, p.b.wind, p.b.commit = 0, [(p.x + 6, p.y)], 2
+    attacks(p, (p.b.x, p.b.y))
+    p.g.wait()
+    assert p.b.open == 2 and p.b.wind is None and any(f["t"] == "caught" and f["b"] == tag(p.b) for f in p.g.fx)
+
+
 def test_a_blow_and_it_starts_over(pair):
     p = pair("shy")
+    attacks(p, (p.x + 2, p.y + 1))
     p.g.wait()
     assert p.a.won == 1
     p.g.try_move(1, 0)
@@ -171,9 +216,10 @@ def test_they_go_for_whoever_is_nearer_and_it_falls_for_good(pair):
 
 def test_one_at_a_time(pair):
     p = won(pair())
-    p.b.temper, p.b.won, p.b.saw = "shy", 4, []
+    p.b.temper, p.b.won, p.b.saw = "shy", 1, []
     p.g.player.x = p.x + 4
     p.g.wait()
+    attacks(p, (p.x + 5, p.y + 1), by=p.b)
     assert p.offers()["still"][3].endswith("it is yours, in place of Friend")
     p.t.do(p.g, "still")
     assert p.g.ally is p.b and p.a not in p.g.actors
@@ -337,3 +383,12 @@ def test_whole_runs_that_take_every_offer_keep_every_promise(play, name):  # noq
         return out, s.game.turn, s.game.player.hp, s.game.relit
     first = run()
     assert first == run() and first[0]
+
+
+def test_it_keeps_to_its_own_notes(play):  # noqa: F811
+    """What this writes on a creature, no trademark writes there too: a Scribe has a square of its own to remember."""
+    from pathlib import Path
+    import re
+    mine = {"temper", "won", "saw", "spot", "trace"}
+    for f in (Path(__file__).parent.parent / "web" / "trades").glob("*.py"):
+        assert not mine & set(re.findall(r"\ba\.(\w+)", f.read_text("utf-8"))), f.name

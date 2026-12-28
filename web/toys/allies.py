@@ -4,7 +4,7 @@ Every creature that holds a room can be won, and what wins it is something you d
 the fewest links in its world is lonely, the one with the most is proud, and the others lie between. Its room lights as if you had felled it.
 Then it walks with you, through doors too, with the life it has left and the plain form of what its kind is known for. It attacks when you
 send it, and sending it takes your turn: its own figure is laid from where it stands, on whoever you are fighting, with the same warning and
-the same harm to anybody in it. Three times, and it goes its own way. A creature goes for whichever of you is nearer. One at a time.
+the same harm to anybody in it, and whoever it hits stands open to your next blow. Three times, and it goes its own way. A creature goes for whichever of you is nearer. One at a time.
 """
 from __future__ import annotations
 
@@ -16,16 +16,17 @@ from web.marks import ELEMENTS, step
 from web.toys import Toy
 
 #          fewest links first: how often at danger 1 to 5, and what it is
-TEMPERS = {"lonely": ((6, 7, 8, 9, 10), "Lonely: stand still within 2 steps of it"),
-           "shy": ((4, 5, 6, 7, 8), "Shy: stand still right beside it"),
-           "curious": ((2, 2, 2, 3, 3), "Curious: let something go off near it, in a colour it does not use"),
+TEMPERS = {"lonely": ((2, 2, 3, 3, 4), "Lonely: step onto the square it last left"),
+           "shy": ((2, 2, 3, 3, 4), "Shy: hold your square right beside it while its attack goes off, unhurt"),
+           "curious": ((3, 3, 3, 3, 4), "Curious: let something go off near it, in a colour it does not use"),
            "hungry": ((2, 2, 3, 3, 4), "Hungry: feed it a crystal or a piece of matter from right beside it"),
-           "proud": ((1,) * 5, "Proud: bring it down to its last blow, then stand still right beside it")}
+           "proud": ((1,) * 5, "Proud: bring it down to its last blow, then hold your square right beside it while its attack goes off, unhurt")}
 MIND = {"lonely", "shy", "hungry"}     # a blow, and with these you start over
 SENDS = 3                             # how often it attacks for you
 DASH = 3                              # how far it runs to where it can reach them
+FORCE = 3                             # how many times harder it hits for you than it hit you
+OPENS = 2                             # and for how many turns whoever its attack hits stands open to you
 SHOWN = 3                             # how near something must go off to be shown to it
-BUSY = {"shove", "throw", "rig", "art", "build"}     # what is not standing still
 
 
 def near(g, a, c) -> int:
@@ -35,6 +36,11 @@ def near(g, a, c) -> int:
 def tag(a) -> int:
     from web.relight import tag            # it is what loads this file
     return tag(a)
+
+
+def every():
+    from web.toys import TOYS             # and this one is in it
+    return TOYS
 
 
 def need(a) -> int:
@@ -53,7 +59,7 @@ class Allies(Toy):
         foes = sorted((a for a in g.actors if a.allegiance == "monster" and not a.is_boss and not getattr(a, "small", False)),
                       key=lambda a: (links(a), crc32(str(a.source).encode()), a.x, a.y))
         for i, a in enumerate(foes):
-            a.temper, a.won, a.saw = [*TEMPERS][i * 5 // len(foes)], 0, []
+            a.temper, a.won, a.saw, a.spot, a.trace = [*TEMPERS][i * 5 // len(foes)], 0, [], (a.x, a.y), None
 
     # ---------------------------------------------------------------- who is who
     @staticmethod
@@ -87,30 +93,44 @@ class Allies(Toy):
         self.keep_up(g)
         at, me = self.at(g), (g.player.x, g.player.y)
         new = g.fx[at["n"]:] if at.get("fx") is g.fx else g.fx[:]
-        still = at.get("me", me) == me and not any(f["t"] in BUSY and "by" not in f for f in new)      # a creature can throw as well
+        moved = at.get("me", me) != me
         at.update(fx=g.fx, n=len(g.fx), me=me)
         struck = {f["b"] for f in new if f["t"] == "hit" and f["a"] == tag(g.player)}
         gone = [t for f in new if f["t"] == "boom" for t in f["tiles"]]
         whose = getattr(g, "went", {}) if gone else {}      # what a creature marked is not your doing, nor what ran on from it
-        theirs = {e for by in whose.values() for _, e in by.score}
+        unhurt = not any(t[2] and (t[0], t[1]) == me for t in gone)
+        if (ally := self.ally(g)):                 # whoever its attack hits is yours to strike
+            hit = {(t[0], t[1]) for t in gone if t[2] and whose.get((t[0], t[1])) is ally}
+            for a in [a for a in g.actors if (a.x, a.y) in hit and a.allegiance == "monster" and a.hp > 0 and not getattr(a, "down", 0) and hasattr(a, "open")]:
+                a.wind, a.commit, a.tying, a.open = None, 0, False, max(a.open, OPENS + 1)      # this turn does not count
+                g.fx.append(dict(t="caught", b=tag(a), at=[a.x, a.y]))
         for a in [a for a in g.actors if a.allegiance == "monster" and getattr(a, "temper", "") and a.awake and a.hp > 0 and not getattr(a, "down", 0)]:
             if tag(a) in struck:
                 a.won = 0 if a.temper in MIND else a.won
-            elif still and self.stands(g, a):
+            elif a.temper == "lonely" and moved and me == a.trace:
+                a.trace = None
+                self.warm(g, a)
+            elif unhurt and not moved and self.stands(g, a) and any(by is a for by in whose.values()):
                 self.warm(g, a)
             if a.temper == "curious":
                 for x, y, _, has, link, *_ in gone:
                     for e in range(6):
-                        if has >> e & 1 and (x, y) not in whose and not (link and e in theirs) and self.strange(a, e) and near(g, a, (x, y)) <= SHOWN:
+                        if has >> e & 1 and (x, y) not in whose and not (link and whose) and self.strange(a, e) and near(g, a, (x, y)) <= SHOWN:
                             a.saw.append(e)
                             self.warm(g, a)
             if a.won >= need(a):
                 self.join(g, a)
+        self.settled(g)                            # you may have moved one yourself
+
+    def settled(self, g):
+        """Where each of them was before it was where it is."""
+        for a in g.actors:
+            if getattr(a, "temper", "") and (a.x, a.y) != a.spot:
+                a.trace, a.spot = a.spot if a.spot != (g.player.x, g.player.y) else None, (a.x, a.y)
 
     def stands(self, g, a) -> bool:
-        """Would standing still here count with this one?"""
-        d = near(g, a, (g.player.x, g.player.y))
-        return d <= 2 if a.temper == "lonely" else d == 1 and (a.temper == "shy" or a.temper == "proud" and g.takes(a, g.might(), "blow") >= a.hp)
+        """Are you where this one wants you when its attack goes off?"""
+        return near(g, a, (g.player.x, g.player.y)) == 1 and (a.temper == "shy" or a.temper == "proud" and g.takes(a, g.might(), "blow") >= a.hp)
 
     @staticmethod
     def strange(a, e) -> bool:
@@ -127,7 +147,7 @@ class Allies(Toy):
         g._sweep(self.own(g, a))                   # what it had marked goes out
         a.allegiance, a.wind, a.commit, a.open, a.tying, a.calling, a._staggered = "companion", None, 0, 0, False, 0, 0
         a._home, a.post, a.danger, a.sends, g.ally = None, None, min(a.danger, 2), SENDS, a
-        a.life, a.atk = a.hp, a.atk * 2            # three times only, so each has to be worth your turn
+        a.life, a.atk = a.hp, a.atk * FORCE        # three times only, so each has to be worth your turn
         g.fx.append(dict(t="ally", what="joins", b=tag(a), at=[a.x, a.y]))
         if a.source:
             g.system("knowledge")._reveal(g, a.source)      # and it tells you of itself
@@ -251,7 +271,7 @@ class Allies(Toy):
             self.lay(g, a, 0, len(a.score) + 1)
             a.commit = len(a.score) + 1
             g.pass_turn()
-        return "send", f"Send {short(a)} at {who}: {does} under it {f'in {when} turn' + 's' * (when > 1) if when else 'now'}, if it stays", \
+        return "send", f"Send {short(a)} at {who}: {does} under it {f'in {when} turn' + 's' * (when > 1) if when else 'now'}, if it stays, and then it is open", \
             bool(foe.wind) or foe.open >= when or getattr(foe, "_staggered", 0) > 0, go
 
     @staticmethod
@@ -313,8 +333,11 @@ class Allies(Toy):
                 continue
             left = need(a) - a.won - 1
             then = f"{left} more and it is yours" if left > 0 else "it is yours" + old
-            if self.stands(g, a):
-                return "still", f"Stand still by {short(a)}: {then}", left < 1, g.pass_turn
+            if self.stands(g, a) and any(g.signed.get(c) is a for c in now):
+                return "still", f"Stay right here as its attack goes off: {then}", left < 1, g.pass_turn
+            if a.temper == "lonely" and a.trace and near(g, p, a.trace) == 1 and a.trace not in {*g.steps, *g._gates, *g.rigs} and g.haven(a.trace) \
+                    and not any(a.trace in t.solid(g) for t in every()) and g.glide(a.trace, way := g.off((p.x, p.y), a.trace)) == a.trace:
+                return "step", f"Step where {short(a)} just stood: {then}", left < 1, lambda: g.try_move(*way)
             bag = g.system("salvage").inventory(g)
             if a.temper == "hungry" and near(g, a, (p.x, p.y)) == 1 and (g.held is not None or bag.total()):
                 def feed(a=a, held=g.held):
@@ -345,7 +368,7 @@ class Allies(Toy):
     def show(self, g, known):
         """Who can be won, how, and how far you are; who is yours; and who is going for it."""
         a = self.ally(g)
-        woo = [[tag(o), TEMPERS[o.temper][1] + (". Strike it and it starts over" if o.temper in MIND else ""), o.won, need(o), o.temper]
+        woo = [[tag(o), TEMPERS[o.temper][1] + (". Strike it and it starts over" if o.temper in MIND else ""), o.won, need(o), o.temper, list(o.trace) if o.temper == "lonely" and o.trace in known else None]
                for o in g.actors if o.allegiance == "monster" and getattr(o, "temper", "") and o.awake and (o.x, o.y) in known]
         mine = [tag(a), a.sends, SENDS, self.gives(g, a), [tag(o) for o in g.actors if o.allegiance == "monster" and self.aims(g, o)]] if a else None
         return dict(woo=woo, mine=mine) if woo or mine else None
