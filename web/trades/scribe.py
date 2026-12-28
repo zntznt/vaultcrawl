@@ -55,7 +55,7 @@ class Scribe(Trade):
             elif f["t"] == "hit" and not f["a"] and f["n"]:
                 struck.add(f["b"])
         at.update(me=me, turn=g.turn, fx=g.fx, n=len(g.fx))
-        step = me != was and not g.phased and max(map(abs, g.off(was, me))) == 1
+        step = me != was and not g.phased and bool(g.slid or max(map(abs, g.off(was, me))) == 1)
         for a in [a for a in g.actors if g.trade(a) is self]:
             if not a.awake or not g.hostile(a, g.player):
                 self._blank(a)

@@ -170,8 +170,10 @@ def test_two_houses_at_odds_go_for_each_other_and_the_room_is_yours(hunt):
     g.player.x = x                                 # they are nearer to each other than to you
     g.wait()
     assert b.awake and g.prey(a) == spot(b) and g.prey(b) == spot(a)
-    for _ in range(40):
-        g.wait()
+    for _ in range(40):                            # what they do to each other can splash as far as you: step aside then
+        me = spot(g.player)
+        way = next((w for w in ((0, 0), (0, 1), (0, -1), (-1, 0), (1, 0)) if g.haven((me[0] + w[0], me[1] + w[1]))), (0, 0))
+        g.try_move(*way) if way != (0, 0) else g.wait()
         if note in g.lit:
             break
     assert note in g.lit and a.hp < 200 and g.player.hp == g.player.max_hp and not g.hunt["hurts"]["faction_nobody"]
