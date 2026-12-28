@@ -41,9 +41,16 @@ def test_it_flies_as_far_as_you_ran_and_not_without_a_run(ran):
         hp = a.hp
         g.try_move(1, 0)
         assert (a.x, a.y) == (x + 2 + far, y) and a.hp == hp - g.might() and g.run == 0
-    g, a, (x, y) = ran(3)
-    g.heading = (0, 1)                             # you turned on the last step
-    assert g.flies(a) is None
+
+
+def test_steps_in_a_row_count_whichever_way_and_anything_else_loses_them(ran):
+    g, a, (x, y) = ran(0)
+    a.x = x + 5
+    for way, n in (((1, 0), 1), ((0, 1), 2), ((1, 0), 3), ((0, -1), 4)):
+        g.try_move(*way)
+        assert g.run == n and len(g.trail) and g.trail[-1] == (g.player.x, g.player.y)
+    g.pass_turn()
+    assert g.run == 0
 
 
 def test_what_stops_it_decides(ran):
@@ -124,7 +131,7 @@ def test_whole_runs_keep_what_the_blow_was_said_to_do(play, name):  # noqa: F811
             g.player.hp = g.player.max_hp
             if st["run"][2]:
                 tag, _, to, _, _ = st["run"][2][0]
-                k = next(k for k, d in DIRS.items() if d == tuple(st["run"][1]))
+                k = next(k for k, d in DIRS.items() if (a := s.game.actor_at(g.player.x + d[0], g.player.y + d[1])) and a._tag == tag)
                 s.act("move", k)
                 f = next((f for f in g.fx if f["t"] == "fly"), None)
                 if f:

@@ -79,7 +79,7 @@ BOONS = {
     "gramophone": ("Rhythm", "a blow straight after a step leaves light {n} under what it hits", 2),
     "drawers": ("Right tool", "a blow on an open foe lays {n} of an element its tile is missing", 3),
     "paints": ("First coat", "your first blow on each foe leaves acid {n} under it, and acid splashes {k} further", 3),
-    "railway": ("Momentum", "three steps in a straight line, and the next blow lays a road of fire {n} through the foe", 3),
+    "railway": ("Momentum", "three steps in a row, and the next blow lays a road of fire {n} through the foe", 3),
     "mast": ("Reception", "a blow on a foe that has not noticed you lays charge {n} all round it", 3),
     "wartable": ("Flanking", "a blow on a foe that is winding up drags {n} of its own marks under it", 1),
     # when you slip a blow, or do not
@@ -819,10 +819,10 @@ class Relit(Game):
         return dict(to=at, far=far, stop="", at=at)
 
     def runs(self, foe) -> int:
-        """How far a blow would send this one: as many squares as you have run at it in a straight line, from two on."""
-        way = octant(*self.off((self.player.x, self.player.y), (foe.x, foe.y)))
+        """How far a blow would send this one: as many squares as you have taken steps in a row, from two on, whichever way they went.
+        (Only straight ones: that came about in one fight of eight, look/mech/run_vary.py.)"""
         still = foe.is_boss or getattr(foe, "kind", "") == "warden" or getattr(foe, "braced", False)
-        return min(self.run, FLY) if self.run > 1 and self.heading == way and not still else 0
+        return min(self.run, FLY) if self.run > 1 and not still else 0
 
     def flies(self, foe) -> dict | None:
         """What the run behind your next blow would add to it: `flight`, and the harm where it ends."""
@@ -2043,7 +2043,7 @@ class Relit(Game):
             self.fx.append(dict(t="ride", how="ice", path=[[*was], [*to], [*end]], me=True, to=[*end]))
         out = super().try_move(dx, dy)
         if (self.player.x, self.player.y) != was:
-            self.run = self.run + 1 if self.heading == (dx, dy) else 1
+            self.run += 1
             self.heading, self.stepped = (dx, dy), True
             if self.alive and (self.player.x, self.player.y) in self.ways:
                 self._go(self._gates[self.player.x, self.player.y])
@@ -2073,6 +2073,8 @@ class Relit(Game):
         self._eyes = know._visible(self, p.x, p.y, know._sight(self))
         if not self.trail or self.trail[-1] != (p.x, p.y):
             self.trail.append((p.x, p.y))
+        else:                                      # whatever you did, it was no step
+            self.run = 0
         self._tick()
         for rig in self.rigs.values():
             rig[1] = max(0, rig[1] - 1)

@@ -594,11 +594,11 @@ class Session:
         return sorted(out, key=lambda s: -s[2])
 
     def run(self) -> list:
-        """The straight steps behind you: how many, which way, and where your next blow would send whom: [who, from, to, into, what stops it]."""
+        """The steps in a row behind you: how many, over which squares, and where your next blow would send whom: [who, from, to, into, what stops it]."""
         g, p = self.game, self.game.player
         near = (a for i, j in DIRS.values() if (a := g.actor_at(p.x + i, p.y + j)) is not None and g.hostile(p, a) and hasattr(a, "awake"))
         fly = [[tag(a), [a.x, a.y], [*w["to"]], [*w["at"]], w["stop"]] for a in near if (w := g.flies(a))]
-        return [g.run, [*(g.heading or (0, 0))], fly]
+        return [g.run, [[*c] for c in [*g.trail][-min(g.run, 4) - 1:]] if g.run else [], fly]
 
     def tale(self, w) -> str:
         """What a burst would do, in as few words as will say it."""
