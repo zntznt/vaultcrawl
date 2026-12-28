@@ -544,7 +544,10 @@ class Relit(Game):
         left, damp, _ = step(self.marks, self.wet(), self.law)
         laid = self._fit(left, damp, me, self._seeds(seeds), {*stand.values()})
         was, now = ((forecast(m, damp, self.law) or [{}])[0] for m in (left, left if laid is None else laid))
-        gain = sum(self.feels(a, now.get(stand[id(a)], (0,))[0], wait=1) - self.feels(a, was.get((a.x, a.y), (0,))[0], wait=1) for a in foes if self.hostile(self.player, a))
+        mine = [a for a in foes if self.hostile(self.player, a)]
+        with self.as_if([(a, stand[id(a)]) for a in foes], me):
+            gain = sum(self.feels(a, now.get((a.x, a.y), (0,))[0], wait=1) for a in mine)
+        gain -= sum(self.feels(a, was.get((a.x, a.y), (0,))[0], wait=1) for a in mine)
         return dict(lit=lit, seeds=seeds, stand=stand, me=me, froze=froze, gain=max(0, gain), moved=sum(stand[id(a)] != (a.x, a.y) for a in foes))
 
     def _lands(self, at, full) -> bool:

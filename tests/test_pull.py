@@ -30,6 +30,7 @@ def test_it_comes_into_the_square_you_leave_and_takes_what_was_meant_for_you(hel
 
 def test_it_digs_in_until_its_next_attack_is_over(held):
     g, a, _ = held
+    a.temper = ""                                  # or waiting beside it wins it over
     g.shove(1, 0)
     assert a.dug == 1 and g.heft(1, 0) is None
     a.open = 0
