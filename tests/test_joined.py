@@ -62,6 +62,14 @@ def test_the_wind_writes_nothing_for_a_scribe(scribe):  # noqa: F811
     assert a.next != was
 
 
+def test_g_goes_to_one_place_and_it_is_the_one_that_matters(play, monkeypatch):  # noqa: F811
+    s = play()
+    for t, hot in ((TOYS[0], False), (BEINGS, True)):
+        monkeypatch.setattr(t, "can", lambda g, hot=hot: [["g", "goto", [1, 1 + hot], "Walk", hot]])
+    got = [c for c in s.state()["can"] if c[0] == "g"]
+    assert len(got) == 1 and got[0][2] == [1, 2]
+
+
 def test_everything_at_once_keeps_its_word(play):  # noqa: F811
     """Long walks that take whatever the page offers. Whatever it offers does something, and on every turn that is only waited out,
     what the floor said would go off is what goes off, for exactly that much."""
@@ -74,7 +82,7 @@ def test_everything_at_once_keeps_its_word(play):  # noqa: F811
                 break
             g.player.hp = g.player.max_hp
             st = json.loads(json.dumps(s.state()))
-            assert len(st["can"]) <= 5 and sum(c[0] == "e" for c in st["can"]) < 2
+            assert len(st["can"]) <= 5 and sum(c[0] == "e" for c in st["can"]) < 2 and sum(c[0] == "g" for c in st["can"]) < 2
             offers = [c for c in st["can"] if c[1] == "use"]
             if g.marks and rng.random() < .5:
                 said = {c: v[0] for c, v in g.ahead()[0].items()}

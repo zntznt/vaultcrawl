@@ -553,7 +553,9 @@ class Session:
             out.append([k, "move", k, f"Close in on {up.name.split(' of ')[0]}" + (": it is open" if wide else ""), wide])
         if not awake and not ahead:
             near_ = self.nearby()                  # one walk is offered at a time
-            out += [o for t in TOYS for o in t.can(g) if o[1] != "goto" or not (near_ or any(q[1] == "goto" for q in out))]
+            more = [o for t in TOYS for o in t.can(g)]
+            walk = [] if near_ or any(q[1] == "goto" for q in out) else sorted((o for o in more if o[1] == "goto"), key=lambda o: not o[4])[:1]      # G goes to one place: the best
+            out += [o for o in more if o[1] != "goto" or o in walk]
             if p.hp < p.max_hp and g._on_surface() and me in g._town_tiles:
                 out.append(["Space", "wait", None, "Rest in the light: 3 life a turn", p.hp * 2 < p.max_hp])
             if near_:
