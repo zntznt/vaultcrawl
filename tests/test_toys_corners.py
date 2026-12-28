@@ -1,5 +1,10 @@
 """Four squares pay into a corner, and whatever comes onto the corner sets it all off a turn later."""
+import json
 import random
+import re
+import shutil
+import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -303,3 +308,74 @@ def test_the_same_moves_do_the_same_and_nothing_safe_hurts(play):
         return log
     first = [run(n) for n in range(2)]
     assert run(0) == first[0]
+
+
+# ---------------------------------------------------------------- what the page draws, by its own code
+WEB = Path(__file__).resolve().parent.parent / "web"
+PAGE = r"""
+const px = [], size = {}, MORE = { sprites: [], toys: {}, acts: {}, tips: [], help: [], each: [] }, T = 16, calm = true, time = 0, LX = 0, LY = 0, st = { me: { x: 0, y: 0 }, toys: {}, marks: [], steam: [] }, mouse = { on: 0 };
+const make = (n, w, h, f) => { size[n] = { w, h }; f({ w, h, p() {}, r() {}, outline() {} }); }, rgb = () => [0, 0, 0], clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), hash = () => .5, light = () => {}, peek = null, blasts = [], beams = [];
+let point = [0, 0]; const toWorld = () => point, cellAt = (x, y) => [Math.round((x / T - .5) / 2), Math.round((y / T - .5) / 2)];
+const SIZE = { n: [12, 18], ch: [5, 8], sign: [9, 9], threat: [16, 16], corners: [34, 34] };
+const spr = (s, x, y, o = {}) => { const a = typeof s === "string" ? size[s] || (([w, h]) => ({ w, h }))(SIZE[s.match(/^(sign|threat|corners|ch|n)/)[0]]) : s; px.push([typeof s === "string" ? s : "dot", x - a.w / 2, y - (o.z || 0) - a.h, x + a.w / 2, y - (o.z || 0)]); };
+"""
+RUN = r"""
+for (const f of MORE.sprites) f(make, null, { dark: [0, 0, 0] });
+const drawn = f => { px.length = 0; f(); return px.slice(); }, out = [];
+for (const q of ASK) { st.me = { x: q.me[0], y: q.me[1] }; mouse.on = +!!q.at; if (q.at) point = px2(q.at); st.marks = q.marks || [];
+  out.push([drawn(() => MORE.toys.corners([q.corner], light)), drawn(() => threats(light)), drawn(() => { for (const [x, y, n] of q.hurt || []) { const [X, Y] = px2([x, y]); tagline("-" + n, X + 23, Y + 9, 3, [1, 1, 1]); } })]); }
+console.log(JSON.stringify(out));
+"""
+
+
+def drawn(asks):
+    """For each: the boxes (name, left, top, right, bottom) of the corner, of the marks and of what somebody has lost."""
+    if not shutil.which("node"):
+        pytest.skip("runs the page's own code")
+    art, game, hud = ((WEB / f"{n}.js").read_text("utf8") for n in ("art", "game", "hud"))
+    own = [re.search(r"const FONT = .*?;\n", art, re.S)[0], re.search(r"const bareOf = .*", art)[0], *(re.search(rf"^const {n} = .*", game, re.M)[0] for n in ("px2", "EL", "glyph")),
+           re.search(r"^function threats\(.*?\n(?=function stars)", game, re.M | re.S)[0], re.search(r"^const tagline = .*", hud, re.M)[0]]
+    code = "\n".join([PAGE, "const ELEMENTS = ['fire', 'water', 'charge', 'ice', 'acid', 'light'];", *own, (WEB / "toys_corners.js").read_text("utf8"), f"const ASK = {json.dumps(asks)};", RUN])
+    got = subprocess.run(["node", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert got.returncode == 0, got.stderr[-1500:]
+    return json.loads(got.stdout.splitlines()[-1])
+
+
+def block(i, j, n=0, has=(), paid=()):
+    c = (10, 10)
+    four = [c, (10 + i, 10), (10, 10 + j), (10 + i, 10 + j)]
+    return four, [*c, four, [four[k] for k in paid], n, list(has)]
+
+
+def test_an_empty_corner_is_one_piece_of_paper():
+    four, empty = block(1, 1)
+    far, on, at, full = drawn([dict(me=(3, 3), corner=empty), dict(me=(11, 11), corner=empty), dict(me=(3, 3), at=(10, 11), corner=empty), dict(me=(3, 3), corner=block(1, 1, 4, [0], [1])[1])])
+    names = lambda d: [b[0] for b in d[0]]
+    assert len(far[0]) == 1 and names(far)[0].startswith("cnfold")          # no dots
+    assert names(on).count("dot") == names(at).count("dot") == 24          # which squares it is, once you stand there, or ask
+    assert names(full).count("dot") == 6                                    # and else only the one that has paid
+
+
+def test_its_number_lies_on_no_other_number():
+    asks = []
+    for i in (1, -1):
+        for j in (1, -1):
+            for n in (4, 88):
+                four, corner = block(i, j, n, [0, 2], [1, 2])
+                for worth in (3, 47):
+                    for turns in (1, 2, 3):
+                        for mask in (1, 5):
+                            for me in ((3, 3), *four):                      # under you the number goes down to your feet
+                                asks.append(dict(me=me, corner=corner, marks=[[*t, turns, worth, mask, 0, 0] for t in four]))
+                around = [(x, y) for x in range(8, 13) for y in range(8, 13)]
+                asks += [dict(me=(3, 3), corner=corner, hurt=[(*t, lost) for t in around]) for lost in (4, 27)]
+    inner = lambda b: (b[1] + 1, b[2] + 1, b[3] - 1, b[4] - 1)              # an edge may touch an edge
+    seen = 0
+    for q, (own, marks, lost) in zip(asks, drawn(asks)):
+        mine = [inner(b) for b in own if b[0].startswith("cndigit")]
+        assert len(mine) == len(str(q["corner"][4]))
+        for name, *b in marks + lost:
+            if re.match(r"n\d|ch|sign", name):
+                seen, b = seen + 1, b if name.startswith("ch") else inner((name, *b))      # these have no edge of their own
+                assert not any(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3] for a in mine), (q, name, b, mine)
+    assert seen > 1000
