@@ -35,8 +35,8 @@ FIRE, WATER, CHARGE, ICE, ACID, LIGHT = range(6)
 ORTH = ((1, 0), (-1, 0), (0, 1), (0, -1))
 CORNERS = ((1, 1), (-1, 1), (1, -1), (-1, -1))
 NOTHING = (0,) * 6
-# how much further fire reaches, longer ice waits, further acid splashes, and what three kinds together add
-Law = namedtuple("Law", "fire cold splash kinds", defaults=(0, 0, 0, 0))
+# how much further fire reaches, longer ice waits, further acid splashes, what three kinds together add, and which tiles are sewn together
+Law = namedtuple("Law", "fire cold splash kinds sewn", defaults=(0, 0, 0, 0, ()))
 PLAIN = Law()
 
 
@@ -160,6 +160,10 @@ def step(marks: dict, wet: set, law: Law = PLAIN) -> tuple[dict, set, dict]:
                 left[t] = (again, 1, 99)
         kinds = sum(has)
         out[t] = (sum(v) * (kinds + law.kinds * (kinds > 2)), sum(1 << i for i, h in enumerate(has) if h), link.get(t, 1), steam)
+    for ends in law.sewn:                          # what goes off at one end goes off at the other as well
+        both = [out.get(t, (0, 0, 1, False)) for t in ends]
+        if hit := sum(o[0] for o in both):
+            out.update({t: (hit, both[0][1] | both[1][1], *o[2:]) for t, o in zip(ends, both)})
     return left, after, out
 
 

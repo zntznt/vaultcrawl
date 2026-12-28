@@ -1226,7 +1226,7 @@ class Relit(Game):
         n = self.boons
         here = self.country()                      # and the place you are in
         law = Law(fire=n["stove"] + (here == "foundry"), cold=n["hourglass"] + (here == "spire"),
-                  splash=n["paints"] + (here == "garden"), kinds=n["assembler"] + (here == "observatory"))
+                  splash=n["paints"] + (here == "garden"), kinds=n["assembler"] + (here == "observatory"), sewn=getattr(self.level, "sewn", ()))
         if law != self.law:
             self.law = law
             if not self.fair():
