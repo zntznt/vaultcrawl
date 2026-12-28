@@ -1,8 +1,10 @@
-"""The same life, the same fate.
+"""Hurt alike, one fate.
 
-Creatures that are awake and have the same life left are joined, as soon as one of them has been hurt: what one feels, the others lose too,
-whatever they are doing. So they stay alike until something gives one of them life back. Nothing is kept: the numbers are the thread.
-It holds for yours as for theirs. With you it goes one way: what you feel, whoever has your life loses as well, but nothing done to
+Creatures that are awake and have lost the same amount of life are joined: what one feels, the others lose too, whatever they are doing.
+So they stay alike until something gives one of them life back. Nothing is kept: the numbers are the thread. It was "the same life left"
+first, and in whole runs that never happened by itself, for each kind starts from a number of its own. What is lost starts from
+nothing for everybody, you as well. Nobody is joined by being whole.
+It holds for yours as for theirs. With you it goes one way: what you feel, whoever is as hurt as you loses too, but nothing done to
 them comes back to you, because every wound of yours must be one you saw on your own square.
 """
 from __future__ import annotations
@@ -19,21 +21,26 @@ def up(g) -> list:
     return [a for a in g.actors if a.hp > 0 and getattr(a, "awake", False)]
 
 
-def alike(who, life) -> list:
-    """Those of [(creature, its life)] that have this much and are joined by it. All of them whole is no thread yet: that would be free."""
-    out = [a for a, n in who if n == life]
-    return out if any(life < a.max_hp for a in out) else []
+def lost(a) -> int:
+    return a.max_hp - a.hp
+
+
+def alike(who, n) -> list:
+    """Those of [(creature, what it has lost)] that have lost this much, and it has to be something."""
+    return [a for a, m in who if m == n > 0]
 
 
 def after(g, wounds) -> list:
-    """[(creature, its life)] when these wounds, [(creature, how much it feels)], have been dealt one after the other."""
+    """[(creature, what it has lost)] when these wounds, [(creature, how much it feels)], have been dealt one after the other."""
     who = up(g)
-    who = [(a, a.hp) for a in (*who, *(a for i, (a, _) in enumerate(wounds) if not any(a is o for o in (*who, *(w[0] for w in wounds[:i])))))]
+    for a, _ in wounds:                            # a blow wakes it
+        who += [a] * (not any(a is o for o in who))
+    who = [(a, lost(a)) for a in who]
     for a, n in wounds:
-        life = next(m for o, m in who if o is a)
-        if life > 0 and n > 0:
-            hit = [a, *alike(who, life)]
-            who = [(o, m - n if any(o is h for h in hit) else m) for o, m in who]
+        had = next(m for o, m in who if o is a)
+        if (n := min(n, a.max_hp - had)) > 0:
+            hit = [a, *alike(who, had)]
+            who = [(o, min(o.max_hp, m + n) if any(o is h for h in hit) else m) for o, m in who]
     return who
 
 
@@ -47,14 +54,12 @@ class Fates(Toy):
     name = "fates"
 
     def yours(self, g) -> list:
-        """Whoever has as much life left as you."""
-        p = g.player
-        return [a for a in alike([(p, p.hp), *((a, a.hp) for a in up(g))], p.hp) if a is not p]
+        """Whoever is as hurt as you."""
+        return alike([(a, lost(a)) for a in up(g)], lost(g.player))
 
     # ---------------------------------------------------------------- what one feels
     def hurt(self, g, a, n, how):
-        if a is not g.player:
-            self.lose(g, a, [b for b in alike([(a, a.hp + n), *((b, b.hp) for b in up(g) if b is not a)], a.hp + n) if b is not a], n)
+        self.lose(g, a, alike([(b, lost(b)) for b in up(g) if b is not a], lost(a) - n), min(n, a.hp + n))
 
     def lose(self, g, a, who, n):
         from web.toys import TOYS
@@ -79,48 +84,46 @@ class Fates(Toy):
 
     # ---------------------------------------------------------------- what the page is told
     def tells(self, g, wounds) -> str:
-        """Who else these wounds would cost life, and whose number they would bring somebody to."""
+        """Who else these wounds would cost life, and whom they would leave as hurt as somebody else."""
         who, direct, one, out = after(g, wounds), [a for a, _ in wounds], wounds[0][0], ""
         for a, m in who:
-            if m < a.hp and not any(a is d for d in direct):
-                out += f", and {names(g, [a], one)} " + (f"loses {a.hp - m}" if m > 0 else "goes with it")
-        if any(a.hp - m > sum(n for o, n in wounds if o is a) for a, m in who if any(a is d for d in direct)):
+            if m > lost(a) and not any(a is d for d in direct):
+                out += f", and {names(g, [a], one)} " + (f"loses {m - lost(a)}" if m < a.max_hp else "goes with it")
+        if any(m - lost(a) > sum(n for o, n in wounds if o is a) for a, m in who if any(a is d for d in direct)):
             out += ", and each loses the other's as well"
         for a in direct:
             m = next(m for o, m in who if o is a)
-            new = [o for o in alike([*who, (g.player, g.player.hp)], m) if o is not a and o.hp != a.hp] if 0 < m < a.hp else ()
+            new = [o for o in alike([*who, (g.player, lost(g.player))], m) if o is not a and lost(o) != lost(a)] if lost(a) < m < a.max_hp else ()
             if new:
-                return out + f", down to {m} like {names(g, new, a)}"
+                return out + f", then as hurt as {names(g, new, a)}"
         return out
 
     def strike(self, g) -> list:
-        """The page is silent about scrap while somebody is beside you. Not when it would bring two to the same life."""
+        """The page is silent about scrap while somebody is beside you. Not when it would leave two hurt alike."""
         from web.serve import DIRS
         p = g.player
-        if len(up(g)) < 2 or not any((a := g.actor_at(p.x + i, p.y + j)) is not None and g.hostile(p, a) for i, j in DIRS.values()):
+        if not any((a := g.actor_at(p.x + i, p.y + j)) is not None and g.hostile(p, a) for i, j in DIRS.values()):
             return []
         for k, d in DIRS.items():
-            if (w := g.flung(*d)) and w["kind"] == "foe" and w["gain"]:
-                a, n = w["foe"], w["gain"]
-                if any(o is not a and o.hp != a.hp for o in alike(after(g, [(a, n)]), a.hp - n)):
-                    return [["z " + k, "toss", k, f"Throw scrap at {names(g, [a])} for {n}" + self.tells(g, [(a, n)]), False]]
+            if (w := g.flung(*d)) and w["kind"] == "foe" and w["gain"] and "as hurt as" in (more := self.tells(g, [(w["foe"], w["gain"])])):
+                return [["z " + k, "toss", k, f"Throw scrap at {names(g, [w['foe']])} for {w['gain']}{more}", False]]
         return []
 
     def show(self, g, known):
-        """Who is joined to whom, by the life they have, and what all of them lose this turn if nobody moves: [life, who, does it
+        """Who is joined to whom, by what they have lost, and what all of them lose this turn if nobody moves: [lost, who, does it
         go for your wounds, how much, and for each other's]."""
-        p, who, now = g.player, [(a, a.hp) for a in up(g)], (g.ahead() or [{}])[0]
-        if not who:
+        p, who, now = g.player, [(a, lost(a)) for a in up(g)], (g.ahead() or [{}])[0]
+        if not g.alive or not who:
             return None
         due = lambda a: now.get((a.x, a.y), (0,))[0]
         end, yours, out = after(g, [(a, g.takes(a, due(a))) for a in sorted(up(g), key=lambda a: (a.x, a.y)) if due(a)]), self.yours(g), []
         me = max(1, n - g.boons["mech"]) if (n := g.born(due(p))) and not g.standins else 0
-        for life in sorted({a.hp for a, _ in who}):
-            on, each = life == p.hp and bool(yours), alike(who, life)
-            all_ = [a for a in (yours if on else each) if (a.x, a.y) in known]
-            if len(all_) + on > 1:
-                out.append([life, [tag(a) for a in all_], on, min(life, life - next(m for a, m in end if a is all_[0]) + me * on), len(each) > 1])
-        return dict(on=out, many=len(who) > 1) if out or len(who) > 1 else None
+        for n in sorted({m for _, m in who}):
+            on, each = n == lost(p) and bool(yours), alike(who, n)
+            seen = [a for a in each if (a.x, a.y) in known]
+            if seen and len(seen) + on > 1:
+                out.append([n, [tag(a) for a in seen], on, next(m for a, m in end if a is seen[0]) - n + me * on, len(each) > 1])
+        return dict(on=out) if out else None
 
 
 TOYS = (Fates,)

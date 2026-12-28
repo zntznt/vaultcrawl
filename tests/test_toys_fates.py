@@ -1,4 +1,4 @@
-"""The same life, the same fate: who is joined, what they lose together, what it does with everything else, and that the page says so."""
+"""Hurt alike, one fate: who is joined, what they lose together, what it does with everything else, and that the page says so."""
 import random
 from types import SimpleNamespace
 
@@ -22,7 +22,7 @@ def two(play, monkeypatch):  # noqa: F811
     kinds, look = {}, Relit.creature_look
     monkeypatch.setattr(Relit, "creature_look", lambda g, a: (kinds.get(id(a)) or look(g, a)[0], ""))
 
-    def start(a_hp=24, b_hp=20, first="beast", second="beast"):
+    def start(a_hp=24, b_hp=20, first="beast", second="beast"):      # both had 40
         g, a, (x, y) = arena(play)
         b = type(a)(x=x + 5, y=y, glyph="w", name="Other of them", hp=1, max_hp=1, atk=1, source=a.source)
         kinds.update({id(a): first, id(b): second})
@@ -54,6 +54,18 @@ def test_a_wound_that_leaves_two_alike_joins_them_and_a_mend_parts_them(two):
     assert p.life() == (9, 15)
 
 
+def test_it_is_what_they_have_lost_and_not_what_they_have_left(two):
+    p = two(36, 40)
+    p.b.max_hp = p.b.hp = 12
+    p.g._ping(p.b, 4)
+    p.g._ping(p.a, 6)
+    assert p.life() == (30, 2)
+    p.a.hp = 30
+    p.b.hp, p.b.max_hp = 6, 16                     # both have lost 10. The small one has no more to give than it has
+    p.g._ping(p.b, 9)
+    assert p.a.hp == 24 and p.b not in p.g.actors
+
+
 def test_two_that_nobody_has_touched_are_not_joined(two):
     p = two(40, 40)
     p.g._blow(p.a)
@@ -79,13 +91,13 @@ def test_both_fall_and_each_leaves_what_it_leaves(two):
 def test_what_you_feel_it_loses_and_never_the_other_way(two):
     p = two(24, 9)
     g = p.g
-    g.player.hp, g.player.max_hp = 24, 30
+    g.player.hp, g.player.max_hp = 24, 40
     g._blow(p.a)
     assert g.player.hp == 24 and p.a.hp == 20
     p.a.hp = 24
     add(g.marks, (g.player.x, g.player.y), FIRE, 5, 1)
     assert g.ahead()[0][g.player.x, g.player.y][0] == 5
-    assert p.t.show(g, {(p.a.x, p.a.y)})["on"] == [[24, [tag(p.a)], True, 5, False]]
+    assert p.t.show(g, {(p.a.x, p.a.y)})["on"] == [[16, [tag(p.a)], True, 5, False]]
     g.wait()
     assert g.player.hp == 19 and p.life() == (19, 9)
     p.b.hp = 19
@@ -101,7 +113,7 @@ def test_one_blast_under_both_counts_for_both(two):
     add(p.g.marks, (p.b.x, p.b.y), FIRE, 7, 1)
     ids = sorted([tag(p.a), tag(p.b)])
     said = p.t.show(p.g, {(p.a.x, p.a.y), (p.b.x, p.b.y)})["on"]
-    assert [(s[0], sorted(s[1]), *s[2:]) for s in said] == [(30, ids, False, 11, True)]
+    assert [(s[0], sorted(s[1]), *s[2:]) for s in said] == [(10, ids, False, 11, True)]
     p.g.wait()
     assert p.life() == (19, 19)
 
@@ -133,10 +145,12 @@ def test_a_revenant_that_lies_there_is_a_bomb_for_whoever_has_its_life(two):
     p = two(40, 4, "beast", "revenant")
     p.g._blow(p.b)
     p.g.wait()
-    p.a.hp = p.b.hp
+    p.a.max_hp, lies = 60, p.b.hp
+    p.a.hp = 60 - (p.b.max_hp - lies)
+    was = p.a.hp
     add(p.g.marks, (p.b.x, p.b.y), CHARGE, 1, 1)
     p.g.wait()
-    assert p.a not in p.g.actors
+    assert p.b.broken and p.a.hp == was - lies > 0
 
 
 def test_a_run_into_the_other_counts_twice_once_they_are_alike(two):
@@ -187,11 +201,11 @@ def test_scrap_makes_the_odd_two(two):
 def test_the_words_say_what_happens(two):
     p = two(24, 20)
     say = lambda a, n: p.t.tells(p.g, [(a, n)])
-    assert say(p.a, 4) == ", down to 20 like Other" and say(p.a, 3) == ""
+    assert say(p.a, 4) == ", then as hurt as Other" and say(p.a, 3) == ""
     p.a.hp = 20
     assert say(p.a, 4) == ", and Other loses 4" and say(p.a, 20) == ", and Other goes with it"
-    p.g.player.hp, p.a.hp = 14, 18
-    assert say(p.a, 4) == ", down to 14 like you"
+    p.g.player.max_hp, p.g.player.hp, p.a.hp = 30, 4, 18
+    assert say(p.a, 4) == ", then as hurt as you"
 
 
 @pytest.mark.parametrize("name", ["world", "world_v2"])
@@ -200,7 +214,7 @@ def test_whole_runs_do_what_was_said(play, monkeypatch, name):  # noqa: F811
     said, blow = [0, 0], Relit._blow
 
     def held(g, foe):
-        want = {id(a): n for a, n in after(g, [(foe, g.takes(foe, g.might(), "blow"))])}
+        want = {id(a): a.max_hp - n for a, n in after(g, [(foe, g.takes(foe, g.might(), "blow"))])}
         plain, ground = not g.runs(foe) and foe.awake, {id(a): a.hp for a in g.actors}
         blow(g, foe)
         if plain and all(id(a) in ground for a in g.actors) and not any(a.is_boss for a in g.actors):
@@ -232,3 +246,23 @@ def test_whole_runs_do_what_was_said(play, monkeypatch, name):  # noqa: F811
         return s.game.turn, s.game.relit, s.game.player.x, [a.hp for a in s.game.actors]
     first = run()
     assert said[1] and first == run()
+
+
+def test_a_machine_that_goes_over_one(two):
+    p = two(30, 30)
+    p.g.rigs[p.x + 6, p.y] = ["ladle", 0]
+    p.g._set_off((p.x + 6, p.y))
+    p.g.player.x -= 1
+    p.g.wait()
+    p.g.wait()
+    assert p.a.hp == p.b.hp < 30
+
+
+def test_pulled_onto_what_was_meant_for_you(two):
+    p = two(30, 30)
+    p.g.level.tiles[p.y][p.x] = "."
+    add(p.g.marks, (p.x + 1, p.y), FIRE, 6, 1)
+    w = p.g.heft(-1, 0)
+    assert w["kind"] == "pull" and p.t.tells(p.g, [(w["foe"], w["felt"])]) == ", and Other loses 6"
+    p.g.shove(-1, 0)
+    assert p.life() == (24, 24)
