@@ -108,6 +108,9 @@ class Feet(Toy):
                 seeds = [self._bursts(g, c, then) for c in loads if c in g.loads and any(map(due, (c, *beside(c))))]
                 for laid in seeds:                    # and what they lay is on the ground before anybody steps
                     g.marks = g._fit(g.marks, wet, (g.player.x, g.player.y), g._seeds(laid)) or g.marks
+                # another rule may set off what has just fallen (`rests`, where toys have it): that is still to come, and nobody knows whom it will carry off
+                if any(t.rests(g, c, e, c) for c, e in g.loads.items() if loads.get(c) != e for t in _toys() if hasattr(t, "rests")):
+                    then.stray |= {id(a) for a in g.actors}
                 yield then
             finally:
                 g.marks, g.damp, g.actors, g.signed, g.level.ice = was

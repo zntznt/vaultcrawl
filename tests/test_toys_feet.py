@@ -452,6 +452,19 @@ def test_running_into_what_carries_it_on_there_is_the_edge_but_no_paw(field):
         assert ((a.x, a.y) == (x + 2, y)) is sure
 
 
+def test_no_paw_when_another_rule_will_set_off_what_has_just_fallen(field, monkeypatch):
+    monkeypatch.setattr(type(FEET), "rests", lambda t, g, c, e, own=None: ", both go off" if e == FIRE else "", raising=False)      # as the lines have it
+    for element in (FIRE, CHARGE):
+        g, a, (x, y) = field()
+        g.wait()
+        b = other(g, a, (x + 1, y + 2))
+        b.hp, b.score = 1, [("sweep", element)]
+        g.player.x, g.player.y = x + 5, y - 2
+        assert told(g)
+        add(g.marks, (b.x, b.y), LIGHT, 1, 1)
+        assert bool(told(g)) == (element != FIRE)
+
+
 def test_one_that_falls_in_a_crash_lies_in_the_road_of_the_next(field):
     g, a, (x, y) = field()
     g.wait()
@@ -468,7 +481,7 @@ def drawn(marks, foot):
     """What web/toys_feet.js puts on the floor for one foot, and the cross of web/run.js at the same place: [name, left, top, right, bottom], from the middle of the square."""
     web = Path(__file__).parents[1] / "web"
     code = """const MORE = { sprites: [], toys: {}, acts: {}, tips: [], help: [], each: [] }, SIZE = { ftpaw: [13, 10] }, out = [], LX = 0, LY = 0, calm = true, time = 0, peek = null, me = {};
-    const st = { alive: true, marks: MARKS, run: [0, [0, 0], [[0, FOOT.at, FOOT.at, FOOT.into, "wall"]]] }, px2 = ([x, y]) => [x * 32, y * 32], nigh = v => v, at = () => [0, 0], brackets = () => 0, find = () => null; let shake = 0;
+    const st = { alive: true, marks: MARKS, run: [0, [], [[0, FOOT.at, FOOT.at, FOOT.into, "wall"]]] }, px2 = ([x, y]) => [x * 32, y * 32], nigh = v => v, at = () => [0, 0], brackets = () => 0, find = () => null; let shake = 0;
     const spr = (s, x, y, o) => { const [w, h] = SIZE[s] || [s.w, s.h], b = y - (o.z || 0); out.push([typeof s === "string" ? s : "", x - w / 2, b - h, x + w / 2, b]); };"""
     code = code.replace("MARKS", json.dumps(marks)).replace("FOOT", json.dumps(foot)) + (web / "toys_feet.js").read_text() + (web / "run.js").read_text()
     code += f"\nMORE.toys.feet([{json.dumps(foot)}]); const feet = out.splice(0); MORE.each.forEach(f => f()); console.log(JSON.stringify([feet, out]))"
