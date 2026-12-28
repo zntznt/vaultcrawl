@@ -320,7 +320,7 @@ function read() { ring(); const [x, y] = at(me), p = S.places[room]; burst(x, y,
 const ORDER = ["Phase", "Rally", "Ward", "Recall", "Echo"], AIMED = { Phase: 1, Recall: 1 };
 const DIR = { h: [-1, 0], j: [0, 1], k: [0, -1], l: [1, 0], y: [-1, -1], u: [1, -1], b: [-1, 1], n: [1, 1] }, toDir = (x, y) => Object.keys(DIR).find(k => DIR[k][0] === x && DIR[k][1] === y);
 const KEYS = { ...DIR, ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], Home: [-1, -1], PageUp: [1, -1], End: [-1, 1], PageDown: [1, 1] };
-const VERB = { ".": "wait", ">": "down", "<": "up", i: "inspect", t: "talk", e: "effect", c: "cast", f: "forge", B: "breakdown", w: "craft", s: "deploy", R: "recover", d: "shield", a: "act", m: "log", Q: "quests", C: "companions", D: "discoveries", G: "grave" };
+const VERB = { ".": "wait", ">": "down", "<": "up", i: "inspect", t: "talk", e: "effect", c: "cast", f: "forge", B: "breakdown", w: "craft", d: "shield", a: "act", m: "log", Q: "quests", C: "companions", D: "discoveries", G: "grave" };
 const held = new Set(); let run = null, wait = 0, aim = null, far = false; const mouse = { x: -1, y: -1, on: 0 };
 addEventListener("keydown", e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key;
   if (ask) { if (k === "Escape") choose(-1); else if (+k >= 1 && +k <= ask.options.length) choose(k - 1); else if (k === "ArrowDown" || k === "ArrowUp") { const b = [...menu.querySelectorAll("button")]; if (b.length < 2) menu.scrollTop += k === "ArrowDown" ? 66 : -66; else b[(b.indexOf(document.activeElement) + (k === "ArrowDown" ? 1 : b.length - 1)) % b.length].focus(); } else return; return e.preventDefault(); }
@@ -330,7 +330,7 @@ addEventListener("keydown", e => { if (e.metaKey || e.ctrlKey || e.altKey) retur
   if (e.repeat) return; if (aiming) unaim(); const was = run; run = null;
   if (k === " ") { e.preventDefault(); send("wait"); } else if (k === "x") read(); else if (k === "o") run = was?.do === "explore" ? null : { do: "explore" }; else if (k === "Z") run = was?.do === "dream" ? null : { do: "dream" };
   else if (+k >= 1 && +k <= 5) use(ORDER[k - 1]);
-  else if (k === "p" || k === "P" || k === "z" || k === "r") HANDS.find(h => h.key === k.toUpperCase()).go(); else if (k === "g" && offered("goto")) send("goto", offered("goto")[2]); else if (k === "g") point("Travel which way?", d => run = { do: "move", arg: d });
+  else if (k === "P" || HANDS.some(h => h.key.toLowerCase() === k)) HANDS.find(h => h.key === k.toUpperCase()).go(); else if (k === "g" && offered("goto")) send("goto", offered("goto")[2]); else if (k === "g") point("Travel which way?", d => run = { do: "move", arg: d });
   else if (k === "V" || k === "v" || k === "Tab") { e.preventDefault(); far = !far; cam.set = 0; } else if (k === "?") help(); else if (VERB[k]) send(VERB[k]); });
 addEventListener("keyup", e => held.delete(e.key)); addEventListener("blur", () => held.clear());
 addEventListener("pointermove", e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = 1; mouse.at = time; });

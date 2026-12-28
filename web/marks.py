@@ -38,6 +38,10 @@ NOTHING = (0,) * 6
 # how much further fire reaches, longer ice waits, further acid splashes, and what three kinds together add
 Law = namedtuple("Law", "fire cold splash kinds", defaults=(0, 0, 0, 0))
 PLAIN = Law()
+# What somebody has set down on the ground bends the law round it (web/toys/sigils.py). A stone: where it stands, which ability, how many
+# blasts it will still stand, the tiles it works on, and for a Ward and a Recall where each of those tiles leads.
+Stone = namedtuple("Stone", "at kind left near to")
+Bent = namedtuple("Bent", (*Law._fields, "stones"))
 
 
 def pair(e: int) -> int:
@@ -85,12 +89,52 @@ def pools(wet) -> dict:
     return body
 
 
+def waits(mark, law) -> bool:
+    """Does ice hold this one for a turn?"""
+    v, _, waited = mark
+    return bool(v[ICE] and sum(map(bool, v)) > 1 and waited <= law.cold)
+
+
+def sent(t, mark, law) -> tuple:
+    """Where a mark lies as this turn ends, and as what. In this order: a Rally makes it due; a Recall draws it one tile its way;
+    and if it is due it goes across a Ward, and from there across the next, each of them once."""
+    stones = sorted(getattr(law, "stones", ()), key=lambda s: max(abs(t[0] - s.at[0]), abs(t[1] - s.at[1])))
+    if any(s.kind == "Rally" and t in s.near for s in stones):
+        mark = (mark[0], 1, mark[2])
+    t = next((s.to[t] for s in stones if s.kind == "Recall" and t in s.to), t)
+    wards = [s for s in stones if s.kind == "Ward"] if mark[1] < 2 and not waits(mark, law) else []
+    while s := next((s for s in wards if t in s.to), None):
+        wards.remove(s)
+        t = s.to[t]
+    return t, mark
+
+
+def borne(marks: dict, law) -> dict:
+    """The marks where they will be when this turn's go off."""
+    if not getattr(law, "stones", ()):
+        return marks
+    out = {}
+    for t, m in marks.items():
+        pile(out, *sent(t, m, law))
+    return out
+
+
+def worn(law, gone: dict):
+    """The law after this has gone off: every stone it reached can stand one blast less."""
+    if not getattr(law, "stones", ()):
+        return law
+    left = [s._replace(left=s.left - any(gone.get(t, (0,))[0] for t in s.near)) for s in law.stones]
+    return Bent(*law[:-1], tuple(s for s in left if s.left > 0))
+
+
 def step(marks: dict, wet: set, law: Law = PLAIN) -> tuple[dict, set, dict]:
     """One turn. Returns the marks left, the wet ground left, and what went off:
     {tile: (damage, elements, link of the chain, is it steam)}."""
+    marks = borne(marks, law)
+    echo = {t for s in getattr(law, "stones", ()) if s.kind == "Echo" for t in s.near}
     due, left = set(), {}
     for t, (v, fuse, waited) in marks.items():
-        if v[ICE] and sum(map(bool, v)) > 1 and waited <= law.cold:
+        if waits((v, fuse, waited), law):
             left[t] = (v, fuse, waited + 1)
         elif fuse <= 1:
             due.add(t)
@@ -154,10 +198,12 @@ def step(marks: dict, wet: set, law: Law = PLAIN) -> tuple[dict, set, dict]:
             after.discard(t)
         elif v[WATER]:
             after.add(t)
-        if v[LIGHT]:                               # what is left of it, without the light, comes round again
-            again = tuple(p if v[e] and e != LIGHT else 0 for e, p in enumerate(own))
+        had = marks[t][2] if t in link and t in marks else 0
+        twice = t in echo and had < 100            # beside an Echo all of it comes round again, once
+        if v[LIGHT] or twice:                      # what is left of it, without the light, comes round again
+            again = tuple(p if v[e] and (twice or e != LIGHT) else 0 for e, p in enumerate(own))
             if any(again):
-                left[t] = (again, 1, 99)
+                left[t] = (again, 1, 100 if twice else max(99, had))
         kinds = sum(has)
         out[t] = (sum(v) * (kinds + law.kinds * (kinds > 2)), sum(1 << i for i, h in enumerate(has) if h), link.get(t, 1), steam)
     return left, after, out
@@ -168,6 +214,7 @@ def forecast(marks: dict, wet: set, law: Law = PLAIN) -> list[dict]:
     out = []
     while marks:
         marks, wet, gone = step(marks, wet, law)
+        law = worn(law, gone)
         out.append(gone)
     return out
 
