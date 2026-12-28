@@ -23,8 +23,8 @@ MORE.toys.beings = (d, light) => { const [x, y] = at(me); cards(d);
   if (!d.way || !st.alive) return; const c = TONE[d.way];
   for (let i = 0; i < d.left; i++) scrap(x + (i - (d.left - 1) / 2) * 9, y + 13, PAPER, 6, 6);                   // a slip for each turn left
   if (d.to) { const [X, Y] = px2(d.to); row(x, y, X, Y, 4, c); brackets(X, Y, c.map(v => v * .7)); }
-  if (d.spot && (d.spot[0] !== st.me.x || d.spot[1] !== st.me.y)) { const [X, Y] = px2(d.spot); spr("besheet", X, Y + 13, { m: 5 }); spr("you0", X, Y + 6, { flash: .55, c: PAPER, flip: me.face }); }
-  const held = d.whom && find(d.whom); if (held) { const [X, Y, b] = at(held); spr("beband", X, Y + 2, { z: b + 12 }); }
+  if (d.spot && (d.spot[0] !== st.me.x || d.spot[1] !== st.me.y)) { const [X, Y] = px2(d.spot), hides = Math.abs(nigh(X - x, LX)) < T && Math.round(nigh(Y - y, LY) / T) === 2; spr("besheet", X, Y + 13, { m: 5 }); spr("you0", X, Y + 6, { flash: .3, c: PAPER, flip: me.face, ...(hides ? { h: 17 } : {}) }); }       // folded down while you stand behind it, or it would hide you
+  const held = d.whom && find(d.whom); if (held) { const [X, Y, b] = at(held); spr("beband", X, Y + 11, { m: 6, z: b + 21 }); }      // a sign, or the page would thin it out: nothing else may stand in front of a creature
   for (const id of d.led) { const w = find(id); if (!w) continue; const [X, Y] = at(w); row(x, y, X, Y, 6, c); brackets(X, Y - 5, c.map(v => v * .6)); } };
 MORE.acts.become = f => { const [x, y] = at(me), c = TONE[f.what] || PAPER; if (f.what) { stop = .06; for (let i = 0; i < 3; i++) hoop(x, y + 4, 40 - i * 8, 4, .5 + i * .12, c, { n: 50 }); say(`${own().names[f.what]}: ${own().says[f.what]}.${own().left ? " Strike from another square and it is wide open." : ""}`); } burst(x, y, "", f.what ? 30 : 14, PAPER, f.what ? .9 : .6); };
 MORE.acts.way = f => { const [x, y] = px2(f.at), c = TONE[f.what]; hoop(x, y + 4, 40, 6, .5, c, { n: 50 }); burst(x, y, "", 30, PAPER, .9); cry(own().names[f.what], x, y, c, 50); };
@@ -33,7 +33,7 @@ MORE.acts.wind = f => { const [x, y] = px2(f.at); burst(x, y, "", 6, TONE.drift,
 MORE.acts.led = f => { const [x, y] = px2(f.at), [X, Y] = px2(f.to); if (f.ok) return burst(x, y, "", 5, TONE.echo, .4); hoop(x + nigh(X - x, LX) * .5, y + nigh(Y - y, LY) * .5 + 4, 2, 13, .25, STUCK, { n: 16 }); };
 // the button in the bar
 MORE.change = e => { const d = own(), w = st.worn; e.hidden = !st.ways.length; if (!d) return;
-  e.children[2].textContent = w ? d.names[w] : "Change";
+  e.children[2].textContent = w ? cap1(d.names[w].split(" ").pop()) : "Change";       // one word fits a key
   paint(e, !d.rest && !d.left, d.hot, String(d.left || d.rest || ""), d.left ? `${cap1(d.says[w || d.way])}. ${cap1(more(d.left))}. Strike from another square: that ends it, and it is wide open.` : d.rest ? `You can be nothing else for ${d.rest} turn${d.rest === 1 ? "" : "s"} yet.`
     : `${w ? `${cap1(d.says[w])}. ` : ""}Press E to be something else. In a fight it takes a turn and lasts a few. A blow of yours ends it, and from another square than this it leaves them wide open. Then there is nothing else to be for a while.`); };
 MORE.tips.push((cx, cy) => { const d = own(), eq = c => c && c[0] === cx && c[1] === cy; if (!d) return null; const l = d.lie.find(eq); if (l) return [d.names[l[2]], `Another way to be: ${d.says[l[2]]}. Walk onto it.`];

@@ -52,7 +52,7 @@ MORE.toys.hunters = (d, light) => {
   spr("hnribbon", x, y + 13, { m: 5 }); light(x, y + 4, 16, 70, RED, .35);
   if (h.learned.includes("shove")) for (const s of [-1, 1]) spr("hnpeg", x + s * 13, y + 9, { m: 5, h: 9, w: 5 });
   if (h.learned.includes("burst")) { const busy = w.open > 0 || w.wind; for (const [i, j] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) spr("hnpeg", x + i * 24, y + 5 + j * 22, { m: 5, w: 9, h: 5, c: busy ? [.4, .4, .4] : [1.15, 1.05, .9] }); }      // the ground it keeps clear, dull while it cannot
-  if (h.learned.includes("blow") && h.board > 0) { const [i, j] = h.side.length ? h.side : [0, -1], edge = i && !j, wide = (edge ? .34 : 1) * 6 * h.board; spr("hnboard" + h.board, x + i * 15, y + (j > 0 ? 11 : j < 0 ? -9 : 3), { m: j > 0 ? 6 : 0, w: Math.max(6, wide), h: 16, flip: i < 0 ? -1 : 1, z: calm ? 1 : 1 + Math.abs(Math.sin(time * 2.2)) }); }
+  if (h.learned.includes("blow") && h.board > 0) { const [i, j] = h.side.length ? h.side : [0, -1], edge = i && !j, n = edge ? Math.min(2, h.board) : h.board; spr("hnboard" + n, x + i * 19, y + 12, { m: 6, c: [1.35, 1.3, 1.15], flip: i < 0 ? -1 : 1, z: (j > 0 ? 20 : j < 0 ? 44 : 9) + (calm ? 0 : Math.abs(Math.sin(time * 2.2))) }); }       // over your hat when you stand below it, over its own head when you stand above
 };
 
 const tiny = (x, y, n, c, v = 60) => { for (let i = 0; i < n; i++) { const a = i * 2.4; bit({ x, y, h: 14, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .7, vh: 30 + i % 4 * 14, g: 110, life: .7 + i % 3 * .2, c, k: 1.4 }); } };

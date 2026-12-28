@@ -451,10 +451,10 @@ class Hunters(Toy):
 
     # ================================================================ what the page is told
     def says(self, g, a) -> str:
-        lines = dict(blow="Its board is in pieces" if a.board < 1 else f"Its board is on this side, where you struck last. Strike from another, or break it: {a.board} more" if self._shut(g, a)
-                     else "It has learned your blows: its board goes to the side you last struck from",
-                     shove="It has learned your shoves: it will not budge, but you can push off from it",
-                     burst="It has learned your crystals: when it is free it treads out the marks beside it, and that is its turn")
+        lines = dict(blow="Its board is in pieces" if a.board < 1 else f"Its board is on this side. Strike from another, or break it: {a.board} more" if self._shut(g, a)
+                     else "Its board goes to the side you last struck from",
+                     shove="It will not budge, but you can push off from it",
+                     burst="When free it spends a turn treading out the marks beside it")
         return ". ".join(lines[w] for w in a.learned)
 
     def show(self, g, known):
