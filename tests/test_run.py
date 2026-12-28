@@ -147,3 +147,11 @@ def test_whole_runs_keep_what_the_blow_was_said_to_do(play, name):  # noqa: F811
         return flown, s.game.turn, s.game.relit, s.game.player.x
     first = run()
     assert first == run()
+
+
+def test_who_laid_the_last_mark_does_not_stand_open_for_ever(ran):
+    g, a, (x, y) = ran(0)
+    a.x, a.open, g.signed = x + 5, 2, {(x, y): a}     # its mark is gone, and nobody took note
+    a._home = (a.x, a.y)
+    g.pass_turn()
+    assert not g.signed and a.open < 2

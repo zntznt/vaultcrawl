@@ -1253,8 +1253,11 @@ class Relit(Game):
         """The ground moves on one turn, and whatever is due goes off."""
         self._arrive()
         self.steam = {c: n - 1 for c, n in self.steam.items() if n > 1}
-        if not self.marks and not getattr(self.level, "ice", None):
-            return
+        self.went = {}
+        if not self.marks:                         # nothing is anybody's any more, or whoever laid the last of it would stand open for ever
+            self.signed = {}
+            if not getattr(self.level, "ice", None):
+                return
         p, was = self.player, self.wet()
         due = self.shown and self.shown[0]
         before = borne(self.marks, self.law)
@@ -1268,6 +1271,7 @@ class Relit(Game):
             getattr(self.level, "pools", set()).discard(c)
         self.level.ice, self.level.grass = now.ice, now.grass
         if not gone:
+            self.signed = {c: a for c, a in self.signed.items() if c in self.marks}
             return
         self.last = {c: (before[c][0], 1, 99) for c in gone if c in before}
         self.went = {c: a for c, a in self.signed.items() if c in gone}      # whose they were

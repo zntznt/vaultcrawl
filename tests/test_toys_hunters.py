@@ -311,3 +311,13 @@ def test_whoever_you_win_over_counts_before_the_house_sends_anybody(play):  # no
     T._count(g)
     T._news(g)
     assert g.hunt["out"] is None and not any(f["t"] == "hunt" for f in g.fx)
+
+
+def test_it_goes_round_a_machine_you_raised_on_your_own_trail(hunt):
+    g, a, (x, y) = hunt()
+    T.at(g)["way"] = {(x + i, y): (x + i + 1, y) for i in range(6)}
+    a.x, a.y, g.player.x, g.player.y = x, y, x + 5, y
+    assert T.path(g, a)[1] == (x + 2, y)
+    g.rigs[x + 2, y] = ["lens", 0]
+    now = T.path(g, a)
+    assert (x + 2, y) not in now and now[-1] == (x + 5, y)
