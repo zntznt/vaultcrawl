@@ -187,6 +187,8 @@ def test_the_page_never_offers_what_does_not_work(tmp_path, monkeypatch, seed):
             key, verb, arg, words, _ = rng.choice(st["can"])
             d = DIRS.get(arg, (0, 0)) if isinstance(arg, str) else (0, 0)
             foe = g.actor_at(g.player.x + d[0], g.player.y + d[1]) if d != (0, 0) else None
+            if verb == "toss":                     # it goes for what it was said to go for, not for whoever is beside you
+                foe = (g.flung(*d) or {}).get("foe")
             life, rig = foe and foe.hp, verb == "move" and st["push"].get(arg)
             menu = s.act(verb, arg).get("menu")
             if verb in ("talk", "act", "forge"):
