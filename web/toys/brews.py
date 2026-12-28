@@ -215,6 +215,8 @@ class Brews(Toy):
         elif kind == "string" and (by := next((g.signed[t] for t in w["pulled"] if t in g.signed), None)):
             g.signed[c] = by                       # still whoever's it was
         g.fx.append(dict(t="made", what=kind, at=[*c], me=[*me], of=[[*t] for t in w.get("pulled", w.get("held", ()))]))
+        if w["due"] and kind in ("string", "stitch"):       # a mark lies there now that did not
+            g.fx.append(dict(t="lay", a=0, what=max(range(6), key=lambda e: g.marks.get(c, g.marks.get(me, ((0,) * 6,)))[0][e]), tiles=[[*c, 0]]))
         g.pass_turn()
         return None
 
