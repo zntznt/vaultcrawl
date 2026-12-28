@@ -36,7 +36,7 @@ const twice = c => { c.style.width = c.width * UI + "px"; c.style.height = c.hei
 
 // ---- the bar: everything your hands can do, always in the same place
 const beside = () => st.actors.filter(a => a.foe && Math.max(Math.abs(nigh(a.x - st.me.x, LX / T / 2)), Math.abs(nigh(a.y - st.me.y, LY / T / 2))) === 1);
-const dueHere = () => st.marks.find(m => m[0] === st.me.x && m[1] === st.me.y && m[2] === 1 && m[3]);
+const dueHere = () => st.marks.find(m => m[0] === st.me.x && m[1] === st.me.y && m[2] === 1 && m[3] && st.me.feels);
 const art = name => st.arts.find(a => a.name === name), offered = verb => st.can.find(c => c[1] === verb);
 const standing = () => st.actors.reduce((n, a) => { const m = a.foe && st.marks.find(m => m[0] === a.x && m[1] === a.y && m[2] === 1); return n + (m ? Math.min(a.hp, m[3]) : 0); }, 0);
 const best = a => Object.entries(a.ways).sort(([, p], [, q]) => (q.way - p.way) || (p.me > 0) - (q.me > 0) || q.hurt - p.hurt)[0];
@@ -90,7 +90,7 @@ function offers() { const box = $("can"); box.replaceChildren(); if (!st.alive |
     const c = same[w.say] = chip(d, w.say, w.hot ? "hot" : w.bad ? "bad" : "", () => aim(d)); c.onpointerenter = () => { peek = w.marks || null; peekAt = w.at || null; }; c.onpointerleave = () => { peek = peekAt = null; }; box.append(c); } return; }
   // no walk gets you out: say so as soon as it is laid, and what kind of thing would. Which one, and which way, is the puzzle
   const due = dueHere(), knot = st.knot.length; if (knot) box.append(make("p", "warn knot", `You cannot walk out of this. ${st.knot.some(k => k !== "step") ? st.knot.includes("move") ? "The machine beside you can get you out, or what is marked safe." : "What is marked safe below can get you out." : "Take a step first: there is something to use from there."}`));
-  else if (due) { const outs = st.safe.map(([x, y]) => toDir(x - st.me.x, y - st.me.y)); box.append(make("p", "warn", `This tile goes off next, for ${Math.min(due[3], st.me.max / 3 | 0)}. `, outs.length ? "Step clear:" : "No clear step from here."), ...outs.map(d => chip(d, "", "safe", () => send("move", d)))); }
+  else if (due) { const outs = st.safe.map(([x, y]) => toDir(x - st.me.x, y - st.me.y)); box.append(make("p", "warn", `This tile goes off next, for ${st.me.feels}. `, outs.length ? "Step clear:" : "No clear step from here."), ...outs.map(d => chip(d, "", "safe", () => send("move", d)))); }
   for (const [keys, verb, arg, text, hot] of due ? st.can.filter(c => c[1] === "shove" && c[4]) : st.can) { const c = chip(keys, text, hot ? "hot" : verb === "explore" ? "far" : "", () => verb === "explore" ? run = { do: "explore" } : verb === "goto" ? run = { do: "goto", arg } : send(verb, arg)), w = verb === "move" && st.push[arg]; if (w) { c.onpointerenter = () => { peek = w.marks; }; c.onpointerleave = () => { peek = null; }; } box.append(c); }
   for (const a of st.arts) { const w = worth(a); if (w && (knot ? w.more : w.saves || w.more)) box.append(chip(String(ORDER.indexOf(a.name) + 1), `${a.name}: ${w.saves && !knot ? "gets you clear" : `does ${w.w.hurt}`}${w.saves && w.more && !knot ? `, and does ${w.w.hurt}` : ""}`, "art", () => use(a.name))); } }
 

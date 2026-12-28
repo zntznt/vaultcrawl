@@ -321,7 +321,7 @@ class Session:
             self.due.update({tag(g.signed[c]): n for c in gone if c in g.signed})
         out = dict(
             realm=self.realm_id(), turn=g.turn, region=g.region_name, room=g.room_at(p.x, p.y),
-            me=dict(id=tag(p), x=p.x, y=p.y, hp=max(0, p.hp), max=p.max_hp, atk=p.atk, defense=p.defense),
+            me=dict(id=tag(p), x=p.x, y=p.y, hp=max(0, p.hp), max=p.max_hp, atk=p.atk, defense=p.defense, feels=g.born(ahead[0].get((p.x, p.y), (0,))[0]) if ahead else 0),
             vis=self.flat(vis), actors=[self.actor(a) for a in g.actors if (a.x, a.y) in vis],
             things=self.things(known), toys={t.name: v for t in TOYS if (v := t.show(g, known)) is not None},
             props=[[*c, sorted(g.system("reactions").props.get(c, set()) | ({"wet"} if c in pools else set()))]
@@ -784,6 +784,11 @@ class Session:
         else:
             g._pending_sacrifice = None
             g.log("You turn away. The shrine crumbles to dust.")
+
+    def do_use(self, arg):
+        """[which toy, whatever it asked for]"""
+        if isinstance(arg, list) and len(arg) == 2 and (toy := next((t for t in TOYS if t.name == arg[0]), None)):
+            return toy.do(self.game, arg[1])
 
     def do_cast(self, arg):
         g, sig = self.game, self.game.system("sigils")

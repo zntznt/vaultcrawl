@@ -959,7 +959,7 @@ class Relit(Game):
     # ================================================================ how they fight
     def _drawn(self, a, shape) -> dict:
         """The tiles this figure would mark from here and how late each is, or nothing if it cannot reach you."""
-        foe, me = (a.x, a.y), (self.player.x, self.player.y)
+        foe, me = (a.x, a.y), self.prey(a)
         if shape in WIDE:
             room, edge = {foe}, [foe]
             while edge:
@@ -971,6 +971,17 @@ class Relit(Game):
         out = SMALL[shape](foe, me, self.trail)
         return {c: n for c, n in out.items() if c != foe and self.level.walkable(*c) and not (self.loop and c in self.steps)
                 and (self._sees(foe, c) or self._sees(me, c))} if me in out else {}
+
+    def prey(self, a) -> tuple:
+        """The tile this one is after: yours, unless something else has its eye."""
+        return next((c for t in TOYS if (c := t.aims(self, a))), (self.player.x, self.player.y))
+
+    def born(self, n) -> int:
+        """How much of a wound of `n` you would feel."""
+        n = min(n, self.player.max_hp // 3)        # three mistakes, not one
+        for t in TOYS:
+            n = t.bears(self, n)
+        return n
 
     def _sees(self, a, b) -> bool:
         """Nothing solid stands between two tiles."""
@@ -1252,7 +1263,7 @@ class Relit(Game):
 
     def _act(self, a):
         if a.allegiance != "monster":
-            return None if a.allegiance == "companion" and self._keep_up(a) else super()._act_once(a)
+            return None if any(t.leads(self, a) for t in TOYS) or a.allegiance == "companion" and self._keep_up(a) else super()._act_once(a)
         if not hasattr(a, "awake"):                # a hunter the engine sent: here, every foe holds a room
             self.actors.remove(a)
             return None
@@ -1263,7 +1274,8 @@ class Relit(Game):
             return None
         a.slammed = False
         self._call(a)
-        here, me = (a.x, a.y), (self.player.x, self.player.y)
+        here, me = (a.x, a.y), self.prey(a)
+        yours = me == (self.player.x, self.player.y)
         if a.wind:
             a.commit -= 1
             if a.commit < 1 or not any(c in self.marks for c in a.wind):
@@ -1288,11 +1300,9 @@ class Relit(Game):
         # it lets you go that far from its room. On a plain it stops there even beside you, well short of the seam
         if home and gap(me, home) > LEASH and (gap(here, me) > 2 or self.loop):
             return self._retire(a, home)
-        if t and t.plan(self, a):
+        if any(toy.leads(self, a) for toy in TOYS):
             return None
-        if self._hurl(a):
-            return None
-        if self._knot(a):
+        if yours and (t and t.plan(self, a) or self._hurl(a) or self._knot(a)):
             return None
         fuse = len(a.score)
         slow = self.boons["signal"] if not getattr(a, "signalled", False) else 0
@@ -1360,7 +1370,7 @@ class Relit(Game):
     def _inked(self, a, knot, fuse) -> dict | None:
         """The ground with one figure of its attack on it, or None if it does not reach you."""
         shape, element = knot
-        tiles = {} if (self.player.x, self.player.y) in self.steam else self._drawn(a, shape)
+        tiles = {} if self.prey(a) in self.steam else self._drawn(a, shape)
         if not tiles:
             return None
         k = len(a.score)                           # a whole attack landing on one tile is worth about one blow and a half
@@ -1385,7 +1395,7 @@ class Relit(Game):
             if not (knot and self.outs(marks, 1)):
                 return False
             self.tied = True
-        self.marks, a.blow, a.goal = marks, shape, (self.player.x, self.player.y)
+        self.marks, a.blow, a.goal = marks, shape, self.prey(a)
         self.signed.update(dict.fromkeys(tiles, a))
         a.wind = [*(a.wind or ()), *tiles]
         self.fx.append(dict(t="lay", a=tag(a), what=element, tiles=[[*c, late] for c, late in tiles.items()]))
@@ -1600,10 +1610,12 @@ class Relit(Game):
 
     def _wound(self, att, n, link=0):
         p = self.player
+        if n and not (n := self.born(n)):
+            return None
         if self.standins > 0:
             self.standins -= 1
             return self._pop("figure")
-        n = max(1, min(n, p.max_hp // 3) - self.boons["mech"])      # three mistakes, not one
+        n = max(1, n - self.boons["mech"])
         self.fx.append(dict(t="hit", a=0, b=tag(p), at=[p.x, p.y], n=n, link=link))
         if self.boons["mech"]:
             self._pop("mech")

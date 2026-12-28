@@ -56,14 +56,38 @@ class Toy:
         """What to offer right now: [key, verb, argument, words, is it pressing]. Every line of it must work when chosen."""
         return []
 
+    # ---- the four that reach into a fight. What they offer there goes in `strike`, as ["e", "use", [self.name, anything], words, hot]
+    def do(self, g, arg):
+        """You chose what you offered: the page sent ["use", [name, arg]], where `arg` is anything a page could send. Spend the
+        turn if it takes one (`g.wait()`), or do nothing and say why."""
+
+    def leads(self, g, a) -> bool:
+        """`a` is about to take its turn. A creature: it is awake, free to act and has seen you. A companion or a beast: always.
+        True if this was its turn."""
+        return False
+
+    def aims(self, g, a):
+        """The tile this creature is after in place of you, or None. Its walk and the marks of its attack go there."""
+        return None
+
+    def bears(self, g, n) -> int:
+        """How much of a wound of `n` you would feel. Asked beforehand as well, so it must change nothing."""
+        return n
+
     def show(self, g, known: set):
         """What the page needs to draw it: plain lists and dicts, only of tiles you have seen. None for nothing."""
         return None
 
 
+from web.toys.allies import TOYS as ALLIES  # noqa: E402
+from web.toys.beings import TOYS as BEINGS  # noqa: E402
+from web.toys.brews import TOYS as BREWS  # noqa: E402
 from web.toys.country import TOYS as COUNTRY  # noqa: E402
+from web.toys.ground import TOYS as GROUND  # noqa: E402
 from web.toys.growth import TOYS as GROWTH  # noqa: E402
+from web.toys.hunters import TOYS as HUNTERS  # noqa: E402
 from web.toys.life import TOYS as LIFE  # noqa: E402
 from web.toys.locks import TOYS as LOCKS  # noqa: E402
+from web.toys.sigils import TOYS as SIGILS  # noqa: E402
 
-TOYS = [t() for t in (*COUNTRY, *LOCKS, *GROWTH, *LIFE)]
+TOYS = [t() for t in (*COUNTRY, *LOCKS, *GROWTH, *LIFE, *BEINGS, *SIGILS, *ALLIES, *HUNTERS, *BREWS, *GROUND)]
