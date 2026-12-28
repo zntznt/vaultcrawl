@@ -1128,13 +1128,13 @@ class Relit(Game):
             if not n or a not in self.actors:
                 continue
             landed = landed or a.allegiance == "monster" and bin(has).count("1") > 1
-            if has >> 3 & 1:
-                a._staggered = 1
             by = self.signed.get((a.x, a.y))
             self.fx.append(dict(t="hit", a=0, b=tag(a), at=[a.x, a.y], n=self.feels(a, n), link=link))
             if hasattr(a, "awake"):
                 self._rouse(a)
             self._ping(a, n, by)
+            if has >> 3 & 1:                       # after the wound, which was foretold for one that can still move
+                a._staggered = 1
         by = self.signed.get(me)
         if gone.get(me, (0,))[0]:
             self._wound(by, gone[me][0], gone[me][2])
