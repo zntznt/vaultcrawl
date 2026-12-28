@@ -260,3 +260,43 @@ def test_nobody_is_ever_shut_in_by_a_clash(ring):
     put(4, 0, FIRE, rest=False)
     g.wait()
     assert g.fair() and not g.ahead()[0].get(at(1), (0,))[0]
+
+
+def test_by_itself_a_clash_sets_off_the_machine_it_passes(ring):
+    g, a, put, at = ring
+    a.x, a.y = at(6, 1)
+    g.player.x, g.player.y = at(0, 1)
+    g.level.rigs[at(3, -1)] = ["ladle", 0]
+    put(1, 0, FIRE)
+    put(6, 0, FIRE, rest=False)
+    g.wait()
+    g.wait()
+    assert g.rigs[at(3, -1)][1]
+
+
+def test_by_itself_a_clash_fills_shut_wings(ring):
+    g, a, put, at = ring
+    a.kind = "wisp"
+    TRADES["wisp"].arm(g, a)
+    a.open, a.flap, a.lull, a.score = 0, 1, 5, [("wall", ICE)]
+    a.x, a.y = at(4, 1)
+    g.player.x, g.player.y = at(0, 1)
+    put(2, 0, FIRE)
+    put(6, 0, FIRE, rest=False)
+    g.wait()
+    hp, due = a.hp, g.ahead()[0][at(4, 1)][0]
+    g.wait()
+    assert due and a.hp == hp and a.let and g.marks[at(4, 1)][0][FIRE] >= due      # it went in, and comes out again
+
+
+def test_by_itself_a_closed_line_is_the_way_out_of_an_attack_too_wide_to_leave(ring):
+    g, a, put, at = ring
+    every = {at(i, j): 0 for i in range(7) for j in (-1, 0, 1)}
+    g._drawn = lambda a, shape: {c: 0 for c in every if c != (a.x, a.y)}
+    # nowhere to walk in time
+    for c in [(x, y) for x in range(g.level.w) for y in range(g.level.h) if (x, y) not in every]:
+        g.level.tiles[c[1]][c[0]] = "#"
+    a.open = 0
+    assert not g.fair(g._inked(a, ("wall", FIRE), 2))
+    put(0, 0, FIRE)
+    assert g.fair(g._inked(a, ("wall", FIRE), 2))
