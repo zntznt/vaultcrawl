@@ -89,6 +89,16 @@ class Toy:
         """How much of a wound of `n` this creature would feel: as `takes` in web/trades, asked after it, and it must change nothing."""
         return n
 
+    def closes(self, g, element: int) -> set:
+        """The tiles on which no creature can mark this element. Its attack is laid with holes there, or not at all if nothing is left."""
+        return set()
+
+    def over(self, g, a):
+        """The attack of this creature has just gone off and it stands open (`a.open`). `a.blow` is the last shape, `a.goal` whom it was after."""
+
+    def hurt(self, g, a, n, how):
+        """This creature has just lost `n` life, by a "blow" of yours or by anything else ("blast"). It may be down; it has not been taken away yet."""
+
     def show(self, g, known: set):
         """What the page needs to draw it: plain lists and dicts, only of tiles you have seen. None for nothing."""
         return None
@@ -99,10 +109,15 @@ from web.toys.beings import TOYS as BEINGS  # noqa: E402
 from web.toys.brews import TOYS as BREWS  # noqa: E402
 from web.toys.country import TOYS as COUNTRY  # noqa: E402
 from web.toys.ground import TOYS as GROUND  # noqa: E402
+from web.toys.corners import TOYS as CORNERS  # noqa: E402
+from web.toys.fates import TOYS as FATES  # noqa: E402
+from web.toys.feet import TOYS as FEET  # noqa: E402
 from web.toys.growth import TOYS as GROWTH  # noqa: E402
+from web.toys.hands import TOYS as HAND  # noqa: E402
 from web.toys.hunters import TOYS as HUNTERS  # noqa: E402
 from web.toys.life import TOYS as LIFE  # noqa: E402
+from web.toys.lines import TOYS as LINES  # noqa: E402
 from web.toys.locks import TOYS as LOCKS  # noqa: E402
 from web.toys.sigils import TOYS as SIGILS  # noqa: E402
 
-TOYS = [t() for t in (*COUNTRY, *LOCKS, *GROWTH, *LIFE, *BEINGS, *SIGILS, *ALLIES, *HUNTERS, *BREWS, *GROUND)]
+TOYS = [t() for t in (*COUNTRY, *LOCKS, *GROWTH, *LIFE, *BEINGS, *SIGILS, *ALLIES, *HUNTERS, *BREWS, *GROUND, *LINES, *HAND, *FEET, *CORNERS, *FATES)]

@@ -1557,7 +1557,8 @@ class Relit(Game):
     def _inked(self, a, knot, fuse) -> dict | None:
         """The ground with one figure of its attack on it, or None if it does not reach you."""
         shape, element = knot
-        tiles = {} if self.prey(a) in self.steam else self._drawn(a, shape)
+        shut = {c for toy in TOYS for c in toy.closes(self, element)}
+        tiles = {} if self.prey(a) in self.steam else {c: late for c, late in self._drawn(a, shape).items() if c not in shut}
         if not tiles:
             return None
         k = len(a.score)                           # a whole attack landing on one tile is worth about one blow and a half
@@ -1600,6 +1601,8 @@ class Relit(Game):
                        key=lambda c: (gap(c, (x, y)), gap(c, (a.x, a.y)), c), default=None)
             if land:
                 a.x, a.y = land
+        for toy in TOYS:
+            toy.over(self, a)
 
     # ---------------------------------------------------------------- a note calls one it links to
     def _friend(self, a):
@@ -1762,7 +1765,9 @@ class Relit(Game):
             self.log(f"You strike {foe.name} for {d}.", ambient=True)
         elif t := self.trade(foe):
             t.missed(self, foe)
-        if foe.hp <= 0:
+        for toy in TOYS if d else ():
+            toy.hurt(self, foe, d, "blow")
+        if foe.hp <= 0 and foe in self.actors:
             self._fell(foe)
         if d and sent:
             self._send(at, way, sent)
@@ -1771,8 +1776,10 @@ class Relit(Game):
         """A wound that is not a blow of yours: sparks, stars, one foe standing in another's way."""
         if a.hp <= 0 or a not in self.actors:
             return
-        a.hp -= self.takes(a, n)
-        if a.hp <= 0:
+        a.hp -= (n := self.takes(a, n))
+        for toy in TOYS if n else ():
+            toy.hurt(self, a, n, "blast")
+        if a.hp <= 0 and a in self.actors:
             self._fell(a, by)
 
     def _fell(self, foe, by=None):
