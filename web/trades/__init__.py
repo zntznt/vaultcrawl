@@ -61,6 +61,7 @@ class Trade:
 
 from web.trades.echo import Echo  # noqa: E402
 from web.trades.revenant import Revenant  # noqa: E402
+from web.trades.scribe import Scribe  # noqa: E402
 from web.trades.wisp import Wisp  # noqa: E402
 
-TRADES = {t.name: t for t in (Echo(), Revenant(), Wisp())}
+TRADES = {t.name: t for t in (Echo(), Revenant(), Scribe(), Wisp())}
