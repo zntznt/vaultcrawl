@@ -1,4 +1,477 @@
-"""What an angered house does about you."""
+"""The houses: what they hold against you, whom they send, and what they owe.
+
+Every creature belongs to a house. A world is one house's, but a few rooms on its border, whose notes link into another world, are
+held by one of theirs. Fell enough of a house and it sends ONE hunter: of its own kind and colours, with what that kind is known for. It comes in by the
+door you came by and walks in your footsteps, tile for tile, looking at nothing else, until it sees you. It has learned the way of
+fighting that did its house the most harm, and has an answer to that one:
+
+    blows       it carries a board, and turns it to whatever side you last struck from. It takes four blows, and then it is in pieces
+    shoves      it has dug its feet in: it does not move, and you can push off from it and fly
+    crystals    with nothing else to do it treads out every mark under it and beside it, and that is its turn
+
+Creatures of two houses at odds go for each other when they see each other. Fell the hunter and you hold its house to one strike of the
+kind it had. The same for a good turn: a room talked round, or somebody of that country who got what they wanted.
+"""
 from __future__ import annotations
 
-TOYS = ()
+from collections import Counter
+from itertools import takewhile
+from zlib import crc32
+
+from web.figures import OWN, REACH, SMALL
+from web.marks import ORTH, add, forecast, survivable
+from web.toys import Toy
+
+KEYS = {(1, 0): "l", (-1, 0): "h", (0, 1): "j", (0, -1): "k", (-1, -1): "y", (1, -1): "u", (-1, 1): "b", (1, 1): "n"}
+WAYS = {k: d for d, k in KEYS.items()}
+LEARNS = ("blow", "shove", "burst")
+NEED = 3                               # rooms of one house you can take before it sends somebody; in a small world, and the first time of all, one less
+LEAD, CLOSE = 12, 6                    # turns from the news to the door, and how many steps from you it is let in
+DOORS = 2                              # how many doors it follows you through
+SEE = 4                                # from how far two houses at odds go for each other
+HOLD = 7                               # and how far off it waits while you are busy with one of its own
+PATIENCE = 120                         # turns without a scratch on it, and it goes home
+FLY = 3
+BOARD = 4                              # the blows a board takes before it is in pieces
+
+
+def far(g, a, b) -> int:
+    return max(map(abs, g.off(a, b)))
+
+
+def spot(a) -> tuple:
+    return a.x, a.y
+
+
+class Hunters(Toy):
+    name = "hunters"
+
+    # ================================================================ what is known about the houses
+    @staticmethod
+    def mind(g) -> dict:
+        """What walks with you from world to world."""
+        return g.__dict__.setdefault("hunt", dict(hurts=Counter(), harm={}, taught={}, felled=Counter(), lost=Counter(), sent=0, owes={}, out=None, met=0))
+
+    @staticmethod
+    def title(g, house) -> str:
+        names = {f["id"]: f["name"] for f in g.m["bible"].get("factions", ())}
+        name = names.get(house, "Nobody's house")
+        return name if [*names.values()].count(name) < 2 else f"{name} of {next((r['name'] for r in g.m['regions'] if r['factionId'] == house), 'nowhere')}"
+
+    @staticmethod
+    def land(g, house) -> dict:
+        return next((r for r in g.m["regions"] if r["factionId"] == house), {})
+
+    @staticmethod
+    def house(a):
+        lord = getattr(a, "lord", None)
+        return getattr(lord or a, "faction", "") or None
+
+    @staticmethod
+    def at_odds(g, a, b) -> bool:
+        """Strangers are at odds, unless one house serves the other or stands with it."""
+        if not a or not b or a == b:
+            return False
+        ties = next((f.get("relations", ()) for f in g.m["bible"].get("factions", ()) if f["id"] == a), ())
+        return next((r.get("stance") for r in ties if r["factionId"] == b), "") not in ("ally", "vassal")
+
+    def need(self, g, house) -> int:
+        s = self.mind(g)
+        return max(2, NEED - (len(self.land(g, house).get("notes", ())) < 6 or not s["sent"]) + s["felled"][house] - s["lost"][house])
+
+    def place(self, g, rooms):
+        """On the border, where a quarter of a note's links and more go into one other world, one of that world's house may hold the room: the nearest few."""
+        nodes, lean = g.m["graph"]["nodes"], []
+        for n in g.holders:
+            to = Counter(nodes.get(b, {}).get("community", -1) for b in nodes.get(n, {}).get("neighbors", ()))
+            own = nodes.get(n, {}).get("community", -1)
+            c = max((c for c in to if c != own and not self.land(g, f"faction_{c}").get("still", True)), key=lambda c: (to[c], -c), default=None)
+            if c is not None and 4 * to[c] >= to.total():
+                lean.append((-to[c] / to.total(), n, c))
+        for _, n, c in sorted(lean)[:len(g.holders) // 4]:
+            g.holders[n].faction = f"faction_{c}"
+        self.at(g).update(held=dict(g.holders), way={}, last=None, door=None)
+
+    # ================================================================ once a turn
+    def turn(self, g):
+        self._walked(g)
+        self._count(g)
+        self._news(g)
+        self._quarrel(g)
+
+    def entered(self, g, c):
+        self._walked(g)
+
+    def _walked(self, g):
+        """Write down where you went, and see to it that a door does not shake the hunter off."""
+        s, at, me = self.mind(g), self.at(g), spot(g.player)
+        h = s["out"]
+        if s.get("ground") is not g.level:
+            s["ground"], at["last"], at["door"] = g.level, None, me
+            at.setdefault("way", {})
+            if h:
+                self._away(g, h["who"])
+                h["here"] = False
+            if h and h["on"] and self._open(g):
+                h.update(doors=h["doors"] + 1, on=False, left=max(5, min(LEAD, h["back"])))
+                if h["doors"] > DOORS:
+                    self._lost(g, h)
+                    h = None
+        if at["last"] not in (None, me):
+            at["way"][at["last"]] = me
+        at["last"] = me
+        if h and h["here"] and not h["who"].awake and h["who"].hp == h["who"].max_hp:
+            h["who"].hp = h["hp"]                  # a door of a house makes everybody whole. Not this one
+
+    @staticmethod
+    def _open(g) -> bool:
+        """Is this somewhere a hunter goes? Not the hall, not the quiet worlds, not below."""
+        return g._on_surface() and not g.lands.get(g.land, {}).get("still", True)
+
+    @staticmethod
+    def _away(g, a):
+        for them in (g.actors, *(snap["actors"] for snap in g._realms.values())):
+            them[:] = [o for o in them if o is not a]
+        a.wind, a.open, a.commit = None, 0, 0
+
+    def _count(self, g):
+        """Who was hurt, and how; who fell, and who was talked round."""
+        s, at = self.mind(g), self.at(g)
+        new = g.fx[s["n"]:] if s.get("fx") is g.fx else g.fx[:]
+        s.update(fx=g.fx, n=len(g.fx))
+        way, shoved, you = "blow", None, getattr(g.player, "_tag", 0)
+        for f in new:
+            if f["t"] in ("shove", "throw"):
+                way = "shove" if f["t"] == "shove" and f["what"] in ("along", "wall", "pair") else "burst"
+                shoved = f.get("to") if way == "shove" else None
+            elif f["t"] == "hit" and (a := next((a for a in [*g.actors, *at.get("held", {}).values(), *([s["out"]["who"]] if s["out"] else [])] if getattr(a, "_tag", 0) == f["b"]), None)) and self.house(a):
+                how = way if f["a"] == you and you else "shove" if f["at"] == shoved else "burst"
+                if f["a"] in (you, 0) and not (f["a"] == 0 and getattr(a, "quarrel", None)):
+                    s["harm"].setdefault(self.house(a), Counter())[how] += f["n"]
+                if how == "blow" and "blow" in getattr(a, "learned", ()):
+                    past = getattr(a, "flap", 1) == 0 or getattr(a, "down", 0) or any(o["t"] == "past" and o["b"] == f["b"] for o in new)
+                    if not f["n"] and self._shut(g, a) and not past:      # what its kind does comes first, and the board after that
+                        a.board -= 1
+                        g.fx.append(dict(t="board", at=f["at"], b=f["b"], left=a.board))
+                    a.side = self._from(g, a)
+        s["n"] = len(g.fx)
+        for note, a in list(at.get("held", {}).items()):
+            if g.holders.get(note) is not a:
+                del at["held"][note]
+                if a.allegiance != "monster":
+                    self._good(g, self.house(a))
+                elif not getattr(a, "quarrel", None):       # one that fell to another house is not on you
+                    s["hurts"][self.house(a)] += 1
+        met = g.__dict__.get("life_met", ())
+        for _, land in met[s["met"]:]:
+            self._good(g, g.lands.get(land, {}).get("factionId"))
+        s["met"] = len(met)
+
+    def _good(self, g, house):
+        """You did this house a good turn. It calls off whoever it has sent, or else it owes you one."""
+        s = self.mind(g)
+        if not house:
+            return
+        s["hurts"][house] = max(0, s["hurts"][house] - 1)
+        if s["out"] and s["out"]["house"] == house:
+            self._end(g, "called off")
+        elif house not in s["owes"]:
+            kind, element = self._kind(g, house)[1:]
+            self._owe(g, house, OWN.get(kind, "cross"), element)
+
+    def _owe(self, g, house, shape, element):
+        self.mind(g)["owes"][house] = [shape, element]
+        g.fx.append(dict(t="owed", house=self.title(g, house), what=element))
+        g.log(f"You take the word of {self.title(g, house)}: one strike, when you call for it.")
+
+    def _end(self, g, how):
+        s = self.mind(g)
+        h, s["out"] = s["out"], None
+        if h["who"].allegiance == "monster":
+            self._away(g, h["who"])
+        g.fx.append(dict(t="hunt", how=how, house=self.title(g, h["house"])))
+        return h
+
+    def _lost(self, g, h):
+        """Three doors, and it is gone. But now they know how you fight."""
+        s = self.mind(g)
+        s["lost"][h["house"]] += 1
+        s["taught"][h["house"]] = h["who"].learned
+        self._end(g, "lost")
+
+    # ================================================================ the hunter
+    def _kind(self, g, house) -> tuple:
+        """Whose turn it is to go: a note of theirs, what kind holds it, and the element of their country."""
+        from web.relight import HOME
+        from web.trades import TRADES
+        r = self.land(g, house)
+        them = sorted((e["sourceNoteId"], e["archetype"]) for e in g.m["enemies"] if e["regionId"] == r.get("id"))
+        them = [e for e in them if e[1] in TRADES] or them or [(r.get("sourceNoteId", ""), "warden")]
+        n = self.mind(g)["felled"][house] + self.mind(g)["lost"][house]
+        return *them[(crc32(f"{g.seed}:{house}".encode()) + n) % len(them)], HOME.get(r.get("element"), 0)
+
+    @staticmethod
+    def fit(g, a, danger, element):
+        """It is given its life and its attacks: half as much life again as whoever holds a room, and the colour of its own country."""
+        g._arm(a, danger)
+        a.hp = a.max_hp = a.max_hp * 3 // 2
+        a.kinds = [element, *[e for e in a.kinds if e != element][:2]]
+        a.score = [(shape, e) for (shape, _), e in zip(a.score, a.kinds)]
+
+    def _send(self, g, house):
+        from runtime.entities import Actor
+        s = self.mind(g)
+        note, kind, element = self._kind(g, house)
+        a = Actor(x=-1, y=-1, glyph="H", name="", hp=1, max_hp=1, atk=1, source=note, faction=house)
+        self.fit(g, a, min(5, 2 + g.relit // 6), element)
+        harm = s["harm"].pop(house, Counter())
+        a.learned = list(dict.fromkeys([max(LEARNS, key=lambda w: harm[w]), *s["taught"].pop(house, ())]))[:2]
+        a.name, a.braced, a.side, a.board, a.guarded = f"the {kind} hunter of {self.title(g, house)}", "shove" in a.learned, None, BOARD, True
+        s["hurts"][house], s["sent"] = 0, s["sent"] + 1
+        s["out"] = dict(house=house, who=a, left=LEAD, here=False, on=False, doors=0, back=LEAD, hp=a.hp, idle=0)
+        g.fx.append(dict(t="hunt", how="sent", house=self.title(g, house)))
+        g.log(f"{self.title(g, house)} sends a hunter after you.")
+
+    @staticmethod
+    def busy(g, but=None) -> list:
+        """Who has you in a fight already."""
+        return [o for o in g.actors if o is not but and o.allegiance == "monster" and getattr(o, "awake", False) and far(g, spot(o), spot(g.player)) <= 9]
+
+    def _news(self, g):
+        s = self.mind(g)
+        h = s["out"]
+        if h is None:
+            if self._open(g) and not g.marks and not self.busy(g):
+                worst = min((f for f in sorted(s["hurts"]) if s["hurts"][f] >= self.need(g, f)), key=lambda f: -s["hurts"][f], default=None)
+                if worst:
+                    self._send(g, worst)
+            return
+        a = h["who"]
+        if a.allegiance != "monster":
+            return self._end(g, "talked round")
+        if h["here"] and a.hp <= 0:
+            house = h["house"]
+            s["felled"][house] += 1
+            self._end(g, "felled")
+            return self._owe(g, house, a.score[0][0], a.score[0][1])
+        if h["here"] and not any(o is a for o in g.actors):      # it would have closed your last way: it comes in again later
+            h.update(here=False, left=2)
+        if h["here"]:
+            h["idle"] = h["idle"] + 1 if a.hp == h["hp"] else 0
+            if h["idle"] > PATIENCE:
+                return self._lost(g, h)
+            self._follow(g, a, h)
+            h["hp"], h["back"] = a.hp, len(self.path(g, a))
+        elif self._open(g) and not g.marks and not self.busy(g) and g.player.hp * 2 >= g.player.max_hp:
+            h["left"] -= 1
+            if h["left"] < 1:
+                self._come(g, h)
+
+    def _follow(self, g, a, h):
+        """On your trail it has not seen you: it is as good as asleep, and looks at nothing but the footsteps. In sight of you it wakes."""
+        a.stood, a.kept, a.post = spot(a), True, g.prey(a) if g.hostile(a, g.player) else None       # as one called away from its room: it walks on lit ground too
+        near = far(g, spot(a), spot(g.player)) <= REACH and g._sees(spot(a), spot(g.player))
+        if a.awake and not near and not a.wind and a.open < 1 and getattr(a, "_staggered", 0) < 1:
+            a.awake = False
+        if a.awake or self._waits(g, a, h):
+            return
+        if near:
+            a.awake = g.hostile(a, g.player)
+            return
+        way = self.path(g, a)
+        other = way and g.actor_at(*way[0])
+        if way and way[0] != spot(g.player) and (not other or other.allegiance in ("npc", "wild")):
+            if other:
+                other.x, other.y = spot(a)
+            a.x, a.y = a.stood = way[0]
+
+    def _waits(self, g, a, h) -> bool:
+        """It leaves you to its own kin until that is over, unless you have hurt it."""
+        return a.hp >= h["calm"] and far(g, spot(a), spot(g.player)) <= HOLD and any(not self.at_odds(g, self.house(a), self.house(o)) for o in self.busy(g, a))
+
+    def _come(self, g, h):
+        a, me, at = h["who"], spot(g.player), self.at(g)
+        steps, door = g._reach(me), g._reach(at["door"] or me)
+        free = [c for c in door if c in steps and g.actor_at(*c) is None and c != me and c not in g.steps and c not in g._gates]
+        if not free:
+            return
+        a.x, a.y = min(free, key=lambda c: (steps[c] < CLOSE, -steps[c] if steps[c] < CLOSE else door[c], c))
+        g.actors.append(a)
+        h.update(here=True, on=True, calm=a.hp, idle=0)
+        a.awake = False
+        g.fx.append(dict(t="hunt", how="here", house=self.title(g, h["house"]), at=[a.x, a.y]))
+
+    def path(self, g, a) -> list:
+        """The tiles it will walk on its way to you, if you stay where you are."""
+        out, c, me, reach = [], spot(a), spot(g.player), None
+        while c != me and len(out) < 400:
+            n = self._after(g, c)
+            if n is None or n in out:
+                reach = reach or g._reach(me)
+                n = min((t for i, j in ORTH for t in [g.steps.get((c[0] + i, c[1] + j), (c[0] + i, c[1] + j))] if reach.get(t, 9999) < reach.get(c, 9999)),
+                        key=lambda t: (reach[t], t), default=None)
+                if n is None:
+                    break
+            out.append(n)
+            c = n
+        return out
+
+    def _after(self, g, c):
+        """Where you went from this tile, the last time you left it."""
+        way, n = self.at(g)["way"], None
+        n = way.get(c)
+        if n in g.steps:                           # you did not stop on the threshold, and it does not
+            return way.get(n)
+        return n if n and far(g, c, n) == 1 else None
+
+    def leads(self, g, a) -> bool:
+        h = self.mind(g)["out"]
+        if not h or a is not h["who"]:
+            return False
+        if "burst" in a.learned and self._tread(g, a):
+            return True
+        if getattr(a, "quarrel", None):
+            return False
+        return self._waits(g, a, h)
+
+    # ---------------------------------------------------------------- what it has learned
+    @staticmethod
+    def _from(g, a) -> tuple:
+        from web.relight import octant
+        return octant(*g.off(spot(a), spot(g.player)))
+
+    def _shut(self, g, a) -> bool:
+        """Do you stand on the side its board is on?"""
+        return a.board > 0 and bool(a.side) and sum(i * j for i, j in zip(a.side, self._from(g, a))) > 0
+
+    def felt(self, g, a, n, how, wait) -> int:
+        learned = getattr(a, "learned", ())
+        if how == "blow" and "blow" in learned and self._shut(g, a):
+            return 0
+        if how == "blast" and wait and "burst" in learned and a.awake and not a.wind and a.open < 1 and getattr(a, "_staggered", 0) < 1:
+            return 0                               # it will have trodden it out by then
+        return n
+
+    @staticmethod
+    def _tread(g, a) -> bool:
+        tiles = {c for c in (spot(a), *((a.x + i, a.y + j) for i, j in ORTH)) if c in g.marks and g.signed.get(c) is not a}
+        if not tiles:
+            return False
+        was = g.marks
+        g._sweep(tiles)
+        if not (g.fair() or g.knotted()):
+            g.marks = was
+            return False
+        g.fx.append(dict(t="tread", at=[a.x, a.y], tiles=[[*c] for c in sorted(tiles)]))
+        return True
+
+    # ================================================================ two houses at odds
+    def _quarrel(self, g):
+        them = [a for a in g.actors if a.allegiance == "monster" and hasattr(a, "awake")]
+        for a in them:
+            was, a.quarrel = getattr(a, "quarrel", None), None
+            out = self.mind(g)["out"]
+            if not a.awake and not (out and a is out["who"]):
+                continue
+            foes = [o for o in them if o is not getattr(a, "bound", None) and self.at_odds(g, self.house(a), self.house(o)) and far(g, spot(a), spot(o)) <= SEE and g._sees(spot(a), spot(o))]
+            o = min(foes, key=lambda o: (far(g, spot(a), spot(o)), o.x, o.y), default=None)
+            if o and far(g, spot(a), spot(o)) <= far(g, spot(a), spot(g.player)):
+                a.quarrel, a.awake = o, True
+                g._rouse(o)
+                if was is None:
+                    g.fx.append(dict(t="quarrel", at=[a.x, a.y], to=[o.x, o.y]))
+
+    def aims(self, g, a):
+        o = getattr(a, "quarrel", None)
+        return spot(o) if o and o.hp > 0 and any(q is o for q in g.actors) else None
+
+    # ================================================================ what you can do about it
+    def _off(self, g, d):
+        """Where pushing off from a hunter with its feet dug in would land you, `d` being the way to it. None if nowhere good."""
+        a, c = g.actor_at(g.player.x + d[0], g.player.y + d[1]), spot(g.player)
+        if a is None or not getattr(a, "braced", False) or a.allegiance != "monster":
+            return None
+        for _ in range(FLY):
+            n = g.lap((c[0] - d[0], c[1] - d[1]))
+            if not g.level.walkable(*n) or g.actor_at(*n) or n in g.steps or n in g._gates:
+                break
+            c = n
+        return c if far(g, c, spot(g.player)) > 1 and c not in g.system("structures").traps and g.haven(c) else None
+
+    def called(self, g, house) -> dict | None:
+        """What the strike this house owes you would do from where you stand. It goes off this very turn, and whatever is marked under it goes too."""
+        shape, element = self.mind(g)["owes"][house]
+        me, now, best = spot(g.player), (g.ahead() or [{}])[0], None
+        foes = [a for a in g.actors if g.hostile(g.player, a)]
+        does = lambda gone: sum(g.feels(a, gone.get(spot(a), (0,))[0]) for a in foes)
+        full = {spot(a) for a in g.actors}
+        for t in foes:
+            if not getattr(t, "awake", False) or far(g, me, spot(t)) > REACH or not g._sees(me, spot(t)):
+                continue
+            tiles = sorted(c for c in SMALL[shape](me, spot(t), g.trail) if c != me and g.level.walkable(*c) and (g._sees(me, c) or g._sees(spot(t), c)))
+            marks = dict(g.marks)
+            for c in tiles:
+                add(marks, c, element, 2 * g.force(), 1)
+            ahead = forecast(marks, g.wet(), g.law) or [{}]
+            if ahead[0].get(me, (0,))[0] or not survivable(me, ahead[1:], lambda c: g.level.walkable(*c) and c not in full):
+                continue
+            n = does(ahead[0])
+            if n > does(now) and (best is None or n > best["n"]):
+                best = dict(n=n, marks=marks, tiles=tiles, what=element, fells=sum(g.feels(a, ahead[0].get(spot(a), (0,))[0]) >= a.hp for a in foes))
+        return best
+
+    def strike(self, g) -> list:
+        out = []
+        due = bool((g.ahead() or [{}])[0].get(spot(g.player), (0,))[0])
+        for d, k in KEYS.items():
+            if c := self._off(g, d):
+                out.append(["e", "use", [self.name, ["off", k]], f"Push off from the hunter: you fly {far(g, c, spot(g.player))} back", due])
+        calls = [(w, h) for h in sorted(self.mind(g)["owes"]) if (w := self.called(g, h))]
+        if calls:
+            w, h = max(calls, key=lambda c: c[0]["n"])
+            out.append(["e", "use", [self.name, ["call", h]], f"Call in what {self.title(g, h)} owes you: does {w['n']}" + (", enough to fell it" if w["fells"] else ""), bool(w["fells"])])
+        return out
+
+    def do(self, g, arg):
+        if not (isinstance(arg, list) and len(arg) == 2 and all(isinstance(v, str) for v in arg)):
+            return
+        what, which = arg
+        p = g.player
+        if what == "off" and which in WAYS and (c := self._off(g, WAYS[which])):
+            g.fx.append(dict(t="flew", at=[p.x, p.y], to=[*c]))
+            p.x, p.y = c
+        elif what == "call" and which in self.mind(g)["owes"] and (w := self.called(g, which)):
+            del self.mind(g)["owes"][which]
+            g.marks = w["marks"]
+            g.fx.append(dict(t="called", at=[p.x, p.y], what=w["what"], tiles=[[*c] for c in w["tiles"]]))
+        else:
+            return g.log("Nobody owes you that here.")
+        g.phased = True                            # it was not your own two feet
+        g.pass_turn()
+
+    # ================================================================ what the page is told
+    def says(self, g, a) -> str:
+        lines = dict(blow="Its board is in pieces" if a.board < 1 else f"Its board is on this side, where you struck last. Strike from another, or break it: {a.board} more" if self._shut(g, a)
+                     else "It has learned your blows: its board goes to the side you last struck from",
+                     shove="It has learned your shoves: it will not budge, but you can push off from it",
+                     burst="It has learned your crystals: when it is free it treads out the marks beside it, and that is its turn")
+        return ". ".join(lines[w] for w in a.learned)
+
+    def show(self, g, known):
+        s, home = self.mind(g), g.lands.get(g.land, {}).get("factionId")
+        houses = [dict(name=self.title(g, f), hurts=min(s["hurts"][f], self.need(g, f)), need=self.need(g, f), owes=f in s["owes"], here=f == home)
+                  for f in sorted({*(f for f, n in s["hurts"].items() if n), *s["owes"], *([home] if home and self._open(g) else [])}, key=lambda f: (f != home, f))]
+        seen = [a for a in g.actors if a.allegiance == "monster" and spot(a) in known and self.house(a)]
+        out = dict(houses=houses, strangers=[[a._tag, self.title(g, self.house(a)), self.at_odds(g, home, self.house(a))] for a in seen if home and self.house(a) != home and hasattr(a, "_tag")],
+                   feuds=[[*spot(a), *spot(a.quarrel)] for a in seen if getattr(a, "quarrel", None)], hunter=None)
+        if h := s["out"]:
+            a, at = h["who"], self.at(g)
+            out["hunter"] = dict(house=self.title(g, h["house"]), kind=a.kind, here=h["here"], doors=DOORS - h["doors"], open=self._open(g), left=h["left"], door=list(at.get("door") or ()),
+                                 learned=a.learned, says=self.says(g, a))
+            if h["here"]:
+                way = self.path(g, a)
+                out["hunter"].update(id=getattr(a, "_tag", 0), at=[a.x, a.y], steps=len(way), way=[[*c] for c in takewhile(known.__contains__, way)], side=list(a.side or ()) if a.board else [], board=a.board)
+        return out
+
+
+TOYS = (Hunters,)
