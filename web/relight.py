@@ -2111,7 +2111,7 @@ class Relit(Game):
         else:                                      # whatever you did, it was no step
             self.run = 0
         self._come_through()
-        for a in self.actors:                      # asleep in its own room it mends, one a turn
+        for a in self.holders.values():            # asleep in its own room it mends, one a turn
             if a.allegiance == "monster" and not getattr(a, "awake", True) and 0 < a.hp < a.max_hp:
                 a.hp += 1
         self._tick()
