@@ -13,10 +13,11 @@ const feel = (n, a = 2) => calm ? 0 : Math.sin(time * 2.2 + n * 1.7) * a;
 MORE.heavy.root = {
   draw(o, x, y) { const d = o.more; if (!d.rim) return;
     const near = c => { const [X, Y] = px2(c); return Math.abs(nigh(X - x, LX)) < 420 && Math.abs(nigh(Y - y, LY)) < 360 && [X, Y]; };
-    const k = d.held ? .16 : .04, c = d.held ? [1, 1, 1] : [.62, .6, .62];
+    const k = d.held ? .34 : .1, c = d.held ? [1, 1, 1] : [.62, .6, .62];
     d.roots.forEach((way, n) => way.forEach((t, i) => { const b = way[i + 1], p = b && near(t); if (!p) return; const flat = t[1] === b[1], dx = b[0] - t[0], dy = b[1] - t[1], w = ((t[0] * 5 + t[1] * 3 + n) % 3 - 1) * 2;
       for (const u of [8, 24]) spr(flat ? "rtlong" : "rtdown", p[0] + dx * u + (flat ? 0 : w), p[1] + dy * u + 6 + (flat ? w : 4), { m: 6, c, k, w: flat ? 18 : 7, h: flat ? 7 : 18 }); }));
-    for (const t of d.rim) { const p = near(t); if (p) spr("rttip", p[0] + (t[0] + t[1] & 1 ? 9 : -9), p[1] + 14, { m: 6, z: 1 + Math.max(0, feel(t[0] + t[1], 1)), c: d.held ? PALE : [.8, .74, .62], k: d.held ? .3 : .14 }); }
+    for (const [a, b, ways] of d.rim) { const p = near([a, b]); if (p) for (const [i, j] of ways) for (const u of [-10, 1, 11]) { const big = u === 1, sway = Math.max(0, feel(a + b + u, 1.5));
+      spr("rttip", p[0] + i * 14 + j * u, p[1] + 9 + j * 12 + i * u, { m: 6, z: 1 + sway, w: big ? 13 : 9, h: big ? 15 : 10, flip: (a + b + u) & 1 ? 1 : -1, c: d.held ? PALE : [.75, .68, .58], k: d.held ? .55 : .2 }); } }
     if (d.bed) { const p = near(d.bed); if (p) spr("rtknot", p[0], p[1] + 15, { m: 6, c, k: k + .1, w: 27, h: 15 }); }
     if (d.held) return; for (const s of [-1, 1]) spr("rttip", x + s * 11 + feel(s), y + 13, { m: 6, z: 2 + Math.abs(feel(s + 3, 3)), flip: s, c: [1.2, .8, .55], k: .5 });
   },

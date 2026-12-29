@@ -162,9 +162,16 @@ def test_through_a_door_to_another_world_it_has_no_ground(play):  # noqa: F811
 
 def test_no_kindness_holds_there_and_a_friend_has_no_roots(play):  # noqa: F811
     g, a, ground = rooted(play())
-    a.won = 1
+    a.temper, a.won = "shy", 1
     ROOT.world(g, a)
-    assert a.won == 0
+    assert a.won == 0 and not a.temper             # and so the page does not offer it either
+    a.x, a.y = next(c for c in sorted(ROOT.foot(g, a.bed)) if c not in ground)
+    ROOT.world(g, a)
+    assert a.temper == "shy"
+    a.x, a.y = a.bed
+    ROOT.world(g, a)
+    ROOT.world(g, a)
+    assert a.heart == "shy" and not a.temper
     a.allegiance = "companion"
     assert a not in Heavy().those(g) and not HEAVY.leads(g, a)
 

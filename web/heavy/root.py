@@ -6,6 +6,8 @@ back, and whoever stands in its way has to be got past first. One step back on i
 """
 from __future__ import annotations
 
+from itertools import takewhile
+
 from runtime.play import bfs_step
 from web.heavy import Burden
 from web.marks import ORTH
@@ -27,7 +29,8 @@ class Root(Burden):
         a.bed = a.x, a.y
         far = self.foot(g, a.bed)
         ground = {c: n for c, n in far.items() if n <= REACH}
-        rim = [c for c in ground if any((c[0] + i, c[1] + j) in far and (c[0] + i, c[1] + j) not in ground for i, j in ORTH)]
+        over = {c: [[i, j] for i, j in ORTH if (c[0] + i, c[1] + j) in far and (c[0] + i, c[1] + j) not in ground] for c in ground}
+        rim = [c for c in ground if over[c]]
         roots = []
         for c in rim[::max(1, -(-len(rim) // SHOWN))]:          # from its end back to the bed
             way = [c]
@@ -35,7 +38,7 @@ class Root(Burden):
                 x, y = way[-1]
                 way.append(min((n for i, j in ORTH if (n := (x + i, y + j)) in ground), key=lambda n: (ground[n], n)))
             roots.append(way)
-        self.at(g, a).update(ground=ground, rim=rim, roots=roots)
+        self.at(g, a).update(ground=ground, rim=[[*c, ways] for c, ways in over.items() if ways], roots=[way[::-1] for way in roots])
 
     @staticmethod
     def foot(g, start) -> dict:
@@ -70,9 +73,11 @@ class Root(Burden):
         return min(n, a.hp - 1) if self.held(g, a) and not self.lies(a) else n
 
     def world(self, g, a):
-        if self.held(g, a):
-            a.won = 0                              # what it thinks of you, in web/toys/allies.py
+        if held := self.held(g, a):
             self.close(g, a)
+        if held == bool(getattr(a, "temper", "")):     # what would win it over (web/toys/allies.py) is only there, and only offered, off its ground
+            a.temper, a.heart = ("", a.temper) if held else (getattr(a, "heart", ""), "")
+            a.won, a.trace, a.spot = 0, None, (a.x, a.y)
 
     def close(self, g, a):
         from web.toys.heavy import know
@@ -119,8 +124,8 @@ class Root(Burden):
         if not self.ground(g, a):
             return {}
         seen, has = g.system("knowledge").seen.get(g.floor, set()) | g._eyes, self.at(g, a)
-        return dict(bed=[*a.bed] if a.bed in seen else None, held=self.held(g, a), rim=[[*c] for c in has["rim"] if c in seen],
-                    roots=[[*map(list, way)] for way in has["roots"] if all(c in seen for c in way)])
+        return dict(bed=[*a.bed] if a.bed in seen else None, held=self.held(g, a), rim=[r for r in has["rim"] if (r[0], r[1]) in seen],
+                    roots=[[[*c] for c in takewhile(seen.__contains__, way)] for way in has["roots"]])
 
     def outside(self, g, a):
         from web.relight import octant
