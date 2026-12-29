@@ -73,11 +73,11 @@ class Stage(Relit):
     def attack(self, att, dfn):
         if dfn.is_player and self.dark_rules:      # wounds of yours report themselves
             return super().attack(att, dfn)
-        before = dfn.hp
+        before, most = dfn.hp, dfn.max_hp
         self.fx.append(dict(t="hit", a=tag(att), b=tag(dfn), at=[dfn.x, dfn.y], n=0))
         mark = self.fx[-1]
         super().attack(att, dfn)
-        mark["n"] = max(0, before - dfn.hp)
+        mark["n"] = max(0, before + max(0, dfn.max_hp - most) - dfn.hp)      # one that slept may have grown with the dark as it woke
 
     def emit(self, etype, **data):
         if etype == "forge_used":

@@ -127,3 +127,14 @@ def test_a_dog_that_has_walked_with_you_lies_down_again(play):  # noqa: F811
     for _ in range(4):
         life.dog(life.Turn(g, s).begin(), f)
     assert f["pose"] in ("sleep", "")
+
+
+def test_a_blow_that_wakes_one_that_has_grown_is_told_for_what_it_did(play):  # noqa: F811
+    s = play()
+    g = s.game
+    a = next(a for a in g.holders.values() if not getattr(a, "burden", "") and a.kind not in ("wisp", "scribe", "revenant"))
+    g._arm(a, 1)
+    a.awake, a.temper, g.relit, g.fx = False, "", 14, []
+    g.player.x, g.player.y = next((a.x + i, a.y + j) for i, j in ((1, 0), (0, 1), (-1, 0), (0, -1)) if g.level.walkable(a.x + i, a.y + j))
+    g.attack(g.player, a)
+    assert a.max_hp > 12 and next(f for f in g.fx if f["t"] == "hit")["n"] == g.might() == a.max_hp - a.hp

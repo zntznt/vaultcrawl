@@ -179,7 +179,7 @@ def test_the_page_never_offers_what_does_not_work(tmp_path, monkeypatch, seed):
             s.act("art", [name, way or None])
             assert g.turn == turn + 1
             i = next((i for i, f in enumerate(g.fx) if f["t"] == "boom"), len(g.fx))
-            hits = {f["b"]: f["n"] for f in g.fx[i:] if f["t"] == "hit" and not f["a"]}   # a blast is nobody's blow
+            hits = {f["b"]: f["n"] for f in g.fx[i:] if f["t"] == "hit" and not f["a"] and "link" in f}   # a blast is nobody's blow
             assert sum(n for b, n in hits.items() if b in foes) == would["hurt"]
             assert (me in hits) == bool(would["me"]) or g.boons["figure"]
             took[name] += 1
@@ -284,10 +284,8 @@ def test_a_machine_does_what_it_says_and_shuts_nobody_in(tmp_path, monkeypatch, 
         g.fx = []
         s.act("move", way)
         assert g.turn == turn + 1 and g.rigs[at][1] > 0
-        i = next((i for i, f in enumerate(g.fx) if f["t"] == "boom"), len(g.fx))
-        hits = {f["b"]: f["n"] for f in g.fx[i:] if f["t"] == "hit" and not f["a"]}
-        even = {tag(a) for a in g.actors if getattr(a, "burden", "") == "scale"}     # that one loses what the others lose, and the page says so apart
-        assert sum(n for b, n in hits.items() if b in foes - even) == would["hurt"], kind
+        hits = {f["b"]: f["n"] for f in g.fx if f["t"] == "hit" and not f["a"] and "link" in f}      # the blast itself, and not what somebody ran into afterwards
+        assert sum(n for b, n in hits.items() if b in foes) == would["hurt"], kind
         worked[kind] += 1
         g.sparks = 0
         assert (g.player.x, g.player.y) == me and way not in s.state()["push"]      # and it needs a rest
