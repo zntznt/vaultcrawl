@@ -249,7 +249,6 @@ def test_hurt_it_and_its_house_holds_that_against_you_once(home):
         add(g.marks, spot(a), FIRE, 9, 1)
         g.wait()
         assert a.hp <= hp - 8 and H.mind(g)["hurts"][a.faction] == was + 1
-        a.awake = True                             # it has not slept over it
     a.hp = 1
     add(g.marks, spot(a), FIRE, 9, 1)
     g.wait()

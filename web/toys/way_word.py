@@ -160,7 +160,7 @@ class Word(Toy):
         you = getattr(g.player, "_tag", 0)
         for a in list(at.get("homes", ())):
             if any(f["t"] == "hit" and f["b"] == getattr(a, "_tag", -1) and f["n"] and (f["a"] == you and you or f["a"] == 0 and self.yours(g, tuple(f["at"]))) for f in new) and not getattr(a, "cross", False):
-                a.cross = True                     # once, until it has slept over it
+                a.cross = True                     # once, until its wounds have healed
                 house = Hunters.house(a)
                 g.fx.append(dict(t="word", what="cross", at=[*spot(a)], say=f"You hurt your neighbour. {self.houses.title(g, house)} holds it against you."))
                 self.houses._sway(g, house, 1)
@@ -264,7 +264,8 @@ class Word(Toy):
             if spot(a) == was and was not in g._eyes:
                 g._go_home(a)
             return
-        a.awake, a.cross, a.hp = False, False, min(a.max_hp, a.hp + 1)
+        a.awake, a.hp = False, min(a.max_hp, a.hp + 1)
+        a.cross = getattr(a, "cross", False) and a.hp < a.max_hp
 
     # ================================================================ what the Keeper says for its house
     @staticmethod
