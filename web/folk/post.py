@@ -83,12 +83,12 @@ class Post(Person):
 
     def stops(self, w, f) -> dict:
         """{who: where}: everybody he can walk to, you too once he likes you. Where few people live, whoever sits in a shell or a hedge has a letterbox as well, and so has a dark room."""
-        far, post = way(w, f["at"]), letters(w)
+        if (post := letters(w)) and post["on"] is not None:      # at the letterboxes he sees to them, and then to people again
+            return {("box", i): c for i, c in enumerate(post["boxes"])}
+        far = way(w, f["at"])
         out = {o["k"]: o["at"] for o in w.folk if o["k"] in folk.PEOPLE and o is not f and o["at"] in far}
         if mind(w.g, "post")["you"] > 0 and w.me in far:
             out["you"] = w.me
-        if post and post["on"] is not None:    # at the letterboxes he sees to them first, and to whoever stands among them
-            return {**{k: c for k, c in out.items() if c in post["tiles"]}, **{("box", i): c for i, c in enumerate(post["boxes"])}}
         if len(out) < 3:
             near = sorted((far[o["at"]], o["id"], o["at"]) for o in w.folk if o["k"] in HOUSED and o["at"] in far)
             out.update({i: at for _, i, at in near[:3 - len(out)]})
