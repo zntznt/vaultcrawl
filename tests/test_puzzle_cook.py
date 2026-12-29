@@ -152,6 +152,13 @@ def test_what_it_wants_is_in_sight_from_all_of_its_ground(laid):
     assert all(abs(c[1] - o["box"][1]) <= 3 for c in o["tiles"]) and o["cord"] != o["box"]
 
 
+def test_it_never_asks_for_what_he_wants_for_himself():
+    for e in range(6):
+        for hard in (1, 2, 3):
+            want, kinds = deal(random.Random(e), hard, e)
+            assert e not in kinds and want not in alone((kinds[0],), less(kinds, kinds[0]))
+
+
 def test_without_a_cook_it_says_so(laid):
     g, o, f = laid
     mind(g, "cook")["you"] = -2

@@ -62,13 +62,14 @@ def needs(pot: tuple, left: tuple, late: int, want: tuple) -> int:
     return min((1 + needs(put(pot, e), less(left, e), late + 1, want) for e in sorted({*left})), default=NEVER) if late < LATE and len(pot) < FULL else NEVER
 
 
-def deal(rng, hard) -> tuple | None:
+def deal(rng, hard, not_this=None) -> tuple | None:
     """(what is wanted, what lies there for it), so that it is as hard as that."""
+    those = [e for e in range(6) if e != not_this]
     wants = [*WANTS]
     rng.shuffle(wants)                         # what is wanted first, then what could lie there for it: no soup is commoner than another
     for want in wants:
         for _ in range(400):
-            kinds = tuple(sorted(rng.choice(range(6)) for _ in range(4 + hard)))
+            kinds = tuple(sorted(rng.choice(those) for _ in range(4 + hard)))
             if max(Counter(kinds).values()) > 3 or any(want in alone((e,), less(kinds, e)) for e in kinds):
                 continue
             begin = [needs((e,), less(kinds, e), 0, want) for e in sorted({*kinds})]
@@ -88,7 +89,8 @@ class Pot(Puzzle):
         pot = at[0] + size[0] // 2, at[1] + size[1] // 2
         if any(max(abs(c[0] - pot[0]), abs(c[1] - pot[1])) < QUIET for n in g.holders for c in g._room(n)):
             return None                        # next door to a held room it is no place to cook
-        if not (dealt := deal(rng, hard)) or not (stock := self.spread(rng, pot, dealt[1])):
+        wish = f.get("want") or ("",)            # what he has set his heart on he would keep, and not put in
+        if not (dealt := deal(rng, hard, wish[1] if wish[0] == "crystal" else None)) or not (stock := self.spread(rng, pot, dealt[1])):
             return None
         box = rng.choice([c for i in (-1, 1) if not g.level.walkable((c := (pot[0] + 3 * i, pot[1]))[0] + i, c[1])] or [(pot[0], pot[1] - 3)])      # at the side, so that it is in sight from everywhere on this ground, and not in the way in
         cord = rng.choice([(at[0] + i, at[1] + j) for i in (-1, size[0]) for j in (-1, size[1])])
