@@ -18,8 +18,9 @@ MORE.toys.life = (d, light) => {
 
 // what was in the pocket is in the hand of the one it belongs to
 const warm = e => e === "fire" || e === "charge" || e === "light";
-const pocket = (d, x, y, light, o) => { if (!d.e) return; const X = x + (d.want ? 9 : 0) + (d.half && !d.lone ? (d.half === "red" ? 7 : -1) : (d.half ? d.half === "red" : warm(d.e)) ? 12 : -4) * o.face;
-  spr("o_hand" + d.e, X, y + 1.6, { z: 9 }); light(X, y + 4, 14, 40, EL[d.e], .4); };
+const pocket = (d, x, y, light, o) => { if (!d.e) return; const X = x + (d.want ? 9 : 0) + (d.half && !d.lone ? (d.half === "red" ? 7 : -1) : (d.half ? d.half === "red" : warm(d.e)) ? 12 : -4) * o.face,
+  high = (d.half ? d.half === "red" : warm(d.e)) && (d.pose === "glad" && Math.sin(time * 1.1 + o.seed * 9) > .2 || time - o.at < 1.2 && o.act === "glad");      // red holds it up when glad: the same moment as `person` in toys_life.js
+  spr("o_hand" + d.e, X + (high ? 2 * o.face : 0), y + 1.6, { z: high ? 24 : 8, w: 9, h: 11 }); light(X, y + 4, 14, 40, EL[d.e], .4); };
 MORE.folk.twins = pocket; for (const k of KINDS) MORE.folk[k] = pocket;
 
 // a mark pulled in two: each kind goes its own way, and is seen to go

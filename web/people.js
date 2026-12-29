@@ -27,13 +27,15 @@ const P = (() => {
     HEAD[view].forEach((row, j) => [...row].forEach((d, i) => d !== "." && (d === "k" || hood) && g.p(hx + i, hy + j, d === "k" ? FACE : R5[+d - 1])));
     for (const i of view === "s" ? [9, 12] : [5, 9]) { const j = view === "s" ? 3 : 2; if (eye === 1) g.r(hx + i, hy + j, 1, 2, hot, 1.2); else if (eye === 2) g.r(hx + i - 1, hy + j, 2, 2, hot, 1.4); else if (eye === 0) g.p(hx + i, hy + j + 1, rgb("#b98a4a"), .5); else if (eye === "glad") { g.r(hx + i - 1, hy + j + 1, 2, 1, hot, 1.3); } else { g.p(hx + i - 1, hy + j, hot, 1); g.p(hx + i, hy + j + 1, hot, 1); g.p(hx + i - 1, hy + j + 2, hot, 1); } }
     return [hx, hy]; };      // the upper left corner of the head: the crown is at hy, its middle at hx + 7
+  // THE BRASS OF OFFICE, on the breast of every Keeper and of nobody else: the label off a drawer with its card, 7 by 6. Last of all, at (g, C - 1, SH + bob + 2)
+  const office = (g, x, y) => over(g, () => { const Br = PAL.brass; g.r(x, y, 7, 6, Br[3]); g.r(x, y, 7, 1, Br[4]); g.r(x, y, 1, 5, Br[4]); g.r(x + 1, y + 5, 6, 1, Br[2]); g.r(x + 1, y + 1, 5, 3, PAPER[4]); g.r(x + 2, y + 2, 3, 1, K); });
   // one drawing, finished, cut close with its feet in the middle of the lower edge
   function cut(name, f) { const p = PEOPLE[name], g = YOU.leaf(); p.draw(g, f, P); g.outline(); let top = G, half = 8; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g.has(x, y)) { top = Math.min(top, y); half = Math.max(half, C - x, x - C + 1); } const low = Math.min(H, G + 2); return { g, w: half * 2, h: low - top, x: C - half, y: top }; }
-  return { W, H, G, C, SH, K, PAPER, hot, R, PAL, poly, ball, over, gait, feet, coat, arm, face, cut };
+  return { W, H, G, C, SH, K, PAPER, hot, R, PAL, poly, ball, over, gait, feet, coat, arm, face, office, cut };
 })();
 // into the atlas: the ten and the porter under the names they had, the Keepers under their own
 MORE.sprites.push(make => { const cast = st.toys.life?.cast; for (const [name, p] of Object.entries(PEOPLE)) { if (!name.startsWith("keeper") && cast && !cast.includes(name)) continue;
   for (let f = 0; f < (p.frames || 5); f++) { const c = P.cut(name, f); make("pe" + name + f, c.w, c.h, g => { for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) { const i = ((y + c.y) * P.W + x + c.x) * 4; if (c.g.A[i + 3]) g.p(x, y, c.g.A.subarray(i, i + 3), Math.max(...[0, 1, 2].map(n => c.g.E[i + n] / (c.g.A[i + n] || 1)))); } }); } } });
 // a Keeper, who is a creature and stands still. Which of the six it is goes by the note it keeps, as before
 { const rest = MORE.body; MORE.body = (w, x, y, b, light) => { if (w.side !== "npc") return rest?.(w, x, y, b, light); const n = "keeper" + (Math.imul(seedOf(w.note || w.name), 0x9e3779b1) >>> 16) % 6; if (!PEOPLE[n]) return rest?.(w, x, y, b, light);
-  const f = w.mt < 1 ? 3 + (w.step & 1) : calm ? 0 : Math.sin(time * 1.6 + x) > 0 ? 1 : 0, dx = nigh(at(me)[0] - x, LX); spr("pe" + n + f, x, y + 1, { z: b, flip: PEOPLE[n].still ? 1 : dx < 0 ? -1 : 1, flash: w.flash }); light(x, y + 6, 26, 90, [1, .8, .5], .42); PEOPLE[n].show?.(w, x, y, light); return true; }; }
+  const f = w.mt < 1 ? 3 + (w.step & 1) : calm ? 0 : Math.sin(time * 1.6 + x) > 0 ? 1 : 0, dx = nigh(at(me)[0] - x, LX), dy = nigh(at(me)[1] - y, LY), near = w.mt >= 1 && Math.hypot(dx, dy) < T * 1.6; spr("pe" + n + (near ? 2 : f), x, y + 1, { z: b, flip: PEOPLE[n].still ? 1 : dx < 0 ? -1 : 1, flash: w.flash }); light(x, y + 6, 26, 90, [1, .8, .5], .42); PEOPLE[n].show?.(w, x, y, light); return true; }; }
