@@ -35,9 +35,9 @@ def hit(g, a, *elements, n=5):
 
 def test_one_element_only_stays_and_a_second_knocks_it_off(plated):
     g, a, _ = plated()
-    assert hit(g, a, CHARGE) == 0 and a.worn == CHARGE and not a.bare
-    assert hit(g, a, CHARGE, n=50) == 0 and a.worn == CHARGE and not a.bare
-    assert hit(g, a, ICE) == 0 and a.worn is None and a.bare       # the plate takes that one as well
+    assert hit(g, a, CHARGE) == 0 and a.clad == CHARGE and not a.bare
+    assert hit(g, a, CHARGE, n=50) == 0 and a.clad == CHARGE and not a.bare
+    assert hit(g, a, ICE) == 0 and a.clad is None and a.bare       # the plate takes that one as well
     assert hit(g, a, ICE) == 5                                      # and from then on it feels everything
 
 
@@ -51,7 +51,7 @@ def test_what_undoes_the_first_only_cleans_it(plated, one, two):
     g, a, _ = plated()
     hit(g, a, one)
     g.system("reactions").clear_prop(a.x, a.y, "wet")      # in a puddle there is only steam, and that touches nothing
-    assert a.worn == one and hit(g, a, two) == 0 and a.worn is None and not a.bare
+    assert a.clad == one and hit(g, a, two) == 0 and a.clad is None and not a.bare
 
 
 def test_wet_ground_is_the_second(plated):
@@ -80,7 +80,7 @@ def test_what_is_said_of_next_turn_counts_with_this_one(plated):
     a.open = 9
     add(g.marks, (a.x, a.y), CHARGE, 5, 1)
     assert g.takes(a, 7, wait=1) == 0
-    a.worn = ICE
+    a.clad = ICE
     add(g.marks, (a.x, a.y), CHARGE, 5, 1)
     assert g.takes(a, 7) == 0 and g.takes(a, 7, wait=1) == 7 and P.shows(g, a)["off"] and "knocks it off" in P.says(g, a)
     g.wait()
@@ -121,7 +121,7 @@ def test_with_what_its_kind_is_known_for(plated, kind):
     for n in range(90):
         if a not in g.actors:
             break
-        g.player.hp, a.awake, g.marks, bare, worn = 30, True, {}, a.bare, a.worn
+        g.player.hp, a.awake, g.marks, bare, worn = 30, True, {}, a.bare, a.clad
         add(g.marks, (a.x, a.y), (CHARGE, ICE)[n % 2], 3, 1)
         if kind == "scribe":
             g.signed[a.x, a.y] = a                 # its own words
@@ -133,7 +133,7 @@ def test_with_what_its_kind_is_known_for(plated, kind):
         got = [f["n"] for f in g.fx[seen:] if f["t"] == "hit" and f["b"] == getattr(a, "_tag", 0) and not f["a"]]
         assert not got or got[0] == said, (n, kind)
         assert bare or down or not said
-        assert not felt or bare or a.worn == worn or not a.awake
+        assert not felt or bare or a.clad == worn or not a.awake
         offs += a.bare and not bare
     assert offs and (a not in g.actors or a.hp < a.max_hp or was)
 
@@ -154,7 +154,7 @@ def test_you_can_always_leave_and_the_same_moves_end_the_same(play):  # noqa: F8
             me = g.player.x, g.player.y
             ways = [d for d in ORTH if g.level.walkable(me[0] + d[0], me[1] + d[1]) and safe(g, (me[0] + d[0], me[1] + d[1])) and (me[0] + d[0], me[1] + d[1]) not in g.steps]
             g.try_move(*rng.choice(ways)) if ways else g.wait()
-        return g.player.hp, (g.player.x, g.player.y), a.hp, (a.x, a.y), a.worn, a.bare, sorted(g.marks)
+        return g.player.hp, (g.player.x, g.player.y), a.hp, (a.x, a.y), a.clad, a.bare, sorted(g.marks)
     assert run(1) == run(1) and run(2) == run(2)
 
 
@@ -178,7 +178,7 @@ def test_asleep_it_has_it_on_again_and_what_lies_in_its_room_is_its_own_colour(p
             HEAVY.load(g, a, "plate", room)
             seen += 1
             assert all(e == a.score[0][1] for c, e in g.loads.items() if c in room)
-            a.bare, a.worn, a.awake = True, FIRE, False
+            a.bare, a.clad, a.awake = True, FIRE, False
             P.world(g, a)
-            assert not a.bare and a.worn is None
+            assert not a.bare and a.clad is None
     assert seen > 2

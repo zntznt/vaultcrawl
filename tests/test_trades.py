@@ -8,7 +8,9 @@ import sys
 import pytest
 
 from tests.test_relight import EXAMPLES, play, reader  # noqa: F401
+from web.heavy import BURDENS
 from web.relight import Relit
+from web.toys import TOYS
 from web.trades import TRADES
 
 ROOT = EXAMPLES.parent
@@ -21,6 +23,24 @@ def all_are(monkeypatch, s, kinds, danger):
     for a in s.game.actors:
         if hasattr(a, "awake") and not a.is_boss:
             s.game._arm(a, danger)
+
+
+@pytest.mark.parametrize("name", sorted(TRADES))
+@pytest.mark.parametrize("burden", sorted(BURDENS))
+def test_a_trade_and_a_burden_keep_out_of_each_others_pockets(play, monkeypatch, name, burden):  # noqa: F811
+    """Both write what they know on the creature. A Plated Scribe once ended the game: they had one word for two things."""
+    rng, s = random.Random(1), play()
+    g = s.game
+    all_are(monkeypatch, s, [name], 3)
+    heavy = next(t for t in TOYS if t.name == "heavy")
+    for a in list(g.holders.values()):
+        if not getattr(a, "burden", ""):
+            heavy.load(g, a, burden, set(g._room(a.source)))
+        a.awake = True
+    for _ in range(25):
+        if g.alive:
+            reader(s, rng)
+            json.dumps(s.state())
 
 
 @pytest.mark.parametrize("danger", [2, 5])

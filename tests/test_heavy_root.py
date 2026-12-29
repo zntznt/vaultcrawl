@@ -216,3 +216,18 @@ def test_you_can_always_leave_and_the_same_moves_end_the_same(play):  # noqa: F8
         json.dumps(HEAVY.show(g, set(g._eyes)))
         ends.append([(g.player.x, g.player.y, g.player.hp), (a.x, a.y, a.hp), sorted(g.marks.items())])
     assert ends[0] == ends[1]
+
+
+def test_dragging_it_further_than_ever_counts_as_getting_somewhere(play):  # noqa: F811
+    from types import SimpleNamespace
+    b = BURDENS["root"]
+    a = SimpleNamespace(x=0, y=0, awake=True, post=None)
+    b_ground, type(b).ground = type(b).ground, lambda self, g, a: {(n, 0): n for n in range(11)}
+    try:
+        got = []
+        for x in (3, 2, 3, 6, 6, 10):
+            a.x = x
+            got.append(b.gains(None, a))
+        assert got == [True, False, False, True, False, True]
+    finally:
+        type(b).ground = b_ground

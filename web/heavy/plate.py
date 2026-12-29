@@ -24,7 +24,7 @@ class Plate(Burden):
     sign = "A sheet of plate leans here, stained in one colour after another, and torn only where two of them cross."
 
     def arm(self, g, a):
-        a.worn, a.bare, a.kinds = None, False, a.kinds[:1]     # `worn` is the element on its plate
+        a.clad, a.bare, a.kinds = None, False, a.kinds[:1]     # `clad` is the element on its plate
         a.score = [(shape, a.kinds[0]) for shape, _ in a.score]
         a.atk = a.atk * 3 // 2                     # two elements on one square count double, and it has only the one
         self.at(g, a).clear()
@@ -52,7 +52,7 @@ class Plate(Burden):
 
     def due(self, g, a, turns) -> tuple:
         """The same, after what goes off under it in the next `turns` turns, if it stays there."""
-        off, worn, t = a.bare, a.worn, g.trade(a)
+        off, worn, t = a.bare, a.clad, g.trade(a)
         for k, gone in enumerate(g.ahead()[:turns] if turns and not off else ()):
             n, has = gone.get((a.x, a.y), (0, 0))[:2]
             if n and not off and (not t or t.takes(g, a, n, "blast", k)):
@@ -76,10 +76,10 @@ class Plate(Burden):
         s, at = self.at(g, a), (a.x, a.y)
         n, struck = s.pop("met", None), g.struck_way and g.off((g.player.x, g.player.y), at) == g.struck_way and not a.bare
         if not a.awake:
-            a.worn, a.bare = None, False
+            a.clad, a.bare = None, False
             s.pop("lies", None)
         elif n:
-            off, a.worn = self.join(a.worn, n)
+            off, a.clad = self.join(a.clad, n)
             if off and (c := s.get("lies") if a.bare else at):
                 a.bare, s["lies"] = True, self.lands(g, c)
                 g.fx.append(dict(t="plate", at=[*c], to=[*s["lies"]]))
@@ -131,8 +131,8 @@ class Plate(Burden):
         if a.bare:
             lies = self.at(g, a).get("lies")
             return "Its plate is off, and everything hurts it" + (f": the plate lies {max(map(abs, g.off((a.x, a.y), lies)))} squares from it." if lies else ".")
-        return f"On the plate now: {'nothing' if a.worn is None else ELEMENTS[a.worn]}." + (" What goes off under it this turn knocks it off." if self.due(g, a, 1)[0] else "")
+        return f"On the plate now: {'nothing' if a.clad is None else ELEMENTS[a.clad]}." + (" What goes off under it this turn knocks it off." if self.due(g, a, 1)[0] else "")
 
     def shows(self, g, a):
         lies = self.at(g, a).get("lies")
-        return dict(worn=a.worn, bare=a.bare, lies=[*lies] if lies else None, off=not a.bare and self.due(g, a, 1)[0])
+        return dict(worn=a.clad, bare=a.bare, lies=[*lies] if lies else None, off=not a.bare and self.due(g, a, 1)[0])

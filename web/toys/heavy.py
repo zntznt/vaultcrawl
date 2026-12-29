@@ -102,6 +102,9 @@ class Heavy(Toy):
         if b := burden(a):
             b.hurt(g, a, n, how)
 
+    def tells(self, g, wounds):
+        return "".join(burden(a).tells(g, a, wounds) for a in self.those(g) if a.awake and a.allegiance == "monster")
+
     def blown(self, g, gone):
         for a in self.those(g):
             burden(a).blown(g, a, gone)

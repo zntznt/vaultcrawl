@@ -56,7 +56,7 @@ def test_any_verb_in_any_order_answers(name, tmp_path):
 def test_a_blow_is_reported_with_what_it_cost(tmp_path):
     s = _session("world", tmp_path)
     g = s.game
-    foe = next(a for a in g.actors if g.hostile(g.player, a))
+    foe = next(a for a in g.actors if g.hostile(g.player, a) and not getattr(a, "burden", ""))
     here = next((foe.x + d[0], foe.y + d[1]) for d in DIRS.values()
                 if g.level.walkable(foe.x + d[0], foe.y + d[1]) and not g.actor_at(foe.x + d[0], foe.y + d[1]))
     g.player.x, g.player.y = here
@@ -286,7 +286,8 @@ def test_a_machine_does_what_it_says_and_shuts_nobody_in(tmp_path, monkeypatch, 
         assert g.turn == turn + 1 and g.rigs[at][1] > 0
         i = next((i for i, f in enumerate(g.fx) if f["t"] == "boom"), len(g.fx))
         hits = {f["b"]: f["n"] for f in g.fx[i:] if f["t"] == "hit" and not f["a"]}
-        assert sum(n for b, n in hits.items() if b in foes) == would["hurt"], kind
+        even = {tag(a) for a in g.actors if getattr(a, "burden", "") == "scale"}     # that one loses what the others lose, and the page says so apart
+        assert sum(n for b, n in hits.items() if b in foes - even) == would["hurt"], kind
         worked[kind] += 1
         g.sparks = 0
         assert (g.player.x, g.player.y) == me and way not in s.state()["push"]      # and it needs a rest

@@ -74,9 +74,13 @@ class Root(Burden):
         return min(n, a.hp - 1) if self.held(g, a) and not self.lies(a) else n
 
     def gains(self, g, a):
-        return self.out(g, a)
+        """Off its ground, or further from its bed than it has been in this fight: whoever drags it there is getting somewhere."""
+        far = self.ground(g, a).get((a.x, a.y), 0)
+        was, a.dragged = getattr(a, "dragged", 0), max(far, getattr(a, "dragged", 0))
+        return self.out(g, a) or far > was
 
     def world(self, g, a):
+        a.dragged = getattr(a, "dragged", 0) if a.awake else 0
         if self.out(g, a) and getattr(a, "rooted", True) and a.awake:
             a._staggered = max(getattr(a, "_staggered", 0), TORN)       # its roots have torn: here is your moment
         if held := self.held(g, a):
