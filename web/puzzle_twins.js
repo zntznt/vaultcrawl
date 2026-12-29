@@ -14,11 +14,11 @@ MORE.sprites.push(make => { if (!(st.toys.puzzles?.list || []).some(o => o.k ===
     g.r(13, 7, 6, 6, BRASS[2], .2); g.outline(DK); });
   make("pzvoid", 20, 20, g => { for (let i = 0; i < 16; i++) { g.r(1 + i, 2 + i, 3, 2, EDGE, .4); g.r(16 - i, 2 + i, 3, 2, EDGE, .4); } g.outline(DK); }); });      // it counts for nothing: crossed out
 const was = new Map(), middle = p => px2(p[4]);
-const digits = (n, x, y, c) => [...String(n)].forEach((d, i, a) => spr("n" + d, x + (i - (a.length - 1) / 2) * 12, y, { m: 6, z: 108, c, k: 1.2 }));
+const digits = (n, x, y, c) => [...String(n)].forEach((d, i, a) => spr("n" + d, x + (i - (a.length - 1) / 2) * 12, y, { m: 6, z: 18, c, k: 1.2 }));
 MORE.puzzles.twins = {
   draw(o, light) { if (!atlas.S.pztray0) return; const [a, b] = o.reads, id = o.box.join(), old = was.get(id) || o.reads, lean = a > b ? "0" : a < b ? "2" : "1"; was.set(id, o.reads);
     o.pans.forEach((p, k) => { const [x, y] = middle(p), right = o.reads[k] === o.asks, c = right ? GOLD : GREY; spr("pztray" + k, x, y + 48, { m: 5 }); if (right) light(x, y, 10, 90, [1, .8, .4], .5);
-      digits(o.reads[k], x - 12, y + 48, c); tagline("of " + o.asks, x + 16, y + 48, 111, c);      // before whoever stands there
+      digits(o.reads[k], x - 12, y + 84, c); tagline("of " + o.asks, x + 16, y + 84, 21, c);      // on the near side: the two stand on the far one
       if (right && old[k] !== o.asks) hoop(x, y, 10, 60, .5, GOLD, { n: 60 }); });
     for (const c of [o.beam[0], o.beam[2]]) { const [x, y] = px2(c); spr({ w: 24, h: 8 }, x, y + 18, { m: 4 }); spr("pzpost" + lean, x, y + 16); }
     for (const c of o.void) { const [x, y] = px2(c); spr("pzvoid", x, y + 48.3, { m: 6, z: 36 }); } },
