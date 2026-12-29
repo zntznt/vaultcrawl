@@ -19,7 +19,7 @@ const plate = (x, y, z, worn, o = {}) => { spr("hvplate", x, y, { m: 6, z, ...o 
 MORE.heavy.plate = {
   draw(o, x, y, ...more) {
     const light = more.at(-1), { worn, bare, lies, off } = o.more;
-    if (!bare) { const s = off && !calm ? Math.sin(time * 40) * 1.5 : 0; plate(x + s, y + 16, 34, worn, { w: 34, h: 31 }); if (worn !== null) light(x, y - 20, 14, 40, EL[NAMES[worn]], .35); return; }
+    if (!bare) { const s = off && !calm ? Math.sin(time * 40) * 1.5 : 0; plate(x + s, y + 16, 23, worn, { w: 30, h: 27 }); if (worn !== null) light(x, y - 20, 14, 40, EL[NAMES[worn]], .35); return; }
     if (!lies) return;
     const [X, Y] = px2(lies), far = Math.hypot(X - x, Y - y) || 1, run = calm ? 0 : time * .8 % 1;
     spr({ w: 34, h: 12 }, X + 3, Y + 8, { m: 3, c: [.03, .03, .06], k: .5 }); plate(X, Y + 6, 0, worn, { w: 40, h: 20 });      // it lies flat
