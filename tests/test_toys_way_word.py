@@ -301,7 +301,7 @@ def test_matter_calms_a_house_at_a_price_that_goes_up_and_says_so(keeper):
     assert f"{PRICE} matter" in o[3] and f"Next time {PRICE + 1}" in o[3]
     s.reply(dict(do=o[1], arg=o[2]))
     assert H.mind(g)["hurts"][house] == 0 and bag(g).total() == PRICE and T.price(g) == PRICE + 1
-    assert offer(s) is None and T.buys(g) == ""    # nothing held, and nothing done for it
+    assert offer(s) is None                        # three left, and it is four now
     T.do(g, "pay")
     assert bag(g).total() == PRICE
 
@@ -315,17 +315,30 @@ def test_matter_calls_the_hunter_off(keeper):
     assert g.hunt["out"] is None and bag(g).total() == 0
 
 
-def test_once_its_errand_is_done_a_house_without_rivals_can_be_won_and_no_sooner(keeper):
+def test_a_house_without_rivals_can_be_won_with_matter_alone_and_it_says_what_that_costs_in_all(keeper):
     s, g, house = keeper
     for a in g.holders.values():
         a.faction = house
-    rich(g, PRICE)
-    assert T.buys(g) == ""
-    g.errands = {g.land: dict(k="burn", note=next(iter(g.holders)), over="done", at=None, held=False, hp=0, land=g.land)}
-    H.mind(g)["hurts"][house] = -2
-    assert "stands with you" in offer(s)[3]
-    T.do(g, "pay")
-    assert any(T.yields(g, a) for a in g.holders.values())
+    n = sum(PRICE + i for i in range(STAND))
+    rich(g, n - 1)
+    assert T.dear(g) == n and T.goal(g) is None
+    rich(g, n)
+    for i in range(STAND):
+        assert not any(T.yields(g, a) for a in g.holders.values())
+        T.do(g, "pay")
+    assert any(T.yields(g, a) for a in g.holders.values()) and bag(g).total() == 0 and T.buys(g) == ""
+
+
+def test_the_walk_to_the_keeper_is_offered_once_you_can_pay_for_all_of_it(keeper):
+    s, g, house = keeper
+    who, far = E.keeper(g), g._reach(spot(E.keeper(g)))
+    g.player.x, g.player.y = next(c for c in sorted(far) if far[c] == 5 and c not in g._gates and c not in g.steps and g.actor_at(*c) is None)
+    g._look()
+    g.system("knowledge").seen.setdefault(g.floor, set()).add(spot(who))
+    rich(g, 11)
+    assert offer(s, "goto") is None or "Go to the Keeper: for" not in offer(s, "goto")[3]
+    rich(g, 12)
+    assert "for 12 matter in all" in T.goal(g)[1]
 
 
 def test_the_walk_goes_on_to_the_next_friend_and_not_for_ever_to_the_nearest(play):  # noqa: F811

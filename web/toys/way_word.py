@@ -16,9 +16,9 @@ It lives on there. It keeps to its room and sleeps. While you are in there nobod
 one you struck just now. Whoever is of a house at odds with it goes for it, and it for them, with its own figure, which hurts you too. Hurt it yourself,
 and its house holds that against you.
 
-And the Keeper of a land speaks for its house. An errand done for it is a good turn. It takes matter to calm a house, a piece more each time: for what
-is held against you, or to call off whoever was sent. When you have done what it asked, it puts in a good word as well: so there is a way to be on good
-terms in any world, also where no rival of that house lives.
+And the Keeper of a land speaks for its house. An errand done for it counts as two good turns. It takes matter as well, a piece more each time: to call
+off whoever was sent, for a room that is held against you, or for a good word. From nothing that is twelve, so an errand is the short way: but there is
+a way to be on good terms in any world, also where no rival of that house lives.
 """
 from __future__ import annotations
 
@@ -276,10 +276,10 @@ class Word(Toy):
     def price(self, g) -> int:
         return PRICE + g.__dict__.get("words_bought", 0)
 
-    def speaks(self, g) -> bool:
-        """Does it put in a good word for you, and not only calm its house?"""
-        e = toy("errands").of(g)
-        return bool(e) and e["over"] == "done"
+    def dear(self, g) -> int:
+        """What it costs in all from here until that house stands with you."""
+        n = self.houses.mind(g)["hurts"][self.home(g)] + STAND
+        return n * self.price(g) + n * (n - 1) // 2
 
     def buys(self, g) -> str:
         """What matter would buy from the Keeper here: "off" (its hunter), "forgets" (one room), "word" (one step more), or nothing."""
@@ -288,7 +288,7 @@ class Word(Toy):
             return ""
         if s["out"] and s["out"]["house"] == house:
             return "off"
-        return "forgets" if s["hurts"][house] > 0 else "word" if self.speaks(g) and s["hurts"][house] > -STAND else ""
+        return "forgets" if s["hurts"][house] > 0 else "word" if s["hurts"][house] > -STAND else ""
 
     def bought(self, g, what) -> str:
         """In words."""
@@ -363,9 +363,11 @@ class Word(Toy):
                     and (a.temper != "proud" or self.fallen(g, a) or not self.rivals(g, a) and matter(g) >= TRIBUTE):
                 want.append((a, f"Go to {short(a)}: it would give up its room"))
         who = toy("errands").keeper(g)
-        if not want and who is not None and (spot(who) in known or spot(who) in g._eyes) and matter(g) >= self.price(g) and (what := self.buys(g)) \
-                and (what == "off" or s["hurts"][house] == 1 - STAND or s["hurts"][house] >= self.houses.need(g, house) - 1):
-            want.append((who, f"Go to the Keeper: for {self.price(g)} matter {self.bought(g, what)}"))
+        if not want and who is not None and (spot(who) in known or spot(who) in g._eyes) and (what := self.buys(g)):
+            if what == "off" and matter(g) >= self.price(g):
+                want.append((who, f"Go to the Keeper: for {self.price(g)} matter {self.bought(g, what)}"))
+            elif what != "off" and matter(g) >= self.dear(g):
+                want.append((who, f"Go to the Keeper: for {self.dear(g)} matter in all {self.houses.title(g, house)} stands with you"))
         to = min(((far[c], c, words) for a, words in want if (c := beside(a))), default=None)
         return (to[1], to[2], to[0]) if to and 0 < to[0] <= ABOUT else None
 
@@ -410,7 +412,7 @@ class Word(Toy):
                    homes=[dict(id=tag(o), at=[*spot(o)], bed=[*o._home], name=short(o), house=self.houses.title(g, Hunters.house(o)), foe=[*spot(f)] if (f := self.foe(g, o)) else None,
                                after=[tag(q) for q in g.actors if q.allegiance == "monster" and getattr(q, "awake", False) and spot(q) in g._eyes and g.prey(q) == spot(o)], inside=me in g._room(o.source)) for o in homes])
         if house and toy("errands").keeper(g) is not None:
-            out["keeper"] = dict(house=self.houses.title(g, house), have=min(STAND, max(0, -s["hurts"][house])), of=STAND, buys=self.buys(g), price=self.price(g), matter=matter(g), speaks=self.speaks(g))
+            out["keeper"] = dict(house=self.houses.title(g, house), have=min(STAND, max(0, -s["hurts"][house])), of=STAND, buys=self.buys(g), price=self.price(g), matter=matter(g))
         return out if out["rooms"] or out["card"] or homes or "keeper" in out else None
 
 
