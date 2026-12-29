@@ -475,15 +475,15 @@ class Relit(Game):
         for toy in TOYS:
             toy.place(self, rooms)
 
-    def _busy(self) -> set:
-        """Tiles with something on them that a machine must not stand on."""
+    def _busy(self, but=()) -> set:
+        """Tiles with something on them that a machine must not stand on. `but`: toys whose ground does not count."""
         busy = {(a.x, a.y) for a in [self.player, *self.actors]} | set(self._gates) | set(self._graves)
         busy |= {(i.x, i.y) for i in self.items}
         for name, field in (("caches", "caches"), ("salvage", "heaps"), ("machines", "fabricators"), ("machines", "terminals"),
                             ("sacrifice", "shrines"), ("structures", "crystals"), ("structures", "traps"), ("loci", "loci"),
                             ("sigils", "ground"), ("portals", "portals")):
             busy |= set(getattr(self.system(name), field, ()))
-        busy |= {c for held in getattr(self.level, "toys", {}).values() for c in held if isinstance(c, tuple)} | set(getattr(self.level, "rigs", ()))
+        busy |= {c for name, held in getattr(self.level, "toys", {}).items() if name not in but for c in held if isinstance(c, tuple)} | set(getattr(self.level, "rigs", ()))
         return busy
 
     def pass_turn(self):
