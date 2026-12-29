@@ -144,6 +144,8 @@ class Cook(Person):
                     - 8 * (you < 0 and w.gap(c, w.me) <= 4), c)      # who thinks little of you clears away what you were going for
         near = [o for o in self.lies(w, f) if w.gap(o[0], f["pot"]) <= REACH and o[0] not in no and not (you > 0 and w.gap(o[0], w.me) <= 2)]
         if not near:
+            if self.left_to_you(w, f) and w.g.turn % 3 == 0:
+                w.did(f, "yours", cry="yours?", to=[*w.me])
             return self.sow(w, f)
         c, kind, hen = min(near, key=worth)
         f["go"] = c
@@ -175,6 +177,11 @@ class Cook(Person):
         if not hen:
             w.did(f, "pick", to=[*c])
         return True
+
+    def left_to_you(self, w, f) -> bool:
+        """Is all there would be for him beside you? He likes you, and so he leaves it."""
+        lies = [c for c, _, _ in self.lies(w, f) if w.gap(c, f["pot"]) <= REACH and c not in f.get("no", ())] if f.get("pot") and mind(w.g, "cook")["you"] > 0 else []
+        return bool(lies) and all(w.gap(c, w.me) <= 2 for c in lies)
 
     def sow(self, w, f) -> bool:
         """Nothing about. Then he puts in a few herbs round the pot, and minds them: birds are not welcome."""
