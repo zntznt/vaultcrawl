@@ -18,7 +18,7 @@ const SOUP = [1, .78, .46], chip = (k, x, y, o) => spr(k === "weed" || k === "fi
 MORE.folk.cook = (d, x, y, light, o) => {
   const f = o.face || 1, bob = calm ? 0 : Math.sin(time * 5) * .8, load = d.e || d.has, up = d.pose === "glad" && Math.sin(time * 1.1 + o.seed * 9) > .2 || time - o.at < 1.2 && o.act === "glad" ? 7 : 0;      // up: the ladle goes up when he is glad
   if (load) { chip(load, x + 17 * f, y + 3, { z: 19 + up + bob, w: 14, h: 15 }); if (EL[load]) light(x + 14 * f, y, 14, 46, EL[load], .45); }      // on the ladle
-  if (d.bowl) { spr("ckbowl", x + 17 * f, y + 2.8, { z: 12 + up + bob, w: 13, h: 8 }); light(x, y, 16, 50, SOUP, .4); }
+  if (d.bowl) { spr("ckbowl", x + 17 * f, y + 2.8, { z: 13 + up + bob, w: 13, h: 8 }); light(x, y, 16, 50, SOUP, .4); }
   if (!d.pot) { spr("ckpot", x - 15 * f, y + .6, { z: 6, w: 20, h: 13, flip: f }); return; }                                     // taken along behind him, on his own handle
   const X = px(d.pot[0]), Y = px(d.pot[1]) + 10, hot = d.stage === "cook" || d.stage === "serve", n = d.in.length, shake = d.stage === "cook" && !calm ? Math.sin(time * 21) * .7 : 0;
   spr({ w: 36, h: 10 }, X, Y + 2, { m: 4 });

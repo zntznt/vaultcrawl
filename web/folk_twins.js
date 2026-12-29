@@ -1,18 +1,11 @@
 "use strict";
 // The two in one coat: what they do, drawn. The rule is in web/folk/twins.py
 {
-// The coat comes apart where it is buttoned: each half is the figure itself, cut down the middle, with the pale edge of torn paper. Whoever is left
-// alone wears all of it, and one half of it is empty.
-const PALE = rgb("#f6ebc8"), HOLLOW = 24, now = new WeakMap(), KINDS = ["twinred", "twinblue", "twinredL", "twinblueL"];
-MORE.sprites.push((make, tri, { dark, S }) => {
-  if (!S.litwins0) return;
-  for (const [who, dx] of [["red", 0], ["blue", -19]]) {
-    const cut = (g, top) => { for (let y = top; y < g.h; y++) { const x = dx ? (y >> 1) & 1 : 18 - ((y >> 1) & 1); if (g.has(x, y) || g.has(x + (dx ? 1 : -1), y)) g.p(x, y, PALE, .12); } g.outline(dark); };
-    for (let f = 0; f < 3; f++) make("litwin" + who + f, 19, S.litwins0.h, g => { g.again("litwins" + f, dx); cut(g, HOLLOW); });
-    make("twhollow" + who, 19, S.litwins0.h - HOLLOW, g => { g.again("litwins0", dx, -HOLLOW); g.outline(dark); });
-  }
-  for (const [who, gone, a, b] of [["red", "blue", 0, 19], ["blue", "red", 19, 0]]) for (let f = 0; f < 3; f++)
-    make("litwin" + who + "L" + f, 38, S.litwins0.h, g => { g.again("twhollow" + gone, b, HOLLOW); g.again("litwin" + who + f, a); });
+// The coat comes apart where it is buttoned: each half is a figure of its own, with the pale edge of torn paper. Whoever is left alone wears all of
+// it, and one half of it is empty. They are drawn in people_twins.js, next to the two together.
+const now = new WeakMap(), KINDS = ["twinred", "twinblue", "twinredL", "twinblueL"];
+MORE.sprites.push(make => { const cast = st.toys.life?.cast; if (!PEOPLE.twins || cast && !cast.includes("twins")) return;
+  for (const k of KINDS) for (let f = 0; f < 5; f++) { const { g: a, w, h, x: x0, y: y0 } = P.cut(k, f); make("pe" + k + f, w, h, g => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((y + y0) * a.w + x + x0) * 4; if (a.A[i + 3]) g.p(x, y, a.A.subarray(i, i + 3), Math.max(...[0, 1, 2].map(n => a.E[i + n] / (a.A[i + n] || 1)))); } }); }
 });
 
 // Apart they are drawn as two kinds of their own. The page keeps what it was sent, only the drawing is given the other names.
@@ -23,9 +16,9 @@ MORE.toys.life = (d, light) => {
   all(now.get(d), light);
 };
 
-// what is in the pocket looks out of it, on the side of the one it belongs to
+// what was in the pocket is in the hand of the one it belongs to
 const warm = e => e === "fire" || e === "charge" || e === "light";
-const pocket = (d, x, y, light, o) => { if (!d.e) return; const X = x + (d.want ? 9 : 0) + (d.half ? 0 : (warm(d.e) ? -8 : 8) * o.face);
+const pocket = (d, x, y, light, o) => { if (!d.e) return; const X = x + (d.want ? 9 : 0) + (d.half && !d.lone ? (d.half === "red" ? 7 : -1) : (d.half ? d.half === "red" : warm(d.e)) ? 12 : -4) * o.face;
   spr("o_hand" + d.e, X, y + 1.6, { z: 9 }); light(X, y + 4, 14, 40, EL[d.e], .4); };
 MORE.folk.twins = pocket; for (const k of KINDS) MORE.folk[k] = pocket;
 

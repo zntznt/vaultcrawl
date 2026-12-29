@@ -19,7 +19,7 @@
         g.p(x, y + j, up < tide ? INK[n - 1] : up === tide ? BLOT[1] : x <= x0 + (j < 3 ? 1 : 0) ? BLOT[4] : BLOT[n]); } }
     P.face(g, BLOT, { bob: b, eye: at ? "glad" : 1 });
     // the quill, and its feather a breath behind
-    P.over(g, () => PLUME.forEach((row, j) => [...row].forEach((d, i) => d !== "." && g.p(C - 19 + i + (j < 5 ? b : 0), hy - 11 + j, d === "s" ? PAPER[1] : PAPER[+d - 1]))));
+    P.over(g, () => PLUME.forEach((row, j) => [...row].forEach((d, i) => d !== "." && g.p(C - 19 + i + (j < 4 ? b : 0), hy - 11 + j, d === "s" ? PAPER[1] : PAPER[+d - 1]))));
     // the pens, and the well they stand in: a pale rim, and blue glass that widens to the brow
     P.over(g, () => PENS.forEach((row, j) => [...row].forEach((d, i) => d !== "." && !(at && i > 9) && g.p(C - 9 + i, hy - 11 + j, { k: K, i: INK[2], a: Wd[5], b: Wd[4], c: Wd[3] }[d] || ST[+d - 1]))));
     P.over(g, () => { g.r(C - 7, hy - 3, 11, 1, INK[3]); g.r(C - 8, hy - 2, 13, 1, INK[2]); g.r(C - 9, hy - 1, 15, 1, INK[2]); g.r(C - 9, hy, 16, 1, INK[1]); g.r(C, hy - 2, 5, 1, INK[1]); g.r(C + 2, hy - 1, 4, 1, INK[1]); g.r(C - 7, hy - 1, 2, 1, INK[3]); g.r(C - 6, hy - 2, 2, 1, INK[3]); });
