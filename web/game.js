@@ -180,7 +180,7 @@ const leaves = Array.from({ length: INDOORS ? 0 : 50 }, (_, i) => ({ s: i * 7.3,
 let busy = false, soon = [], alarm = false; const later = (t, f) => soon.push([time + t, f]);
 const find = id => id === me.id ? me : who.find(w => w.id === id);
 async function send(verb, arg) { if (busy) return null; busy = true; let r;
-  try { const q = await fetch("/act", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ do: verb, arg, realm: S.id }) }); if (!q.ok) throw 0; r = await q.json(); }
+  try { const q = await fetch("/act", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ do: verb, arg, realm: S.id, ...(justFacts && { plain: true }) }) }); if (!q.ok) throw 0; r = await q.json(); }
   catch { held.clear(); run = null; say("The archive does not answer. Reload the page to go on from here."); return null; } finally { busy = false; }
   // ponytail: new ground means a fresh page. The engine remembers everything, so nothing is lost but a blink.
   if (r.realm) { busy = true; setHere("strides", strides); document.body.classList.add("dark"); setTimeout(() => location.reload(), calm ? 0 : 480); return null; }
