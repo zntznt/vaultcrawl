@@ -563,7 +563,7 @@ class Hunters(Toy):
         due = bool((g.ahead() or [{}])[0].get(spot(g.player), (0,))[0])
         for d, k in KEYS.items():
             if c := self._off(g, d):
-                out.append(["e", "use", [self.name, ["off", k]], f"Push off from the hunter: you fly {far(g, c, spot(g.player))} back", due])
+                out.append(["e", "use", [self.name, ["off", k]], f"Push off from {g.actor_at(g.player.x + d[0], g.player.y + d[1]).name.split(' of ')[0]}: you fly {far(g, c, spot(g.player))} back", due])
         calls = [(w, h) for h in sorted(self.mind(g)["owes"]) if (w := self.called(g, h))]
         if calls:
             w, h = max(calls, key=lambda c: c[0]["n"])
