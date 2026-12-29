@@ -154,6 +154,39 @@ class Turn:
             if not self.step(f, self.mine(), down=False):
                 self.wander(f, 1)
 
+    def reach(self, at, most=6) -> dict:
+        """How far each tile is from this one for somebody in a hurry: over marked ground as well."""
+        far, q = {at: 0}, deque([at])
+        while q:
+            x, y = q.popleft()
+            for c in ((x + i, y + j) for i, j in ROUND) if far[x, y] < most else ():
+                if c not in far and c in self.s["floor"] and c not in self.s["dark"] and self.g.level.walkable(*c) and c not in self.full:
+                    far[c] = far[x, y] + 1
+                    q.append(c)
+        return far
+
+    def dash(self, f, goal, steps=1, most=10) -> bool:
+        """Toward a tile, marks or no marks, as far as beside it if it is taken."""
+        far, went = self.reach(goal, most), False
+        for _ in range(steps):
+            x, y = f["at"]
+            here = min((c for c in ((x + i, y + j) for i, j in ROUND) if c in far and c not in self.full), key=lambda c: (far[c], c), default=None)
+            if here is None or f["at"] == goal or far[here] >= min((far[c] for c in [f["at"]] if c in far), default=99):
+                break
+            self.put(f, here)
+            went = True
+        return went
+
+    def clear(self, f, steps, foes):
+        """Off the mark it stands on, to the nearest clear ground and as far as it gets; or away from whoever is within two steps."""
+        at, marks = f["at"], self.g.marks
+        near = [(a.x, a.y) for a in foes]
+        if at not in marks and min((self.gap(at, c) for c in near), default=9) > 2:
+            return
+        far = self.reach(at)
+        away = lambda c: -min(2, min((self.gap(c, o) for o in near), default=9))
+        self.dash(f, min((c for c in far if c not in marks), key=lambda c: (far[c] if at in marks else 0, away(c), far[c], c), default=at), steps)
+
     def wander(self, f, much=.35, reach=6):
         if self.rng.random() < much:
             i, j = self.rng.choice(ORTH)
@@ -230,6 +263,7 @@ class Turn:
         if not g.fair(marks):
             return False
         g.marks = marks
+        self.s["theirs"] = [*self.s.get("theirs", ()), *tiles]       # so that nobody blames you for it
         g.fx.append(dict(t="lay", a=0, what=element, tiles=[[*c, 0] for c in tiles]))
         return True
 
@@ -262,6 +296,8 @@ class Turn:
                     rise(self, f)
                 elif f["k"] == "dog" and f["pose"] == "sleep":
                     f["pose"], f["t"] = "wake", 1
+                elif f["k"] == "owl":
+                    f["pose"], f["to"] = "", [*self.off(f["at"], at)]
 
 
 # ================================================================ what each of them does with a turn
@@ -769,6 +805,8 @@ def soul(w, f):
         w.did(f, "wave")
 
 
+from web.toys.nerves import NERVE, spared  # noqa: E402
+
 GO = {k: v for k, v in globals().items() if k in {*sum(NATIVE.values(), ()), "birds", "camel"}} | dict.fromkeys(SOULS, soul)
 
 
@@ -1111,6 +1149,7 @@ class Life(Toy):
     def tidings(self, w):
         """Who has fallen in one world is gone from the others, and what happened last turn is known to whoever saw it."""
         g, s = w.g, w.s
+        s["theirs"] = [c for c in s.get("theirs", ()) if c in g.marks]
         if gone := g.__dict__.get("folk_gone"):
             s["folk"][:] = [f for f in s["folk"] if f["k"] not in gone]
         for n in s.pop("news", ()):
@@ -1120,39 +1159,18 @@ class Life(Toy):
 
     def panic(self, w):
         """Whoever stands on a mark runs for the nearest clear ground, as far as it gets; who has one of them close by backs off."""
-        g, s, floor = w.g, w.s, w.s["floor"]
-        foes = [(a.x, a.y) for a in g.actors if getattr(a, "awake", False)]
+        g, s = w.g, w.s
+        foes = [a for a in g.actors if getattr(a, "awake", False)]
         for f in s["folk"]:
             f["was"] = at = f["at"]
-            if f["k"] in ALOFT or f["pose"] == "perch" or f.get("cold") or w.gap(at, w.me) > 16:
+            if f["k"] == "fin" or f["pose"] == "perch" or f.get("cold") or w.gap(at, w.me) > 16:
                 continue
-            if (who := PEOPLE.get(f["k"])) and who.danger(w, f, [a for a in g.actors if getattr(a, "awake", False)]):
+            if (who := PEOPLE.get(f["k"])) and who.danger(w, f, foes):
                 continue
-            steps, near = 1 if f["k"] in SLOW and not (who and who.steps > 1) or f.get("hurt") else 2, min((w.gap(at, c) for c in foes), default=9)
-            if at not in g.marks and near > 2:
+            if f["k"] in NERVE and NERVE[f["k"]](w, f, foes):
                 continue
-            far, q = {at: 0}, deque([at])      # over marked ground if it has to
-            while q:
-                x, y = q.popleft()
-                for c in ((x + i, y + j) for i, j in ROUND) if far[x, y] < 6 else ():
-                    if c not in far and c in floor and c not in w.s["dark"] and g.level.walkable(*c) and c not in w.full:
-                        far[c] = far[x, y] + 1
-                        q.append(c)
-            away = lambda c: -min(2, min((w.gap(c, o) for o in foes), default=9))
-            goal = min((c for c in far if c not in g.marks), key=lambda c: (far[c] if at in g.marks else 0, away(c), far[c], c), default=at)
-            for _ in range(steps):             # back along the way from there to here
-                here = f["at"]
-                if here == goal:
-                    break
-                back = {goal: 0}
-                q = deque([goal])
-                while q and here not in back:
-                    x, y = q.popleft()
-                    for c in ((x + i, y + j) for i, j in ROUND):
-                        if c in far and c not in back:
-                            back[c] = back[x, y] + 1
-                            q.append(c)
-                w.put(f, min((c for i, j in ROUND for c in [(here[0] + i, here[1] + j)] if c in back), key=lambda c: (back[c], c), default=here))
+            f["pose"] = "" if f["pose"] in ("sleep", "sit", "eat", "peck", "fish", "beg", "bow") else f["pose"]
+            w.clear(f, 1 if f["k"] in SLOW and not (who and who.steps > 1) or f.get("hurt") else 2, foes)
 
     def blown(self, g, gone):
         """What goes off under them."""
@@ -1163,10 +1181,16 @@ class Life(Toy):
             if f["k"] in ALOFT or f["pose"] == "perch" or not gone.get(c, (0,))[0]:
                 continue
             who, by = CALLED.get(f["k"]) or WHO.get(f["k"], "somebody"), g.went.get(c)
-            soul, yours = f["k"] in WHO, by is None or by.allegiance == "companion"
-            w = Turn(g, s)
+            soul, yours = f["k"] in WHO, (by is None and c not in s.get("theirs", ())) or getattr(by, "allegiance", "") == "companion"
+            w = Turn(g, s).begin()
+            if f["k"] == "hare" and c == f["den"]:
+                continue                       # down its hole
+            if not soul and (say := spared(w, f)):
+                g.fx.append(dict(t="life", k=f["k"], id=f["id"], what="spared", at=[*c], **(dict(say=say) if c in g._eyes else {})))
+                continue
+            if f["k"] == "moth" and f.get("far"):
+                w.show(tuple(f["far"]), 6)     # its wings, open, for once
             if soul:
-                w.begin()
                 if PEOPLE[f["k"]].caught(w, f, by, yours):
                     continue
                 w.news("fell" if f.get("hurt") else "hurt", "you" if yours else getattr(by, "faction", None), f["k"], c)

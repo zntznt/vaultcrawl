@@ -249,7 +249,7 @@ def open_ground(g):
     return next(c for c in sorted(floor) if all((c[0] + i, c[1] + j) in floor and g.actor_at(c[0] + i, c[1] + j) is None for i in range(-3, 4) for j in range(-3, 4)))
 
 
-@pytest.mark.parametrize("k,steps", [("rat", 2), ("snail", 1)])
+@pytest.mark.parametrize("k,steps", [("rat", 2), ("hermit", 1)])
 def test_they_run_from_a_mark_as_far_as_their_legs_go(start, k, steps):
     g = start(name="world").game
     c = open_ground(g)
