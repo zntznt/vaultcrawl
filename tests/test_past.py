@@ -26,7 +26,9 @@ def grave(s, *has):
     if g.land != HALL:
         g._go(LAND + HALL)
     g.player.x, g.player.y = next(c for c, text in g._graves.items() if all(h in text for h in has))
-    return next(o for o in s.state()["can"] if o[1] == "grave")
+    can = s.state()["can"]
+    assert sum(o[0].lower() == "g" for o in can) == 1, can          # one key, one thing
+    return next(o for o in can if o[1] == "grave")
 
 
 def odd(g):
@@ -154,7 +156,7 @@ def test_you_are_shown_to_a_grave_that_has_something_to_tell(play):  # noqa: F81
     s = play("world")
     die(s, odd(s.game))
     s.new()
-    assert "Read the grave" in s.nearby()[2]   # from where you wake
+    assert "Walk to the grave" in s.nearby()[2]   # from where you wake
     grave(s, "slain by")
     g = s.game
     x, y = g.player.x, g.player.y
@@ -166,4 +168,4 @@ def test_you_are_shown_to_a_grave_that_has_something_to_tell(play):  # noqa: F81
     g.player.x, g.player.y = x, y
     s.reply({"do": "grave"})
     g.player.x, g.player.y = next(c for c in sorted(g._reach((x, y))) if max(abs(c[0] - x), abs(c[1] - y)) == 2)
-    assert not (s.nearby() or ((), 0, ""))[2].startswith("Read the grave")
+    assert not (s.nearby() or ((), 0, ""))[2].startswith("Walk to the grave")

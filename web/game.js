@@ -330,7 +330,7 @@ addEventListener("keydown", e => { if (e.metaKey || e.ctrlKey || e.altKey) retur
   if (e.repeat) return; if (aiming) unaim(); const was = run; run = null;
   if (k === " ") { e.preventDefault(); send("wait"); } else if (k === "x") read(); else if (k === "o") run = was?.do === "explore" ? null : { do: "explore" }; else if (k === "Z") run = was?.do === "dream" ? null : { do: "dream" };
   else if (+k >= 1 && +k <= 5) use(ORDER[k - 1]);
-  else if (k === "P" || HANDS.some(h => h.key.toLowerCase() === k)) HANDS.find(h => h.key === k.toUpperCase()).go(); else if (k === "g" && offered("goto")) send("goto", offered("goto")[2]); else if (k === "g") point("Travel which way?", d => run = { do: "move", arg: d });
+  else if (k === "P" || HANDS.some(h => h.key.toLowerCase() === k)) HANDS.find(h => h.key === k.toUpperCase()).go(); else if (k === "g" && offered("grave")) send("grave"); else if (k === "g" && offered("goto")) send("goto", offered("goto")[2]); else if (k === "g") point("Travel which way?", d => run = { do: "move", arg: d });
   else if (k === "V" || k === "v" || k === "Tab") { e.preventDefault(); far = !far; cam.set = 0; } else if (k === "?") help(); else if (k === "e" && st.can.some(c => c[0] === "e")) { const c = st.can.find(c => c[0] === "e"); send(c[1], c[2]); } else if (VERB[k]) send(VERB[k]); });
 addEventListener("keyup", e => held.delete(e.key)); addEventListener("blur", () => held.clear());
 addEventListener("pointermove", e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = 1; mouse.at = time; });

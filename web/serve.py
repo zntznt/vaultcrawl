@@ -386,7 +386,7 @@ class Session:
         for cells, words in ((s("loci").loci if not g.marks else (), "Go and listen at the strange place"), (s("machines").terminals, "Read the terminal"),
                              (s("caches").caches, "Open the chest"), (s("sigils").ground if room else (), "Pick up the sigil"),
                              (s("machines").fabricators if room else (), "Go to the fabricator: it forges a sigil from matter"),
-                             ([c for c, text in g._graves.items() if untold(g, text)], "Read the grave: it knows something you do not"),
+                             ([c for c, text in g._graves.items() if untold(g, text)], "Walk to the grave: it knows something you do not"),
                              (s("sacrifice").shrines, "Go to the shrine: trade something away for good")):
             for c in cells:
                 if c in seen and not (words.startswith("Go and") and (s("loci").loci[c] or {}).get("type")):
@@ -569,7 +569,7 @@ class Session:
             if p.hp < p.max_hp and g._on_surface() and me in g._town_tiles:
                 out.append(["Space", "wait", None, "Rest in the light: 3 life a turn", p.hp * 2 < p.max_hp])
             if near_:
-                out.append(["g", "goto", list(near_[0]), near_[2], False])
+                out += [["g", "goto", list(near_[0]), near_[2], False]] * (me not in g._graves)      # on a grave this key reads it
             if self.forgeable():
                 out.append(["f", "forge", None, "Forge a sigil, to set down in a fight", False])
             if (on := self.onward()) and on[0] != me and not (gap(on[0], me) == 1 and (a := g.actor_at(*on[0])) and self.spared(a)):      # the walk ends beside one that leaves you be
