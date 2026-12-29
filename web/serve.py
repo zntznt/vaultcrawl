@@ -829,7 +829,7 @@ class Session:
             return g.log("The shrine takes a sigil, all your matter, or a way of being. You have none of these.")
         i = self.chosen(arg, offers)
         if i is None:                              # and it waits if you leave it be
-            return self.ask("act", "Renunciation Shrine", [GIVES[k].format(NAMES.get(min(g.system("effects").collected, default=""), "a way of being")) for _, k, _ in offers], ["What you give up here is gone, and what you get for it stays. It works once."])
+            return self.ask("act", "Renunciation Shrine", [GIVES[k].format(NAMES.get(min(g.system("effects").collected, default=""), "a way of being")) for _, k, _ in offers], ["What you give up here is gone for good. The shrine works once."])
         sac.on_interact(g)                         # which takes it off the ground
         sac.apply(g, offers[i][1])
 
