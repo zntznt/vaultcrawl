@@ -1,1 +1,24 @@
 "use strict";
+// The letterboxes: what is to go lies on top, what came is in the slot, what it wants stands on its front. The string on the floor is his last round. The rule is in web/puzzles/post.py
+{
+const K = rgb("#130c1c"), B = R("#13113a", "#252e66", "#325089", "#4775ac", "#77a3c2", "#e2efe0"), C = R("#3f2c4a", "#8b7180", "#cbb394", "#ecdcb4", "#f8edcc", "#fffbe8"), F = R("#681a36", "#9a2839", "#cd4138", "#e66a49", "#ffe0bc"), TWINE = [.92, .74, .46];
+MORE.sprites.push(make => { if (st.toys.puzzles && !st.toys.puzzles.list.some(o => o.k === "post")) return;
+  // one sheet folded into a box: the front, its darker side, and a tray on top with its lip turned up
+  make("pzbox", 32, 48, g => { g.r(3, 13, 23, 31, B[3]); g.r(26, 11, 4, 31, B[1]); g.r(3, 13, 1, 31, B[4]); g.r(6, 44, 5, 3, B[1]); g.r(19, 44, 5, 3, B[1]);
+    g.r(1, 6, 30, 7, C[2]); g.r(1, 6, 30, 1, C[5]); g.r(1, 7, 1, 6, C[4]); g.r(4, 8, 24, 4, C[1]); g.r(1, 12, 30, 2, C[3]); g.r(3, 14, 26, 2, B[0]);
+    g.r(6, 18, 17, 5, K); g.r(6, 23, 17, 1, B[5]); g.r(7, 26, 15, 15, C[3]); g.r(7, 26, 15, 1, C[5]); g.r(7, 26, 1, 15, C[4]); g.r(8, 41, 15, 1, B[1]); g.outline(K); });
+  make("pzflag", 10, 20, g => { g.r(1, 1, 2, 18, C[3]); g.r(1, 1, 1, 18, C[5]); g.r(3, 1, 6, 8, F[2]); g.r(3, 1, 6, 1, F[4]); g.r(3, 6, 6, 3, F[1]); g.outline(K); }); });
+const gem = (e, x, y, o) => spr("crystal", x, y, { c: EL[e].map(q => .3 + q * .85), ...o });
+MORE.puzzles.post = {
+  draw(o, light) { if (!atlas.S.pzbox) return; const at_ = o.boxes.map(b => px2(b)), run = o.round !== null;
+    if (!o.done) o.ran.forEach(([a, b], n) => { const [x, y] = at_[a], [X, Y] = at_[b], d = Math.hypot(X - x, Y - y), m = Math.floor(d / 9); for (let i = 2; i < m - 1; i++) { const q = i / m, on = !calm && run && n === o.ran.length - 1 && ((time * 12 | 0) % m) === i;
+      spr({ w: 5, h: 2 }, lerp(x, X, q), lerp(y, Y, q) + 9, { m: 3, c: TWINE, k: on ? 1.5 : .3 + q * .75 }); } });      // paler where it ends: that way he went
+    o.boxes.forEach(([, , want, tray, slot, last], i) => { const [x, y] = at_[i], right = (slot ?? last) === want && (slot || o.tries), f = y + 16; spr({ w: 28, h: 6 }, x, y + 17, { m: 4 }); spr("pzbox", x, f);
+      spr("sign" + want, x - 1.5, f + .3, { m: 6, z: 9, w: 12, h: 12, c: EL[want], k: o.done || right ? 1.25 : .62 }); if (o.done || right) light(x, y + 10, 16, 34, EL[want], .5);
+      if (slot) gem(slot, x - 1.5, f + .4, { z: 24, w: 9, h: 11 });
+      if (tray) { gem(tray, x, f + .2, { z: 36 }); light(x, y, 40, 46, EL[tray], .4); }
+      const up = o.flag === i; if (!o.done) spr("pzflag", x + 14, f + .5, { z: up ? 34 + (calm ? 0 : Math.abs(Math.sin(time * 5)) * 2) : 14, k: up ? 1.25 : .6 }); }); },
+  tip(o, cx, cy) { const b = o.boxes.find(b => b[0] === cx && b[1] === cy); if (!b || o.done) return; const [, , want, tray, slot, last] = b;
+    return [`The letterbox for ${want}`, `${tray ? `A crystal of ${tray} lies on top, to go.` : "Nothing lies on top."} ${slot ? `The postman has put in ${slot}.` : o.tries && !o.round ? last ? `In his last round it got ${last}.` : "In his last round it got nothing." : "Nothing has come."} Walk into it to take or lay what is to go.`]; },
+};
+}
