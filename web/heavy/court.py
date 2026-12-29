@@ -55,7 +55,9 @@ class Court(Burden):
         for c in sorted(room & g.rigs.keys()):
             del g.rigs[c]
         busy = g._busy() | {*g.steps, *g._gates}
-        for c in sorted((c for i, j in CLOCK for c in [(a.x + i, a.y + j)] if c in room and c not in busy and g.level.walkable(*c)), key=lambda c: (-self._far(g, spot(g.player), c), c))[:self.many(a)]:
+        for c in sorted((c for i, j in CLOCK for c in [(a.x + i, a.y + j)] if c in room and c not in busy and g.level.walkable(*c)), key=lambda c: (-self._far(g, spot(g.player), c), c))[:self.many(a) - 1]:
+            self._one(g, a, c)
+        if c := self._inside(g, a):
             self._one(g, a, c)
 
     def _one(self, g, a, c):
@@ -89,7 +91,7 @@ class Court(Burden):
         now = (g.ahead() or [{}])[0]
         them = [o for o in a.court if o.hp > g.takes(o, now.get(spot(o), (0,))[0]) and any(o is q for q in g.actors)]
         own = self._own(g, a, wait) if them else ()
-        return any(self._by(g, a, spot(o)) if getattr(o, "_staggered", 0) or len(them) == len(a.court) and self._keeps(g, a, o) else self._by(g, a, self._next(g, a, o, own)) for o in them)
+        return any(self._by(g, a, spot(o)) if getattr(o, "_staggered", 0) or self._keeps(g, a, o) and self._far(g, spot(a), spot(o)) > 8 else self._by(g, a, self._next(g, a, o, own)) for o in them)
 
     def _own(self, g, a, wait, every=False) -> set:
         """The squares on which its own marks go off at the end of the turn after they have moved, with all that runs on or splashes from there, and
@@ -109,9 +111,14 @@ class Court(Burden):
 
     # ---------------------------------------------------------------- where they go
     def _keeps(self, g, a, o) -> bool:
-        """The last to come in stays by the door until the next one does."""
-        mat = self.at(g, a).get("mat")
-        return bool(mat) and len(a.court) >= self.many(a) and o is a.court[-1] and max(map(abs, g.off(mat, spot(o)))) <= 1
+        """The last to come in stays by the door until the next one does. Asked before the fallen are counted off, so it sets out a turn after."""
+        return bool(self.at(g, a).get("mat")) and len(a.court) >= self.many(a) and o is a.court[-1]
+
+    def _home(self, g, a, o, bad) -> tuple:
+        """And back to it, if it was sent off."""
+        far = g._reach(self.at(g, a)["mat"])
+        near = [c for c, (n, _) in self._walk(g, a, o).items() if n <= RUN and c in far and (c == spot(o) or c not in bad)]
+        return min(near, key=lambda c: (max(far[c], 1), c != spot(o), far[c], c), default=spot(o))
 
     def _walk(self, g, a, o) -> dict:
         """{square: (steps, from where)} for this one, until it has seen every side of the one it belongs to."""
@@ -151,7 +158,7 @@ class Court(Burden):
         for c in {spot(o) for o in a.court if o.hp <= 0} - g.system("structures").crystals.keys():      # nothing is left of one once the turn is over
             g.system("decay").corpses.pop(c, None)
             getattr(g.level, "bodies", {}).pop(c, None)
-        was, a.court = len(a.court), [o for o in a.court if o.hp > 0]
+        was, stays, a.court = len(a.court), [o for o in a.court if self._keeps(g, a, o)], [o for o in a.court if o.hp > 0]
         if not at.get("mat"):                      # it has followed you into another world, and they have not
             return
         if at["last"] and max(map(abs, g.off(at["last"], spot(a)))) > 3:
@@ -167,15 +174,19 @@ class Court(Burden):
             o.speed = int(bool(astray or getattr(o, "_staggered", 0)))
             if not o.speed:
                 o.open = 0
-                to = spot(o) if self._keeps(g, a, o) else self._next(g, a, o, own, due)
-                if to == spot(o) and not self._keeps(g, a, o) and not self._by(g, a, to) and at["came"] and not any(self._by(g, a, c) for c in self._walk(g, a, o)) and self._free(g, at["came"]):
+                to = self._home(g, a, o, own | due) if o in stays else self._next(g, a, o, own, due)
+                if to == spot(o) and o not in stays and not self._by(g, a, to) and at["came"] and not any(self._by(g, a, c) for c in self._walk(g, a, o)) and self._free(g, at["came"]):
                     to = at["came"]
                 o.x, o.y = to
         if a.awake and self.beside(g, a) and not getattr(a, "down", 0):
             a.hp = min(a.max_hp, a.hp + TENDS)
         if len(a.court) < self.many(a) and (a.court or not a.awake) and me != at["mat"]:
-            if c := next((c for i, j in ((0, 0), *CLOCK) for c in [(at["mat"][0] + i, at["mat"][1] + j)] if self._free(g, c)), None):
+            if c := self._inside(g, a):
                 self._one(g, a, c)
+
+    def _inside(self, g, a):
+        x, y = self.at(g, a)["mat"]
+        return next((c for i, j in ((0, 0), *CLOCK) for c in [(x + i, y + j)] if self._free(g, c)), None)
 
     @staticmethod
     def _known(g) -> set:
