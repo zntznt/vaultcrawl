@@ -41,12 +41,12 @@ class Diver(Person):
             pools.discard(old)
 
     def ground(self, w, f, lo=0, hi=REACH):
-        """Where his line reaches: open ground, past walls and under held rooms, but nowhere you could not walk to. Not beside the horn, which carries under water."""
+        """Where his line reaches, and not out of your sight altogether: open ground, past walls and under held rooms, but nowhere you could not walk to. Not beside the horn, which carries under water."""
         g, horn, far, edge = w.g, w.person("horn"), {f["at"]}, [f["at"]]
         roof = getattr(g.level, "below", 1 << 30)
         while edge and len(far) < 2000:
             edge = [n for x, y in edge for n in (g.lap((x + i, y + j)) for i, j in ORTH) if n not in far and g.level.walkable(*n) and w.gap(n, f["at"]) <= hi + 5 and not far.add(n)]
-        return [c for c in sorted(far) if lo <= w.gap(c, f["at"]) <= hi and w.free(c) and (c[1] >= roof) == (f["at"][1] >= roof) and not (horn and w.gap(c, horn["at"]) <= 4)]
+        return [c for c in sorted(far) if lo <= w.gap(c, f["at"]) <= hi and w.gap(c, w.me) <= 15 and w.free(c) and (c[1] >= roof) == (f["at"][1] >= roof) and not (horn and w.gap(c, horn["at"]) <= 4)]
 
     def lying(self, w, c, r=1) -> list:
         """What has sunk there: crystals, bodies and scrap."""
@@ -71,8 +71,8 @@ class Diver(Person):
         w.put(f, to)
 
     def beside(self, w, f, to) -> list:
-        """Who would come along: everybody on their feet beside him, small or large, and a creature that is after you. Not one that would come up beside you."""
-        out = [o for o in w.folk if o is not f and w.gap(o["at"], f["at"]) <= 1 and o["pose"] not in LOOSE and o["k"] not in ("birds", "fin", "bearers", "horn") and not o.get("cold")]
+        """Who would come along: everybody on their feet beside him, small or large, and a creature that is after you. The cook is left at the pot, unless the ground is marked. Not one that would come up beside you."""
+        out = [o for o in w.folk if o is not f and w.gap(o["at"], f["at"]) <= 1 and o["pose"] not in LOOSE and o["k"] not in ("birds", "fin", "bearers", "horn", *(() if w.g.marks else ("cook",))) and not o.get("cold")]
         return out + [a for a in w.g.actors if a.allegiance == "monster" and getattr(a, "awake", False) and w.gap((a.x, a.y), f["at"]) <= 1 and w.gap(w.me, to) > 3]
 
     def haul(self, w, f, to):
@@ -133,8 +133,12 @@ class Diver(Person):
             f["shore"] = max(far, key=lambda c: (w.gap(c, horn["at"]), c))
             self.under(w, f, f["shore"], 3)    # he hears it through the helmet
             return True
-        if f["t"] or f.get("want") and w.gap(f["at"], w.me) <= 2:
+        if f["t"]:
             return True                        # he sits on his shore and gets his breath back
+        if f.get("want") and w.gap(f["at"], w.me) <= 2 and f.get("wait", 0) < 8:
+            f["wait"] = f.get("wait", 0) + 1   # he wants something of you, and gives you time
+            return True
+        f["wait"] = 0
         full, to = len(f["heap"]) >= FULL, None
         f["trip"] = f.get("trip", 0) + 1
         if cook and mind(w.g, "diver")["cook"] >= 0 and f["trip"] % 3 == 0 and w.gap(cook["at"], f["at"]) <= REACH:
@@ -181,8 +185,9 @@ class Diver(Person):
         """His shore, if he can still come up there, or the nearest clear square to it."""
         if not hasattr(w, "full"):             # you are only looking
             w.begin()
-        c = f.get("shore") or f["at"]
-        return c if w.free(c) else w.spot(c, 3, bare=False) or f["at"]
+        c, hot = f.get("shore") or f["at"], {c for gone in w.g.ahead()[:3] for c, what in gone.items() if what[0]}
+        ok = lambda n: w.free(n) and n not in hot
+        return next((n for n in (c, *sorted(w.about(c, 4), key=lambda n: (w.gap(n, c), n))) if ok(n)), f["at"])
 
     def settle(self, w, f) -> bool:
         """A shore: the nearest water, on foot and slowly. Where there is none he makes it."""
@@ -212,31 +217,39 @@ class Diver(Person):
     def danger(self, w, f, foes) -> bool:
         if f["pose"] in ("walk", "glad"):
             return False
-        g, at = w.g, f["at"]
+        g, at = w.g, f["at"]                   # he feels in his water what will go off, further than the marks show
+        hot = {c for gone in g.ahead()[:3] for c, what in gone.items() if what[0]} | set(g.marks)
         close = lambda c, r: any(w.gap((a.x, a.y), c) <= r for a in foes)
         if f["pose"] == "under":               # nothing but a charge reaches him there. He waits for a quiet moment, as long as he has air
             f["t"], f["air"] = max(0, f["t"] - 1), f.get("air", 0) + 1
-            if not f["t"] and at not in g.marks and (f.get("for_you") or not close(at, 2) or f["air"] > AIR):
+            if not f["t"] and at not in hot and (f.get("for_you") or not close(at, 2) or f["air"] > AIR):
                 saved = f.pop("for_you", 0)
                 self.rise(w, f)
                 f["t"] = 3 if saved else f["t"]
             return True
         if f["pose"] == "hole":
             f["t"] = max(0, f["t"] - 1)
-            if not f["t"] or at in g.marks:
+            if not f["t"] or at in hot:
                 self.haul(w, f, self.home(w, f))
             return True
         if mind(g, "diver")["you"] >= 2 and not f.get("hurt") and 2 < w.gap(at, w.me) <= REACH and (w.me in g.marks or close(w.me, 2)):
-            if c := next((c for c in w.about(w.me) if w.free(c)), None):
+            if c := next((c for c in w.about(w.me) if w.free(c) and c not in hot), None):
                 f["shore"] = f.get("shore") or at
                 self.under(w, f, c, 2, for_you=1)
                 return True
-        if (at in g.marks or close(at, 2)) and any(c in g.wet() for c in (at, *w.about(at))):
-            far = [c for c in self.ground(w, f, 7) if not close(c, 5)]
+        if (at in hot or close(at, 2)) and any(c in g.wet() for c in (at, *w.about(at))):
+            far = [c for c in self.ground(w, f, 7) if c not in hot and not close(c, 5)]
             if far:                            # he lets go of everything but whoever stands beside him
                 f["shore"] = min(far, key=lambda c: (c not in g.wet(), w.gap(c, at), c))
                 self.haul(w, f, f["shore"])
                 return True
+        if at in hot or close(at, 4):          # on dry ground he is only a man in heavy boots: off it, and to the nearest water
+            safe = lambda c: w.free(c) and c not in hot
+            wet = min((c for c in g.wet() if w.gap(c, at) <= 8 and safe(c) and not close(c, 2)), key=lambda c: (w.gap(c, at), c), default=at)
+            if n := min((c for c in w.about(at) if safe(c) and not close(c, 1)), key=lambda c: (w.gap(c, wet), c), default=None):
+                if at in hot or w.gap(n, wet) < w.gap(at, wet):
+                    w.put(f, n)
+                    return True
         return False
 
     def caught(self, w, f, by, yours) -> bool:
@@ -283,7 +296,7 @@ class Diver(Person):
         if f["pose"] == "under":
             return "Under the floor. He comes up here" + (f" in {turns}." if n else " as soon as it is quiet.")
         if f["pose"] == "hole":
-            return f"In {max(1, n)} turn{'s' * (n > 1)} he goes down to his shore, {way(w, f['at'], self.home(w, f))}, with everything that is beside him."
+            return f"In {max(1, n)} turn{'s' * (n > 1)} he goes down to his shore, {way(w, f['at'], self.home(w, f))}, with everything that is beside him." + (" The cook stays." if (c := w.person("cook")) and not w.g.marks and w.gap(c["at"], f["at"]) <= 1 else "")
         if f["pose"]:
             return ""
         mood = mind(w.g, "diver")["you"]

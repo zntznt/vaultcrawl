@@ -113,3 +113,23 @@ def test_he_keeps_no_more_than_three_holes_and_goes_the_same_way_twice(scene):  
         return out
     one = run()
     assert one == run() and len({c for c, _, _ in one}) > 2
+
+
+def test_on_dry_ground_he_can_only_walk_off_what_is_coming(scene):  # noqa: F811
+    g, w, (f,) = scene(("diver", 3, 0))
+    f.update(shore=f["at"], t=9)
+    was = f["at"]
+    w.mark([was], FIRE, 5, 2)
+    assert not any(c in g.wet() for c in (was, *w.about(was)))
+    turn(g)
+    assert w.gap(was, f["at"]) == 1 and f["at"] not in g.marks
+
+
+def test_the_offer_never_leaves_you_on_a_marked_square(scene):  # noqa: F811
+    g, w, (f,) = scene(("diver", 1, 0))
+    shore = at_home(g, w, f)
+    w.mark([shore, *w.about(shore)], FIRE, 5, 2)
+    [words] = offers(g)
+    offers(g)[words][5]()
+    at = g.player.x, g.player.y
+    assert at not in g.marks and f["at"] not in g.marks
