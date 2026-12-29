@@ -192,8 +192,9 @@ def test_the_parcel_can_be_had_in_the_middle_of_a_fight(asked):
 
 def test_a_keeper_takes_nothing_without_a_word(asked):
     """The first game took a unit of matter for good standing here. Nobody in the browser reads that standing."""
-    s, _, who = asked("fetch")
+    s, e, who = asked("fetch")
     g = s.game
+    e["over"] = "done"                             # nothing left to ask for
     beside(g, who)
     bag = g.system("salvage").inventory(g)
     bag.add({"scrap": 5})
