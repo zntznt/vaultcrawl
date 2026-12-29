@@ -107,7 +107,7 @@ class Plate(Burden):
         if not a.bare or not c or any(getattr(a, k, 0) for k in ("copying", "rest", "lull", "let")):
             return False
         full = {(g.player.x, g.player.y), *g.marks, *g._town_tiles, *((o.x, o.y) for o in g.actors if o is not a)}
-        d = bfs_step(g.level, at, c, full)
+        d = None if c in full else bfs_step(g.level, at, c, full)
         if not d or (to := (at[0] + d[0], at[1] + d[1])) in full:
             return False                           # you are in the way, or marks are: then it is you it goes for
         if d != (0, 0):
