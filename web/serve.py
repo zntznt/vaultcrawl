@@ -319,7 +319,7 @@ class Session:
         return dict(id=tag(a), name=a.name, x=a.x, y=a.y, hp=max(0, a.hp), max=a.max_hp, arch=arch, dmg=dmg,
                     side=a.allegiance, boss=a.is_boss, q=a.quality, tier=a.tier, note=a.source,
                     foe=bool(self.game.hostile(self.game.player, a)), look=self.game.creature_stats(a),
-                    asleep=a.allegiance == "monster" and not getattr(a, "awake", True),
+                    asleep=a.allegiance in ("monster", "neighbour") and not getattr(a, "awake", True),
                     open=getattr(a, "open", 0), firm=getattr(a, "open", 0) > 0 and not self.game.takes(a, self.game.player.atk, "blow"), due=self.due.get(tag(a), 0), hits=a.atk, danger=getattr(a, "danger", 0), small=getattr(a, "small", False), dug=getattr(a, "dug", 0),
                     wind=bool(getattr(a, "wind", None)), score=[[s, ELEMENTS[e]] for s, e in getattr(a, "score", ())],
                     lord=not a.is_boss and self.game.holders.get(a.source) is a, calling=getattr(a, "calling", 0),

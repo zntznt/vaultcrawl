@@ -338,7 +338,7 @@ class Word(Toy):
 
     def ask(self, g, a):
         self.at(g)["ask"] = dict(note=a.source, n=0, how="")
-        g.fx.append(dict(t="word", what="asked", at=[*spot(a)], say=f"{self.asks(g, a)}."))
+        g.fx.append(dict(t="word", what="asked", at=[*spot(a)]))
         g.pass_turn()
 
     def shows(self, g, a) -> list:
