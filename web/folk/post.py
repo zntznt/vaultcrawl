@@ -24,6 +24,22 @@ def named(e) -> str:
     return THINGS.get(e) or f"a crystal of {ELEMENTS[e]}"
 
 
+def letters(w):
+    """The letterboxes of this world (web/puzzles/post.py), or None. `flag` is the one that calls him, `on` where he has been since he came to it."""
+    return next((o for o in w.g.level.__dict__.get("toys", {}).get("puzzles", {}).get("list", ()) if o["k"] == "post" and not o["done"]), None)
+
+
+def here(w, f):
+    """Where he reckons from: the tile the thing lay on. It is the one he stands on, but nobody stands on a letterbox."""
+    post = letters(w)
+    return post["at"] if post and post["on"] is not None else f["at"]
+
+
+def off(w, a, b) -> tuple:
+    """How far that is, and of two that are as far, the straighter one."""
+    return w.gap(a, b), sum(map(abs, w.off(a, b)))
+
+
 def way(w, goal, till=None, shut=()) -> dict:
     """How far each tile is from the goal, till it has reached him. His own, and never kept: the page asks as well, and asking must change nothing."""
     floor, dark, far, q = w.s["floor"], w.s["dark"], {goal: 0}, deque([goal])
@@ -67,10 +83,12 @@ class Post(Person):
 
     def stops(self, w, f) -> dict:
         """{who: where}: everybody he can walk to, you too once he likes you. Where few people live, whoever sits in a shell or a hedge has a letterbox as well, and so has a dark room."""
-        far = way(w, f["at"])
+        far, post = way(w, f["at"]), letters(w)
         out = {o["k"]: o["at"] for o in w.folk if o["k"] in folk.PEOPLE and o is not f and o["at"] in far}
         if mind(w.g, "post")["you"] > 0 and w.me in far:
             out["you"] = w.me
+        if post and post["on"] is not None:    # at the letterboxes he sees to them first, and to whoever stands among them
+            return {**{k: c for k, c in out.items() if c in post["tiles"]}, **{("box", i): c for i, c in enumerate(post["boxes"])}}
         if len(out) < 3:
             near = sorted((far[o["at"]], o["id"], o["at"]) for o in w.folk if o["k"] in HOUSED and o["at"] in far)
             out.update({i: at for _, i, at in near[:3 - len(out)]})
@@ -99,15 +117,19 @@ class Post(Person):
             return (to[0], to[1]) if a and not getattr(a, "awake", True) else ("you", w.me)
         if to:                                 # nobody of that name here: back to whoever sent it
             return (to, all_[to]) if to in all_ else ("you", w.me)
+        if (post := letters(w)) and post["flag"] is not None:
+            return ("box", post["flag"]), post["boxes"][post["flag"]]
         if f.get("stop") in all_ and f["stop"] != b["by"]:
             return f["stop"], all_[f["stop"]]
         done, ok = f.get("done", []), lambda k: k != b["by"]
         left = [k for k in all_ if ok(k) and k not in done] or [k for k in all_ if ok(k) and k not in done[-1:]] or [*all_]
-        who = min(left, key=lambda k: (w.gap(all_[k], f["at"]), all_[k], str(k)), default=None)
+        who = min(left, key=lambda k: (off(w, all_[k], here(w, f)), all_[k], str(k)), default=None)
         return (who, all_[who]) if left else None
 
     def called(self, w, k) -> str:
         from web.toys.life import CALLED, WHO
+        if isinstance(k, tuple) and k[0] == "box":
+            return f"the letterbox for {ELEMENTS[post['wants'][k[1]]]}" if (post := letters(w)) else "a letterbox"
         return {"you": "you", "foe": "whatever is in his way"}.get(k) or WHO.get(k) or (w.g.holders[k].name if k in w.g.holders else next((CALLED[o["k"]] for o in w.folk if o["id"] == k), "nobody"))
 
     # ---------------------------------------------------------------- the round
@@ -117,27 +139,32 @@ class Post(Person):
     settled = live                             # a light of his own, and the round goes on from there
 
     def round(self, w, f, go, foes=()) -> bool:
-        b, get = self.bag(w, f), f.get("get")
+        b, get, post = self.bag(w, f), f.get("get"), letters(w)
+        trays = {c: i for i, c in enumerate(post["boxes"]) if post["tray"][i] is not None} if post and post["on"] is not None else {}
         if f.get("t", 0) > 0:
             f["t"] -= 1
             return True
         lying = {d["at"]: d for d in w.s["drops"]}
-        if get and (tuple(get) not in w.shards and tuple(get) not in lying or b["e"] is not None):
+        if get and (tuple(get) not in w.shards and tuple(get) not in lying and tuple(get) not in trays or b["e"] is not None or post and post["flag"] is not None):
             f["get"] = get = None
-        if get and f["at"] == tuple(get):
-            if f["at"] in w.shards:
+        if get and (f["at"] == tuple(get) or tuple(get) in trays and w.gap(f["at"], get) <= 1):
+            box = trays.get(tuple(get))
+            if box is not None:
+                e, post["tray"][box] = post["tray"][box], None
+                post["at"] = tuple(get)
+            elif f["at"] in w.shards:
                 e = w.lift(f["at"])
             else:
                 w.s["drops"].remove(lying[f["at"]])
                 e = lying[f["at"]]["k"]
             near = min(((w.gap(o["at"], f["at"]), o["k"]) for o in w.folk if o["k"] in folk.PEOPLE and o is not f), default=(99, None))
             f["get"] = None
-            self.pack(w, f, e, by=near[1] if near[0] <= 6 else None)      # it lay by them, so it is from them
+            self.pack(w, f, e, by=("box", box) if box is not None else near[1] if near[0] <= 6 else None)      # it lay by them, so it is from them
             w.did(f, "stow", **(dict(e=e) if e in range(6) else {}))
             return True
-        if b["e"] is None and not get:
-            seen = [(w.gap(c, f["at"]), c) for c in [w.crystal(f, 8), *lying] if c and list(c) not in f.get("laid", []) and c != w.me]
-            c = min((c for c in seen if c[0] <= (4 if w.fight else 8)), default=(0, None))[1]
+        if b["e"] is None and not get and not (post and post["flag"] is not None):      # a flag is up: there first
+            seen = [(*off(w, c, here(w, f)), c) for c in [w.crystal(f, 8), *lying, *trays] if c and list(c) not in f.get("laid", []) and c != w.me]
+            c = min((c for c in seen if c[0] <= (4 if w.fight else 8)), default=(None,))[-1]
             f["get"] = get = c if c and f["at"] in way(w, c, f["at"]) else None
         who, at = (None, tuple(get)) if get else self.next(w, f, foes) or (None, None)
         if at is None:
@@ -161,6 +188,8 @@ class Post(Person):
 
     def arrive(self, w, f, who, at):
         b, them = self.bag(w, f), w.person(who)
+        if isinstance(who, tuple) and who[0] == "box":
+            return self.box(w, f, who, at)
         f["stop"], f["t"] = None, 5 if who == "horn" or who in f.get("done", [])[-1:] else 2
         f.setdefault("done", []).append(who)
         if who != "foe" and who not in w.g.holders:
@@ -183,6 +212,28 @@ class Post(Person):
         if who == "cook" and f.pop("hurt", None):
             f["t"] = 4
             w.did(f, "ate", say="The cook feeds the postman until he is whole again.")
+
+    def box(self, w, f, who, at):
+        """At a letterbox. The one with the flag up is where he begins; then each has one visit, and what he has with him goes in, if there is room."""
+        b, post = self.bag(w, f), letters(w)
+        w.startle(f["at"], 3)
+        if post["on"] is None:
+            post.update(flag=None, on=[], ran=[], at=tuple(at))
+            f.update(stop=None, done=[], laid=[])
+            return self.deliver(w, f, who, at, None) if b["e"] is not None else w.did(f, "knock", cry="post!")      # what he had with him he sets down there, and does not take up again
+        post["on"].append(who[1])
+        post["at"] = tuple(at)
+        f["stop"] = None
+        f.setdefault("done", []).append(who)
+        if isinstance(b["by"], tuple):
+            post["ran"].append([b["by"][1], who[1]])      # from there to here: the string he leaves lying behind him
+        if b["e"] in range(6) and post["slot"][who[1]] is None:
+            e, post["slot"][who[1]] = b["e"], b["e"]
+            self.pack(w, f, None)
+            f["sent"] = [*at]
+            w.did(f, "post", to=[*at], cry="post!", e=e)
+        elif b["e"] is not None:
+            self.deliver(w, f, who, at, None)
 
     def deliver(self, w, f, who, at, them):
         from web.toys.life import glad
@@ -212,7 +263,7 @@ class Post(Person):
             glad(w, them)
         elif them and by == "you":
             w.news("helped", "you", who, at)
-        elif them and by and mind(g, who)[by] < 2:
+        elif them and isinstance(by, str) and mind(g, who)[by] < 2:
             sway(g, who, by, 1)                # they think it was meant for them
 
     # ---------------------------------------------------------------- when something is wrong
