@@ -3,6 +3,9 @@
 In every world one room in four or so is held by one, never the first ones you come to, and never so many that you could not open the way down without them.
 You see a sign by the room from outside, and that is a hint. The rule itself you know once you have seen it at work, or somebody has told you (`know`).
 Whoever lights such a room gets what is in it twice.
+
+And it does not go on for ever. Every attack on you after which it is no worse off than it ever was in this fight counts: it rests less, it strikes wider, and after ENOUGH
+of them it throws you out of its room, for THROW. Hurt it more than you had so far and the count begins again; walk out of its reach and it is forgotten. All of it is said beforehand.
 """
 from __future__ import annotations
 
@@ -12,7 +15,8 @@ import zlib
 from web.heavy import BURDENS
 from web.toys import Toy
 
-LEAST, SEES = 3, 7                    # how hard such a one is at the very least; from how far you make out the sign by its room
+LEAST = 3                             # how hard such a one is at the very least
+ENOUGH, THROW = 6, 10                 # after how many attacks that found it no worse off it throws you out, and what that costs you
 
 
 def burden(a):
@@ -81,6 +85,8 @@ class Heavy(Toy):
 
     def turn(self, g):
         for a in self.those(g):
+            if not a.awake:
+                a.stir, a.low = 0, a.hp
             burden(a).world(g, a)
 
     def leads(self, g, a):
@@ -101,10 +107,57 @@ class Heavy(Toy):
             burden(a).blown(g, a, gone)
 
     def over(self, g, a):
-        if b := burden(a):
-            b.over(g, a)
+        if not (b := burden(a)) or a.allegiance != "monster":
+            return
+        b.over(g, a)
+        if a.goal != (g.player.x, g.player.y) and g.prey(a) != (g.player.x, g.player.y) or a.hp <= 0:
+            return                             # it was after somebody else
+        a.stir = 0 if self.worse(a) or b.gains(g, a) else getattr(a, "stir", 0) + 1
+        a.open = max(0, a.open - a.stir)
+        if a.stir == ENOUGH // 2:
+            know(g, a)                         # so much you have seen by now
+        if a.stir >= ENOUGH:
+            self.throw(g, a)
+
+    @staticmethod
+    def worse(a) -> bool:
+        """Has it less life than it ever had in this fight?"""
+        was, a.low = getattr(a, "low", a.max_hp), min(getattr(a, "low", a.max_hp), a.hp)
+        return a.low < was
+
+    def throw(self, g, a):
+        """It has had enough of you. You lie before its room, and it is back in its bed, whole."""
+        p, door, name = g.player, self.at(g).get("doors", {}).get(a.source), a.name.split(" of ")[0]
+        g.fx.append(dict(t="heavy", what="out", at=[p.x, p.y], say=f"{name} throws you out. Nothing you did to it has held: get something ready, or leave it be."))
+        g._wound(a, THROW)
+        if not g.alive:
+            return
+        if door and g.holders.get(a.source) is a and (a.x, a.y) in (room := set(g._room(a.source))):
+            far = g._reach(tuple(door))
+            to = min((c for c in far if g.level.walkable(*c) and c not in room and c not in g.marks and c not in g.steps and c not in g._gates and g.actor_at(*c) is None), key=lambda c: (far[c], c), default=None)
+            if to:
+                p.x, p.y = to
+                g._arrive()
+        for o in [a, *(o for o in g.actors if getattr(o, "lord", None) is a)]:
+            o.awake, o.wind, o.commit, o.open = False, None, 0, 0
+        a.hp, a.stir, a.low = a.max_hp, 0, a.max_hp
+        g._go_home(a)
+
+    def wider(self, g, a, tiles):
+        """One square further out all round for every two attacks that came to nothing."""
+        for _ in range(getattr(a, "stir", 0) // 2 if burden(a) and a.allegiance == "monster" else 0):
+            tiles = {**{(x + i, y + j): late for (x, y), late in sorted(tiles.items()) for i, j in ((0, 1), (1, 0), (0, -1), (-1, 0))
+                        if g.level.walkable(x + i, y + j) and (x + i, y + j) != (a.x, a.y) and (x + i, y + j) not in g.steps}, **tiles}
+        return tiles
 
     # ---------------------------------------------------------------- what the page gets
+    @staticmethod
+    def warn(g, n) -> str:
+        if n < 2:
+            return ""
+        left = ENOUGH - n
+        return f"{n} attacks, and it is no worse off." + (f" {'One more' if left == 1 else f'{left} more'} and it throws you out, for {g.born(THROW)}." if left < 4 else " It strikes wider and rests less.")
+
     def show(self, g, known):
         from web.relight import tag           # it is what loads this file
         told, out = g.__dict__.get("heavy_known", []), []
@@ -112,12 +165,13 @@ class Heavy(Toy):
         for a in self.those(g):
             b, sure, seen, door = burden(a), a.burden in told, (a.x, a.y) in g._eyes, doors.get(a.source)
             by = door and tuple(door) in known and g.holders.get(a.source) is a
-            if not (seen or by):
+            if not (seen or by or sure and a.awake):
                 continue
-            o = dict(id=tag(a), note=a.source, kind=a.burden, word=b.word, knows=sure, asleep=not a.awake)
+            stir = getattr(a, "stir", 0) if a.awake else 0
+            o = dict(stir=stir, warn=self.warn(g, stir), id=tag(a), note=a.source, kind=a.burden, word=b.word, knows=sure, asleep=not a.awake)
             if by:
                 o.update(door=door, sign=b.sign, **{"out": b.outside(g, a)})
-            if seen or sure:
+            if seen or sure and a.awake:
                 o.update(at=[a.x, a.y], more=b.shows(g, a))
             if sure:
                 o.update(rule=b.rule, says=b.says(g, a))

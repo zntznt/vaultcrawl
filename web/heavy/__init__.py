@@ -52,6 +52,10 @@ class Burden:
     def over(self, g, a):
         """Its attack has gone off and it stands open."""
 
+    def gains(self, g, a) -> bool:
+        """An attack of its is over and it has lost no more life than before. Is the player getting somewhere with it all the same?"""
+        return False
+
     def says(self, g, a) -> str:
         """On its card, beside the rule: how things stand with it right now, with the number."""
         return ""

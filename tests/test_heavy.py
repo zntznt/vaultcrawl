@@ -70,3 +70,33 @@ def test_the_page_gets_something_plain(play, k):  # noqa: F811
     g._eyes = {(a.x, a.y)}
     json.dumps(HEAVY.show(g, set(g._eyes)))
     assert g.takes(a, 5, "blow") >= 0
+
+
+def test_it_does_not_go_on_for_ever(play):  # noqa: F811
+    """Attack after attack without a dent: it says so, strikes wider, and throws you out. A new wound begins the count again, and leaving ends it."""
+    from tests.test_relight import arena
+    from web.heavy import Burden
+    from web.toys.heavy import ENOUGH, THROW
+    g, a, at = arena(play)
+    a.burden, a.low, BURDENS["none"] = "none", a.hp, Burden()
+    try:
+        g.player.hp = g.player.max_hp = 30
+        for n in range(1, ENOUGH):
+            a.goal, a.open = (g.player.x, g.player.y), 3
+            HEAVY.over(g, a)
+            assert a.stir == n and a.open == max(0, 3 - n) and bool(HEAVY.warn(g, n)) == (n > 1)
+        one = {(a.x + 2, a.y): 0}
+        assert len(HEAVY.wider(g, a, one)) > 5 and "none" in g.heavy_known
+        a.hp -= 1
+        HEAVY.over(g, a)
+        assert a.stir == 0 and HEAVY.wider(g, a, one) == one
+        a.hp += 1                                      # it mends, and the same wound again is no news
+        HEAVY.over(g, a)
+        a.hp -= 1
+        HEAVY.over(g, a)
+        assert a.stir == 2
+        a.stir = ENOUGH - 1
+        HEAVY.over(g, a)
+        assert g.player.hp == 30 - THROW and not a.awake and a.hp == a.max_hp and a.stir == 0
+    finally:
+        del BURDENS["none"]

@@ -100,6 +100,10 @@ class Toy:
     def arms(self, g, a):
         """This creature has just been given its life and its attacks, or given them again: the place to change them."""
 
+    def wider(self, g, a, tiles: dict) -> dict:
+        """The squares {tile: how much later} this creature is about to mark, as this changes them. It must change nothing else."""
+        return tiles
+
     def rests(self, g, c, element, own=None) -> str:
         """What the page should add to words that would leave something loaded lying on this tile, brought from `own`. It must change nothing."""
         return ""

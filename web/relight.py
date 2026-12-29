@@ -1601,6 +1601,8 @@ class Relit(Game):
         shut = lambda e: {c for toy in TOYS for c in toy.closes(self, e)}
         no, lent = shut(element), self.lent(a, element)
         tiles = {} if self.prey(a) in self.steam else {c: late for c, late in self._drawn(a, shape).items() if c not in no}
+        for toy in TOYS if tiles else ():
+            tiles = {c: late for c, late in toy.wider(self, a, tiles).items() if c not in no}
         bare = () if lent is None else tiles.keys() - shut(lent)
         if not tiles:
             return None
