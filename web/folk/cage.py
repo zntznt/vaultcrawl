@@ -10,6 +10,7 @@ When all are in and nothing is wrong she finds the place damp after a while, and
 """
 from __future__ import annotations
 
+from runtime.entities import Actor
 from web.folk import FAR, Person, mind, sway
 from web.marks import CORNERS, ELEMENTS, FIRE
 
@@ -23,8 +24,8 @@ class Cage(Person):
     likes = {"cook": 1, "scarf": 1, "post": -1}
 
     # ---------------------------------------------------------------- the cage
-    def let_out(self, w, f, at=None) -> bool:
-        """Whatever is in it, on a tile here. A mark goes off there in three turns."""
+    def let_out(self, w, f, at=None, asked=False) -> bool:
+        """Whatever is in it, on a tile here. A mark goes off there in three turns, and is hers, not yours, unless you asked for it."""
         kind, what = f["in"]
         c = at or w.spot(f["at"], 2, bare=kind != "animal")
         if c is None or kind == "mark" and not self.open(w, [c], what, 3) or kind in ("crystal", "egg") and not w.lay(c, what):
@@ -33,6 +34,8 @@ class Cage(Person):
             what.update(at=c, home=c, was=c, kept=1, **({"den": c} if what["k"] == "hare" else {}))
             w.folk.append(what)
             w.full.add(c)
+        elif kind == "mark" and not asked:
+            w.g.signed[c] = Actor(*f["at"], "@", "The woman with the cage", 1, 1, 0, allegiance="npc", faction="cage")
         elif kind == "egg":
             f.update(egg=c, quiet=0)
         f.update({"in": None, "from": c if kind == "mark" else None})
@@ -102,7 +105,7 @@ class Cage(Person):
         if w.to(f, goal):
             return True
         way, (x, y) = w.field(goal), f["at"]
-        o = next((o for o in w.folk if abs(o["at"][0] - x) + abs(o["at"][1] - y) == 1 and way.get(o["at"], 999) < way.get(f["at"], 0)), None)
+        o = next((o for o in w.folk if o["at"] != w.me and not {o["at"], f["at"]} & w.g.marks.keys() and abs(o["at"][0] - x) + abs(o["at"][1] - y) == 1 and way.get(o["at"], 999) < way.get(f["at"], 0)), None)
         if o:
             f["at"], o["at"] = o["at"], f["at"]
             return True
@@ -197,7 +200,7 @@ class Cage(Person):
         g, held, fond = w.g, f.get("in"), mind(w.g, "cage")
         if f.get("stays") and held and held[0] == "mark":
             foe = min((a for a in foes if a.allegiance == "monster" and w.gap((a.x, a.y), f["at"]) <= 3), key=lambda a: (w.gap((a.x, a.y), f["at"]), a.x, a.y), default=None)
-            if foe and self.let_out(w, f, (foe.x, foe.y)):
+            if foe and self.let_out(w, f, (foe.x, foe.y), asked=True):
                 f["stays"] = 0
                 return True
             if w.gap(f["at"], w.me) > 2 and f["at"] not in g.marks and self.go(w, f, w.me):
@@ -228,11 +231,11 @@ class Cage(Person):
     def caught(self, w, f, by, yours) -> bool:
         """The cage falls open."""
         if f.get("in"):
-            kind = f["in"][0]
-            if not self.let_out(w, f):
+            if self.let_out(w, f, asked=yours):
+                if by is not None and f["from"]:
+                    w.g.signed[f["from"]] = by      # whoever struck her has it on their conscience
+            else:
                 f["in"] = None
-            elif kind == "mark" and by is not None:
-                w.g.signed.update({c: by for c in w.g.marks if c not in w.g.signed})
         return False
 
     def grieve(self, w, f):
@@ -254,14 +257,15 @@ class Cage(Person):
         w.full = {(a.x, a.y) for a in w.g.actors} | {o["at"] for o in w.folk} | {w.me}
         if held and held[0] == "mark":
             what = " and ".join(f"{n} {ELEMENTS[e]}" for e, n in enumerate(held[1]) if n)
+            go = "go" if " and " in what else "goes"
             if mind(w.g, "cage")["you"] > 1 and not f.get("stays"):
-                out.append((7, f"Ask her to come with you: for {STAYS} turns she opens the cage under the first creature within 3 steps of her, and {what} goes off there in 3 turns", lambda: (f.update(stays=STAYS), w.did(f, "comes"))))
+                out.append((7, f"Ask her to come with you: for {STAYS} turns she opens the cage under the first creature within 3 steps of her, and {what} {go} off there in 3 turns", lambda: (f.update(stays=STAYS), w.did(f, "comes"))))
             elif self.fits(w, held[1]):
                 def here():
                     if self.open(w, [w.me], held[1], FUSE):
                         f.update({"in": None, "stays": 0, "from": w.me})
                         w.did(f, "opens", to=[*w.me])
-                out.append((6, f"Ask her to open the cage: {what} goes off where you stand, in {FUSE} turns", here))
+                out.append((6, f"Ask her to open the cage: {what} {go} off where you stand, {FUSE - 1} turns after this one", here))
         elif have and not f.get("rest") and (held and held[0] == "animal" or any(a.get("kept") and w.gap(a["at"], f["at"]) <= ROOM for a in w.folk)) and mind(w.g, "cage")["you"] < 3:
             out.append((4, "Give her 1 matter for feed: she thinks better of you", lambda: (_spend(w.g, 1), f.update(rest=40), sway(w.g, "cage", "you", 1), w.did(f, "thanks", cry="for them"))))
         elif have and held and held[0] == "animal" and w.spot(w.me, 1, bare=False):

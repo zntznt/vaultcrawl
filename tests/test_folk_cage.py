@@ -92,9 +92,26 @@ def test_opened_where_you_stand_it_goes_off_there_with_what_it_had_and_when_it_s
     g, w, (f,) = scene(("cage", 1, 0))
     shut_in(f, "mark", [5, 0, 3, 0, 0, 0])
     words = next(iter(offers(g)))
-    assert words == "Ask her to open the cage: 5 fire and 3 charge goes off where you stand, in 4 turns" and not g.marks
-    LIFE.deeds(g)[0][5]()
-    assert g.marks == {w.me: ((5, 0, 3, 0, 0, 0), 4, 0)} and not f["in"]
+    assert words == "Ask her to open the cage: 5 fire and 3 charge go off where you stand, 3 turns after this one" and not g.marks
+    at = w.me
+    LIFE.act(g)
+    g.player.x -= 4
+    assert g.marks == {at: ((5, 0, 3, 0, 0, 0), 3, 0)} and not f["in"]
+    for left in (1, 1, 0):
+        g.wait()
+        assert (at in g.marks) == bool(left)
+
+
+def test_what_she_lets_out_by_herself_is_her_doing_and_not_yours(scene):  # noqa: F811
+    g, w, (f, cook) = scene(("cage", -4, 0), ("cook", 4, 4))
+    turn(g)
+    shut_in(f, "mark", [5, 0, 0, 0, 0, 0])
+    assert life.PEOPLE["cage"].let_out(w, f, by(w, -3, 3))
+    cook["at"], g.went = by(w, -3, 3), {by(w, -3, 3): g.signed[by(w, -3, 3)]}
+    LIFE.blown(g, {cook["at"]: (5, 1, 0, False)})
+    mind(g, "cook")["you"] = mind(g, "cook")["cage"] = 0
+    LIFE.tidings(w)
+    assert mind(g, "cook")["cage"] < 0 and mind(g, "cook")["you"] == 0
 
 
 def test_a_friend_brings_it_to_a_creature(scene):  # noqa: F811
@@ -130,6 +147,17 @@ def test_when_she_is_hit_the_cage_falls_open_and_when_you_kill_a_small_one_she_m
     turn(g)
     turn(g)
     assert mind(g, "cage")["you"] <= -1
+
+
+def test_she_never_changes_places_with_you_or_puts_anybody_on_a_mark(scene):  # noqa: F811
+    g, w, (f, _) = scene(("cage", -1, 0), ("moth", 0, 0))
+    here, cage = f["at"], life.PEOPLE["cage"]
+    w.to = lambda *a: False
+    w.free = lambda c: False
+    assert not cage.go(w, f, by(w, 3, 0)) and f["at"] == here
+    small(g, "hen", by(w, -2, 0))
+    g.marks = {here: ((4, 0, 0, 0, 0, 0), 2, 0)}
+    assert not cage.go(w, f, by(w, -4, 0)) and f["at"] == here
 
 
 def test_same_moves_same_end(scene):  # noqa: F811
