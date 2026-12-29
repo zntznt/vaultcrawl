@@ -157,6 +157,8 @@ class Heavy(Toy):
             if to:
                 p.x, p.y = to
                 g._arrive()
+                if not g.fair():               # the fight is over, and what it left on the ground must not shut you in where you were put
+                    g.marks = {}
         for o in [a, *(o for o in g.actors if getattr(o, "lord", None) is a)]:
             o.awake, o.wind, o.commit, o.open = False, None, 0, 0
         a.hp, a.stir, a.low = a.max_hp, 0, a.max_hp

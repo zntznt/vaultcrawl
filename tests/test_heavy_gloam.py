@@ -211,3 +211,18 @@ def test_striking_it_does_nothing_but_a_spark_or_a_circling_light_does(play, kin
         g.boons[power] = 1
     n, struck = fight(g, a)
     assert g.alive and (n > 0 if power else struck > 2 and not n)
+
+
+def test_marks_that_wait_are_nothing_you_cannot_walk_out_of(play):  # noqa: F811
+    """They go off under whoever stands on them, a turn later, and never by themselves: the page must not say that there is no way to walk."""
+    from types import SimpleNamespace
+    from web.heavy.gloam import HELD, HOLD
+    from web.serve import Session
+    g, a = room(play)
+    me, g.marks = (g.player.x, g.player.y), {}
+    for c in g._reach(me):
+        if c != me:
+            add(g.marks, c, WATER, 1, HOLD)
+            g.marks[c] = (g.marks[c][0], HOLD, HELD)
+    add(g.marks, me, WATER, 1, HOLD)
+    assert not g.fair() and Session.knot(SimpleNamespace(game=g)) == []

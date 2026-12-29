@@ -415,8 +415,10 @@ class Session:
 
     def knot(self) -> list:
         """When you cannot walk out of what is coming: which tools would get you out from here. How is yours to find."""
+        from web.heavy.gloam import HELD
         g = self.game
-        return sorted({what if what == "step" else name or what for what, name, _ in g.outs()}) if g.marks and not g.fair(ways=CLOCK) else []
+        runs = {c: m for c, m in g.marks.items() if m[2] != HELD}      # what waits for somebody to stand on it shuts nobody in
+        return sorted({what if what == "step" else name or what for what, name, _ in g.outs()}) if runs and not g.fair(runs, CLOCK) else []
 
     def safe(self, ahead) -> list:
         """If the ground under you is about to go off: where one step would take you clear of it."""

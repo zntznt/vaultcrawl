@@ -138,3 +138,22 @@ def test_a_blow_that_wakes_one_that_has_grown_is_told_for_what_it_did(play):  # 
     g.player.x, g.player.y = next((a.x + i, a.y + j) for i, j in ((1, 0), (0, 1), (-1, 0), (0, -1)) if g.level.walkable(a.x + i, a.y + j))
     g.attack(g.player, a)
     assert a.max_hp > 12 and next(f for f in g.fx if f["t"] == "hit")["n"] == g.might() == a.max_hp - a.hp
+
+
+def test_who_throws_you_out_leaves_you_a_way_to_walk(play):  # noqa: F811
+    """The fight is over then, and so is what it left on the ground, if you could not walk out of that."""
+    from web.marks import ACID, add
+    from web.toys.heavy import ENOUGH
+    g = play().game
+    a = next(a for a in g.holders.values() if getattr(a, "burden", ""))
+    g.actors[:], room, door = [a], set(g._room(a.source)), tuple(HEAVY.at(g)["doors"][a.source])
+    a.awake, a.stir, a.low = True, ENOUGH - 1, a.hp
+    g.player.x, g.player.y = next(c for c in sorted(room) if g.level.walkable(*c) and c != (a.x, a.y))
+    far = g._reach(door)
+    spot = min((c for c in far if c not in room and c not in g.steps and c not in g._gates), key=lambda c: (far[c], c))
+    for c in far:                                  # acid all about, which splashes: the one clean square is where you are put
+        if c != spot:
+            add(g.marks, c, ACID, 1, 1)
+    assert (g.ahead()[0].get(spot) or (0,))[0]
+    HEAVY.throw(g, a)
+    assert (g.player.x, g.player.y) == spot and g.fair()
