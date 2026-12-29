@@ -27,6 +27,7 @@ def scene(tmp_path, monkeypatch):
         g = Session(str(shutil.copy(ROOT / "examples" / "world.json", tmp_path)), None, "exploiter", False).game
         g._go(LAND + g.m["first"][0])
         s = LIFE.at(g)
+        next(t for t in TOYS if t.name == "puzzles").at(g)["list"] = []
         dark = {c for n in g.holders for c in g._room(n)}
         g.actors.clear()
         g.holders.clear()                          # or every room would light in the same turn
