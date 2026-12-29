@@ -42,6 +42,14 @@ def test_waking_it_is_a_noise_of_yours_and_nothing_hurts_it_then(play):  # noqa:
     assert a.hp == hp and "deaf" in g.heavy_known
 
 
+def test_just_woken_it_does_not_say_that_it_goes_home(play):  # noqa: F811
+    g, a = meet(play)
+    a.up, a.ear = False, None                       # as it is between waking and its first turn
+    assert "just woken" in DEAF.says(g, a) and "goes home" not in DEAF.says(g, a)
+    g.wait(False)
+    assert "just woken" not in DEAF.says(g, a)
+
+
 def test_what_burns_on_the_floor_is_no_way_round(play):  # noqa: F811
     g, a = meet(play)
     hp, a.hp, a._staggered = a.hp, a.hp - 4, 2
