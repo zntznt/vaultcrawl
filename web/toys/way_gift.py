@@ -19,7 +19,7 @@ from web.toys.senses import RUN, WAKES, ears, spot, way, wits
 from web.toys.ways import ajar
 from web.worlds import HALL
 
-LEAD = 4                              # turns between the lift and the keeper noticing
+LEAD = 8                              # turns between the lift and the keeper noticing
 SORE = 1                              # and by how much it is harder from then on
 NEARBY = 12                           # from how far off you see where a sleeper would notice you
 
@@ -205,7 +205,7 @@ class Gift(Toy):
         near, busy = None, []
         for n, s in sorted(self.stands(g).items()):
             a = g.holders.get(n)
-            if a is None or a.allegiance != "monster" or s["at"] not in known:
+            if a is None or a.allegiance != "monster" or s["at"] not in known and me not in g._room(n):      # it glows: you see it as soon as you are in
                 continue
             k = g.subject(n)
             k = g.last_boon or "sword" if k == "bench" else k
