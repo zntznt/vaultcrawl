@@ -35,9 +35,9 @@ MORE.sprites.push(make => {
   // its paper, lying on a square: folded shut, and open with its teeth up
   for (const f of [0, 1]) make("sppaper" + f, 32, 32, g => { const s = cutter(32, 32), a = f ? 1 : 5, b = 31 - (f ? 0 : 4), teeth = []; for (let i = 0; i < 4; i++) { const u = a + (b - a) * i / 4, v = a + (b - a) * (i + .5) / 4; teeth.push([u, v]); }
     const n = f ? 6 : 3; for (const [u, v] of teeth) { const w = 2 * v - u; s.sheet([[u, a], [w, a], [v, a + n]], "cream"); s.sheet([[u, b], [w, b], [v, b - n]], "cream"); s.sheet([[a, u], [a, w], [a + n, v]], "cream"); s.sheet([[b, u], [b, w], [b - n, v]], "sand"); } s.done(g, .3); });
+  // its two blows, each on a tag of its own, as they are marked: a wall, a ring, a line. The last one laid is the one that counts, and is lit
+  for (const [n, at] of Object.entries({ wall: [[4, 6, 9, 3]], sweep: [[5, 3, 7, 2], [5, 10, 7, 2], [4, 4, 2, 7], [11, 4, 2, 7]], lance: [[7, 3, 3, 9]] })) make("spsign" + n, 17, 16, g => { const s = cutter(17, 16); s.sheet([[1, 1], [16, 1], [16, 14], [1, 14]], "cream"); for (const [x, y, w, h] of at) s.sheet([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], "night", 1); s.done(g); });
 });
-// its two blows as they are marked: a wall, a ring, a line. The last one laid is the one that counts, and stays bright
-const SIGN = { wall: [[0, 3, 9, 3]], sweep: [[0, 0, 9, 2], [0, 7, 9, 2], [0, 2, 2, 5], [7, 2, 2, 5]], lance: [[3, 0, 3, 9]] };
 const flat = (n, c, o) => { const [x, y] = px2(c); spr(n, x, y + 16, { m: 5, ...o }); }, was = new Map();
 MORE.puzzles.steps = {
   draw(o, light) { const key = o.cord.join(), [x, y] = px2(o.at), seen = was.get(key) || was.set(key, { at: o.at, from: o.at, t: -9 }).get(key);
@@ -54,7 +54,7 @@ MORE.puzzles.steps = {
     spr({ w: 30, h: 9 }, X, Y + 17, { m: 4 }); light(X, Y + 2, 14, 60, [1, .8, .55], .45);
     if (o.torn) return spr("sptorn", X, Y + 14);
     const face = o.goal && o.goal[0] < o.at[0] ? -1 : 1, tick = calm || o.done ? 0 : (time * (o.due ? 6 : 1.4) | 0) & 1; spr("sp" + (o.due ? "up" : "at") + tick, X, Y + 14, { z: calm ? 0 : hop, flip: face });
-    if (o.on && !o.done) o.score.forEach((s, i) => { const c = o.laid === s ? HOT : PALE; for (const [a, b, w, h] of SIGN[s]) spr({ w, h }, X - 13 + i * 17 + a + w / 2, Y + 15, { m: 3, z: 62 + 9 - b - h + hop, c, k: o.laid === s ? 1.3 : .7 }); });
+    if (o.on && !o.done) o.score.forEach((v, i) => spr("spsign" + v, X - 9 + i * 18, Y + 15, { m: 6, z: 60 + hop, c: o.laid === v ? HOT : PALE, k: o.laid === v ? .6 : .2 }));
     if (o.foot) { const [to, into, stop, [i, j]] = o.foot, [a, b] = px2(to), k = calm ? 0 : Math.max(0, Math.sin(time * 5)) * 2, n = Math.hypot(a - x, b - y) / 11 | 0; for (let q = 1; q < n; q++) { const v = (q + (calm ? 0 : time * 1.6 % 1)) / n; if (v < .85) spr({ w: 4, h: 2 }, lerp(x, a, v), lerp(y, b, v) + 9, { m: 3, c: PALE, k: .9 }); }
       if (n) spr("ftpaw", a + 9, b + 14, { m: 6, z: 3 + k, c: stop ? HOT : PALE, k: .55 }); if (stop) for (let q = -3; q <= 3; q++) { const e = 16 + (q & 1 ? 3 : -2); spr({ w: 4, h: 4 }, a + i * e - j * q * 4, b + 2 + j * e + i * q * 4, { m: 3, c: HOT, k: 1.2 }); } } },
   tip(o, cx, cy) { const is = c => c && c[0] === cx && c[1] === cy, blow = { wall: "a wall across you, if you are within four squares", sweep: "a ring about itself, if you stand beside it" }[o.score[0]];
