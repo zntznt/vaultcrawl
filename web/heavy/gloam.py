@@ -111,7 +111,6 @@ class Gloam(Burden):
             return self._wait(g, a, tiles)
         self._run(g, set(tiles), 2)                # light on it: all that lies there is one attack now, and it stands open after it
         a.wind, a.commit, a.tying, a.open, a.blow = tiles, max(g.marks[c][1] for c in tiles), True, 0, ""
-        g.fx.append(dict(t="gloam", what="lit", at=[a.x, a.y], tiles=[[*c] for c in tiles]))
 
     def leads(self, g, a) -> bool:
         if self.lit(g, a):

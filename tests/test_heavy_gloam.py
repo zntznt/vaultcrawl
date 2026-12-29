@@ -176,3 +176,36 @@ def test_the_same_moves_come_to_the_same_end(play):  # noqa: F811
                 dodge(g, a, rng)
         return g.player.hp, (g.player.x, g.player.y), (a.x, a.y), a.hp, sorted(g.marks.items())
     assert run() == run()
+
+
+def fight(g, a, turns=40):
+    """Beside it, and strike for the price of a small wound. How much it lost, and how often it was struck."""
+    struck = 0
+    for _ in range(turns):
+        me, foe = (g.player.x, g.player.y), (a.x, a.y)
+        if a not in g.actors or a.hp < a.max_hp or not g.alive:
+            break
+        t = g.turn
+        if max(map(abs, g.off(me, foe))) == 1 and g.player.hp > 12 and (g.ahead() or [{}])[0].get(me, (0,))[0] < 7:
+            struck += 1
+            g.try_move(foe[0] - me[0], foe[1] - me[1])
+        else:
+            far = g._reach(foe)
+            ok = [d for d in CLOCK if g.haven(c := (me[0] + d[0], me[1] + d[1])) and c in far and c not in {**g.steps, **g._gates}]
+            g.try_move(*min(ok, key=lambda d: (far[me[0] + d[0], me[1] + d[1]], d))) if ok else g.wait()
+        if g.turn == t:
+            g.wait()
+    return a.max_hp - a.hp, struck
+
+
+@pytest.mark.parametrize("kind", ("wisp", "revenant", "sentinel"))
+@pytest.mark.parametrize("power", (None, "jar", "orrery"))
+def test_striking_it_does_nothing_but_a_spark_or_a_circling_light_does(play, kind, power):  # noqa: F811
+    """Two ways. The crystals are in the bench: look/mech/heavy_gloam_ways.py"""
+    g, a = room(play, kind)
+    g.wait()                                       # this game gives you three powers as it begins, and one of them shines
+    g.boons.clear()
+    if power:
+        g.boons[power] = 1
+    n, struck = fight(g, a)
+    assert g.alive and (n > 0 if power else struck > 2 and not n)
