@@ -1,4 +1,4 @@
-"""The woman with the cage: whom she takes in, what she shuts away, and what comes of opening it."""
+"""The one with the cage: whom she takes in, what she shuts away, and what comes of opening it."""
 from types import SimpleNamespace as N
 
 from tests.folk_kit import LIFE, offers, scene, turn  # noqa: F401

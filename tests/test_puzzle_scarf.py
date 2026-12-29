@@ -102,7 +102,7 @@ def test_nobody_plays_with_it_while_you_are_not_there(laid):
 def test_it_says_so_when_she_will_not_play(laid):
     g, o = next(q for q in map(laid, range(4)) if q[1])
     her(g)["hurt"] = 1
-    assert "knee" in TAIL.says(g, o)
+    assert "torn" in TAIL.says(g, o)
     LIFE.at(g)["folk"][:] = []
     assert "not in this world" in TAIL.says(g, o)
     for _ in range(3):

@@ -1,4 +1,4 @@
-"""A page that wants stamps, and the girl with the scarf, who is the only one that can move it: step on a page and it is yours, shove it and nothing happens.
+"""A page that wants stamps, and the little one with the scarf, who is the only one that can move it: step on a page and it is yours, shove it and nothing happens.
 
 There are fences with gaps in them, and in one gap of each lies a stamp. Whatever is dragged across it is printed. She hooks the page and runs home
 with it, the short way, and that is not the way the stamps lie. What bends her is what always bends her (`Scarf.play`): with somebody after her she
@@ -43,7 +43,7 @@ class Paper:
         self.s, self.home, self.stamps, self.known, self.sure = dict(floor=floor, dark=(), drops=[]), home, stamps, {}, {}
         self.g = SimpleNamespace(level=SimpleNamespace(walkable=lambda *c: c in floor), folk_mind=dict(scarf=Counter()))
         far = Scarf().path(self, {}, home)
-        self.girl, self.far = type("Girl", (Scarf,), dict(path=lambda *a: far))(), far
+        self.who, self.far = type("Who", (Scarf,), dict(path=lambda *a: far))(), far
 
     def put(self, f, c):
         self.full = {c, self.me}
@@ -57,7 +57,7 @@ class Paper:
                 me, ran = (-99, -99), False    # it is all one to her where you are
             if (same := (was, me, ran)) not in self.known:
                 self.me, self.run, self.full, self.folk, self.s["drops"] = me, int(ran), {was[0], me}, [f], [dict(at=was[1], k="page", left=KEEPS)]
-                self.girl.play(self, f)
+                self.who.play(self, f)
                 self.known[same] = f["at"], f["tow"], f["n"], f["late"], f["stuck"]
             self.known[k] = self.known[same]
         return self.known[k]
@@ -217,15 +217,15 @@ class Tail(Puzzle):
         if at and gap(at, o["home"]) <= 2 and not (f and f.get("tow")):
             how += " It has come home without the rest."
         if not f:
-            how += " The girl with the scarf is not in this world any more, and nobody else plays with it."
+            how += " The little one with the scarf is not in this world any more, and nobody else plays with it."
         elif f.get("hurt"):
-            how += " The girl with the scarf has hurt her knee and is not playing."
+            how += " The little one has torn her scarf and is not playing."
         elif f["pose"] == "walk":
-            how += " The girl with the scarf is walking with you, and not playing."
+            how += " The little one with the scarf is walking with you, and not playing."
         elif gap(f["at"], o["start"]) > 16:
-            how += " The girl with the scarf is too far off just now to see it."
+            how += " The little one with the scarf is too far off just now to see it."
         elif mind(g, "scarf")["you"] < -1:
-            how += " The girl with the scarf does not play with you any more."
+            how += " The little one with the scarf does not play with you any more."
         return f"The page has to pass over {'both' if n == 2 else f'all {n}'} stamps. {how}"
 
     def shows(self, g, o):

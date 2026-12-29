@@ -248,7 +248,7 @@ class Diver(Person):
                 f["shore"] = min(far, key=lambda c: (c not in g.wet(), w.gap(c, at), c))
                 self.haul(w, f, f["shore"])
                 return True
-        if at in hot or close(at, 4):          # on dry ground he is only a man in heavy boots: off it, and to the nearest water
+        if at in hot or close(at, 4):          # on dry ground he is only somebody in heavy boots: off it, and to the nearest water
             safe = lambda c: w.free(c) and c not in hot
             wet = min((c for c in g.wet() if w.gap(c, at) <= 8 and safe(c) and not close(c, 2)), key=lambda c: (w.gap(c, at), c), default=at)
             if n := min((c for c in w.about(at) if safe(c) and not close(c, 1)), key=lambda c: (w.gap(c, wet), c), default=None):
@@ -258,7 +258,7 @@ class Diver(Person):
         return False
 
     def caught(self, w, f, by, yours) -> bool:
-        """Water and cold do nothing to a man in a suit. Under the floor nothing does, but a charge in his water."""
+        """Water and cold do nothing to somebody in a suit. Under the floor nothing does, but a charge in his water."""
         c, was = f["at"], w.g.last.get(f["at"])
         power = was[0] if was else [int(i == CHARGE) for i in range(6)] if c in w.g.wet() else [1] * 6
         if f["pose"] == "under" and not power[CHARGE] or not any(n for i, n in enumerate(power) if i not in (WATER, ICE)):

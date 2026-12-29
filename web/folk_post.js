@@ -1,5 +1,5 @@
 "use strict";
-// The postman: what they do, drawn. The rule is in web/folk/post.py
+// The letter carrier: what they do, drawn. The rule is in web/folk/post.py
 {
   const K = rgb("#0a0d16"), V = PAL.vellum, RED = rgb("#c23e3c"), TWINE = rgb("#8f6238");
   MORE.sprites.push(make => { const cast = st.toys.life?.cast; if (cast && !cast.includes("post")) return;

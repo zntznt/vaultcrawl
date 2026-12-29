@@ -1,4 +1,4 @@
-"""The woman with the cage. It has room for one thing, and what is shut in is safe, and out of time, until she opens it.
+"""The one with the cage. It has room for one thing, and what is shut in is safe, and out of time, until she opens it.
 
 She takes in whatever creeps and is small, one of each kind, and carries it to a bit of straw (`fold`). Whoever wanders off is fetched back.
 When nobody is out alone she takes a crystal for an egg, lays it on the straw and sits by it. After a while it goes on the heap like the others.
@@ -35,7 +35,7 @@ class Cage(Person):
             w.folk.append(what)
             w.full.add(c)
         elif kind == "mark" and not asked:
-            w.g.signed[c] = Actor(*f["at"], "@", "The woman with the cage", 1, 1, 0, allegiance="npc", faction="cage")
+            w.g.signed[c] = Actor(*f["at"], "@", "The one with the cage", 1, 1, 0, allegiance="npc", faction="cage")
         elif kind == "egg":
             f.update(egg=c, quiet=0)
         f.update({"in": None, "from": c if kind == "mark" else None})
@@ -291,7 +291,7 @@ class Cage(Person):
     def says(self, w, f) -> str:
         held = f.get("in")
         if f.get("shy"):
-            return "Waits until the postman has gone by."
+            return "Waits until the letter carrier has gone by."
         if f.get("stays"):
             return "Comes with you, and has one hand on the little door."
         if not held and f.get("egg") in w.shards:

@@ -33,8 +33,8 @@ CALLED = {"moth": "the moth", "silverfish": "the silverfish", "hare": "the hedge
           "heron": "the heron", "hermit": "the hermit", "rat": "the rat", "bearers": "the bearers", "owl": "the owl", "jelly": "the jellyfish", "mitten": "the mitten", "elk": "the elk",
           "tent": "the tent", "fin": "the fin", "chair": "the chair", "porter": "the porter", "birds": "the birds", "camel": "the paper camel"}
 SOULS = ("diver", "cage", "post", "twins", "cook", "chart", "moon", "tailor", "scarf", "horn")
-WHO = {"diver": "the diver", "cage": "the woman with the cage", "post": "the postman", "twins": "the two in one coat", "cook": "the cook", "chart": "the man with the map",
-       "moon": "the paper moon", "tailor": "the tailor", "scarf": "the girl with the scarf", "horn": "the horn player"}
+WHO = {"diver": "the diver", "cage": "the one with the cage", "post": "the letter carrier", "twins": "the two in one coat", "cook": "the cook", "chart": "the one with the map",
+       "moon": "the paper moon", "tailor": "the tailor", "scarf": "the little one with the scarf", "horn": "the horn player"}
 ROAMS = 8                              # turns out of your reach before one of the ten sets out
 SLOW = ("snail", "hermit", "tent", "chair", "bearers", *SOULS)       # one step a turn when they run
 ALOFT = ("birds", "fin")               # over it or under it: nothing on the ground reaches them

@@ -31,7 +31,7 @@ MORE.puzzles.scarf = {
   tip(o, cx, cy) { const at = c => c && c[0] === cx && c[1] === cy, s = o.stamps.find(at), n = o.stamps.length, got = o.stamps.filter(s => s[2]).length;
     if (!o.done && at(o.page)) return [o.word, `It has ${got} of ${n} stamps on it. Nobody can shove a page, and if you step on it you have picked it up. The cord gives another.`];
     if (s) return ["A stamp, face up", s[2] ? "The page has been over this one." : "Whatever is dragged across it is printed. The page has not been here."];
-    if (at(o.home)) return ["Home", "This is where the girl with the scarf runs to with the page. What she has let go of here she does not take again."];
+    if (at(o.home)) return ["Home", "This is where the little one with the scarf runs to with the page. What she has let go of here she does not take again."];
     if (o.shut.some(at)) return ["A folding screen", "Nobody gets through, you or anybody else. The gaps are the way."]; },
 };
 // which of them it was, just now: the one the page lies on, or the nearest to it

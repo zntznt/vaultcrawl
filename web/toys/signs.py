@@ -5,7 +5,7 @@
                  once you have seen one of that kind for yourself, or somebody has told you about this room.
     listening    stand still at its door, with nobody after you: after two turns you know who is in there, after four what is always true of it.
     being told   whoever shows you the inside of a room you have not looked into has told you who holds it: a page, an owl, the birds, a moth, the map of the
-                 man with the map. So does any of the ten who thinks well of you and has been by that door. That is a walk you save, and four turns.
+                 one with the map. So does any of the ten who thinks well of you and has been by that door. That is a walk you save, and four turns.
 
 Nothing here changes the fight. What you know goes with you: a kind you have met you can read at every door, and so with a burden (`know` in heavy.py).
 """

@@ -1,4 +1,4 @@
-"""The two in one coat. The red-haired one is fond of everybody and takes what is warm: fire, charge, light. The blue-haired one forgets nothing and
+"""The two in one coat. The red one is fond of everybody and takes what is warm: fire, charge, light. The blue one forgets nothing and
 takes what is cool: water, ice, acid. That is the whole rule. At peace they bring two things together: a crystal of the one kind is carried to one of
 the other and laid beside it, so that whatever sets off the first sets off both. Under pressure they pull one thing in two: a mark under
 their feet goes to pieces, warm one way and cool the other, and so does the coat. Then there are two of them about, until they find each other again.
@@ -363,7 +363,7 @@ class Twins(Person):
             f["e"] = None
         left.update(grave=c, till=0, call=None, hurt=1)
         w.news("fell", "you" if yours else getattr(by, "faction", None), "twins", c)
-        say = f"The {gone or 'red'}-haired one is gone. The other one keeps the coat."
+        say = f"The {gone or 'red'} one is gone. The other one keeps the coat."
         if yours and (house := g.lands.get(g.land, {}).get("factionId")):
             from web.toys import TOYS
             next(t for t in TOYS if t.name == "hunters")._sway(g, house, 1)
@@ -427,14 +427,14 @@ class Twins(Person):
         g, m, o, e, lone = w.g, mind(w.g, "twins"), self.other(w, f), f.get("e"), w.g.__dict__.get("twins_lone")
         have = f" There is a crystal of {ELEMENTS[e]} in the pocket." if e is not None else ""
         if lone:
-            return f"Only the {lone}-haired one is left. " + ("Everything they find is brought to where the other one fell." if f.get("grave") else "The coat is too big.") + have
+            return f"Only the {lone} one is left. " + ("Everything they find is brought to where the other one fell." if f.get("grave") else "The coat is too big.") + have
         if o:
             half, call = f.get("half") or "red", f.get("call")
             if g.turn < f.get("till", 0):
                 they = "Has come out of the coat to be with you." if call == "you" else f"Has come out of the coat to see {_who(call)}." if call else "Keeps away from you." if o.get("call") == "you" else "Waits for the other one to come back."
             else:
                 they = "Looks for the other one."
-            return f"The {half}-haired one, in half a coat. {they}{have}"
+            return f"The {half} one, in half a coat. {they}{have}"
         if f["pose"]:
             return ""
         now = f"They look for something to lay beside their crystal of {ELEMENTS[e]}." if e is not None else "They look at what they have laid together." if f.get("rest") and f.get("pairs") else f"The {f.get('chose', 'red')} one chooses the way." if f.get("goal") else "They look for two crystals that go together."

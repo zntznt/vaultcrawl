@@ -21,6 +21,6 @@ MORE.puzzles.post = {
       if (tray) { gem(tray, x, f + .2, { z: 36 }); light(x, y, 40, 46, EL[tray], .4); }
       const up = o.flag === i; if (!o.done) spr("pzflag", x + 14, f + .5, { z: up ? 34 + (calm ? 0 : Math.abs(Math.sin(time * 5)) * 2) : 14, k: up ? 1.25 : .6 }); }); },
   tip(o, cx, cy) { const b = o.boxes.find(b => b[0] === cx && b[1] === cy); if (!b || o.done) return; const [, , want, tray, slot, last] = b;
-    return [`The letterbox for ${want}`, `${tray ? `A crystal of ${tray} lies on top, to go.` : "Nothing lies on top."} ${slot ? `The postman has put in ${slot}.` : o.tries && !o.round ? last ? `In his last round it got ${last}.` : "In his last round it got nothing." : "Nothing has come."} Walk into it to take or lay what is to go.`]; },
+    return [`The letterbox for ${want}`, `${tray ? `A crystal of ${tray} lies on top, to go.` : "Nothing lies on top."} ${slot ? `The letter carrier has put in ${slot}.` : o.tries && !o.round ? last ? `In his last round it got ${last}.` : "In his last round it got nothing." : "Nothing has come."} Walk into it to take or lay what is to go.`]; },
 };
 }

@@ -1,5 +1,5 @@
 "use strict";
-// The woman with the cage: what they do, drawn. The rule is in web/folk/cage.py
+// The one with the cage: what they do, drawn. The rule is in web/folk/cage.py
 // What is in the cage is to be seen through its bars, and the straw she carries them to lies on the floor.
 {
 MORE.sprites.push(make => { const Br = PAL.brass, K = rgb("#0a0d16"), S = ["#6b4a26", "#a87c3c", "#d8b25c", "#fbe6a4"].map(c => rgb(c));

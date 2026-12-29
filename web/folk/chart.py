@@ -1,4 +1,4 @@
-"""The man with the map. The map is right, and where the ground is otherwise he corrects the ground.
+"""The one with the map. The map is right, and where the ground is otherwise he corrects the ground.
 
     peace     he draws five things to a sheet: crystals before all, or else a weed, a puddle, a body, whatever stands there. Then he goes round them
               again. If a crystal is not where he drew it he fetches it, or any other, and puts it there; a weed that is gone he cuts out anew.
@@ -251,7 +251,7 @@ class Chart(Person):
         w.did(f, "fold", cry="fold", way=[*crease], over=gone)
 
     def care(self, w, crease) -> int:
-        """What this fold is worth to him: his own skin, and who he would sooner have on the clear side."""
+        """What this fold is worth to him: himself, and who he would sooner have on the clear side."""
         g, to = w.g, self.over(w, crease)
         clear, laden = {c for c in g.marks if to(c) != c}, {to(c) for c in g.marks if to(c) != c}
         feels, n = mind(g, "chart"), 0

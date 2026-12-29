@@ -1,4 +1,4 @@
-"""The postman: a round that moves things and words between people, goes on through a fight, and takes what you give him to whom you say."""
+"""The letter carrier: a round that moves things and words between people, goes on through a fight, and takes what you give him to whom you say."""
 from types import SimpleNamespace as N
 
 from tests.folk_kit import LIFE, offers, scene, turn  # noqa: F401

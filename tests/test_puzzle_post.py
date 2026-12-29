@@ -141,7 +141,7 @@ def test_if_there_is_no_postman_it_says_so_and_no_flag_is_offered(laid):
     life["folk"][:] = [f for f in life["folk"] if f["k"] != "post"]
     c = o["boxes"][0]
     g.player.x, g.player.y = next(t for t in o["tiles"] if gap(t, c) == 1 and g.level.walkable(*t))
-    assert "no postman" in ROUND.says(g, o) and not any(q[1] == "use" for q in ROUND.can(g, o))
+    assert "no letter carrier" in ROUND.says(g, o) and not any(q[1] == "use" for q in ROUND.can(g, o))
 
 
 def test_away_from_any_letterbox_he_does_the_same(scene):  # noqa: F811

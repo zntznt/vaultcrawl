@@ -32,7 +32,7 @@ def test_what_lay_about_is_in_the_pot_then_cooked_then_carried_to_whoever_is_hur
     until(g, lambda: f.get("stage") == "serve")
     assert not w.shards and sorted(f["in"]) == [FIRE, CHARGE, ICE] and f["n"] == 3
     until(g, lambda: not horn.get("hurt"))
-    assert f["fed"] == ["horn"]                    # he likes the postman better, but the horn player was hurt
+    assert f["fed"] == ["horn"]                    # he likes the letter carrier better, but the horn player was hurt
     until(g, lambda: "post" in f["fed"])
     until(g, lambda: not f["pot"])
     assert w.plants                                # and something comes up where he cooked

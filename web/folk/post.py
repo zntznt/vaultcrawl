@@ -1,4 +1,4 @@
-"""The postman. He goes a round between everybody who lives here, and nothing has ever stopped it: not weather, not teeth, not a wall of fire.
+"""The letter carrier. He goes a round between everybody who lives here, and nothing has ever stopped it: not weather, not teeth, not a wall of fire.
 
 What lies near one of them he leaves beside the next: a crystal is a parcel, and so is a fish or a bundle, whoever it was meant for. What he saw he tells at every
 stop, so a thing you did in one corner is known in the other, and what he likes about you decides which half of it he tells. He puts his
@@ -68,7 +68,7 @@ def turns(w, f, goal, near=1) -> int:
 
 class Post(Person):
     name = "post"
-    likes = {"cook": 2, "horn": 1, "tailor": 1, "diver": 1, "scarf": 1, "chart": 1, "twins": 1, "moon": 1}      # and nothing for the woman with the cage
+    likes = {"cook": 2, "horn": 1, "tailor": 1, "diver": 1, "scarf": 1, "chart": 1, "twins": 1, "moon": 1}      # and nothing for the one with the cage
 
     # ---------------------------------------------------------------- his bag, and whom he goes to
     def bag(self, w, f) -> dict:
@@ -209,10 +209,10 @@ class Post(Person):
                     continue                   # he keeps it to himself: who likes you leaves out the bad half, who does not, the good
                 folk.PEOPLE[who].heard(w, them, dict(what=n["what"], by=n["by"], to=n["to"], at=at))
                 if n["by"] == "you":
-                    w.did(f, "tell", say=f"The postman tells {self.called(w, who)} what you did {'to' if n['what'] in ('hurt', 'fell') else 'for'} {'him' if n['to'] == 'post' else self.called(w, n['to'])}.")
+                    w.did(f, "tell", say=f"The letter carrier tells {self.called(w, who)} what you did {'to' if n['what'] in ('hurt', 'fell') else 'for'} {'him' if n['to'] == 'post' else self.called(w, n['to'])}.")
         if who == "cook" and f.pop("hurt", None):
             f["t"] = 4
-            w.did(f, "ate", say="The cook feeds the postman until he is whole again.")
+            w.did(f, "ate", say="The cook feeds the letter carrier until he is whole again.")
 
     def box(self, w, f, who, at):
         """At a letterbox. The one with the flag up is where he begins; then each has one visit, and what he has with him goes in, if there is room."""
@@ -258,7 +258,7 @@ class Post(Person):
         f["sent"], what = [*(c or at)], named(e)
         f["laid"] = [*f.get("laid", []), [*(c or at)]][-4:]
         more = dict(e=e) if e in range(6) else {}
-        say = {"foe": f"The postman has {what} for whatever is after you.", "you": f"Nobody there: your {what[2:]} comes back." if by == "you" else f"Post for you: {what}{', from ' + self.called(w, by) if by else ''}."}.get(who) or by == "you" and f"Your crystal of {ELEMENTS[e]} is with {self.called(w, who)}."
+        say = {"foe": f"The letter carrier has {what} for whatever is after you.", "you": f"Nobody there: your {what[2:]} comes back." if by == "you" else f"Post for you: {what}{', from ' + self.called(w, by) if by else ''}."}.get(who) or by == "you" and f"Your crystal of {ELEMENTS[e]} is with {self.called(w, who)}."
         w.did(f, "post", to=[*(c or at)], cry="post!", **more, **(dict(say=say) if say else {}))
         if kept:
             glad(w, them)
@@ -298,7 +298,7 @@ class Post(Person):
             return False
         self.pack(w, f, None)
         if e in THINGS:
-            w.did(f, "split", cry="the parcel!", say="The parcel took it for the postman.")
+            w.did(f, "split", cry="the parcel!", say="The parcel took it for the letter carrier.")
             return True
         tiles = [f["at"], *((f["at"][0] + i, f["at"][1] + j) for i, j in ORTH)]
         lit = w.mark(tiles, e, g.force(), 2)
@@ -306,7 +306,7 @@ class Post(Person):
             g.signed.update({c: by for c in tiles if c in g.marks and c not in g.signed})
         if yours:
             sway(g, "post", "you", -1)
-        w.did(f, "split", cry="the parcel!", e=e, say="The parcel took it for the postman." + (" It goes off in 2 turns." if lit else ""))
+        w.did(f, "split", cry="the parcel!", e=e, say="The parcel took it for the letter carrier." + (" It goes off in 2 turns." if lit else ""))
         return True
 
     # ---------------------------------------------------------------- others, and you
@@ -340,9 +340,9 @@ class Post(Person):
             if b["e"] in THINGS or held is not None or fight or not to:
                 return []
             if "you" in (to[0], b["by"]):
-                return [(6 if to[0] == "you" else 1, f"Take your {crystal(b['e'])} from the postman", take)]
+                return [(6 if to[0] == "you" else 1, f"Take your {crystal(b['e'])} from the letter carrier", take)]
             who = to[0] if to[0] in folk.PEOPLE else None
-            return [(1, f"Take the {crystal(b['e'])} out of the postman's bag: it was for {self.called(w, to[0])}, and {'both think' if who else 'he thinks'} less of you", lambda: take(["post", *([who] if who else [])]))]
+            return [(1, f"Take the {crystal(b['e'])} out of the letter carrier's bag: it was for {self.called(w, to[0])}, and {'both think' if who else 'he thinks'} less of you", lambda: take(["post", *([who] if who else [])]))]
         if held is None or mood < 0:
             return []
         if fight:

@@ -1,5 +1,5 @@
 "use strict";
-// The girl with the scarf: what they do, drawn. The rule is in web/folk/scarf.py
+// The little one with the scarf: what they do, drawn. The rule is in web/folk/scarf.py
 {
 // The rest of her scarf, a piece at a time, in the wool it is knitted in where it leaves the figure; and the knot she ties it with.
 const C = { p: PAL.brass[4], b: PAL.brass[3], B: PAL.brass[1], r: rgb("#c23e3c"), R: rgb("#8c2430"), k: rgb("#1a1016") };

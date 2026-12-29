@@ -1,4 +1,4 @@
-"""The letterboxes. Each is for one colour. On top lies what is to go, and you can lay it there; into the slot nobody puts anything but the postman.
+"""The letterboxes. Each is for one colour. On top lies what is to go, and you can lay it there; into the slot nobody puts anything but the letter carrier.
 
 He does here what he does everywhere (web/folk/post.py): he takes what is nearest to him, and leaves it with the nearest one who has not
 had his visit yet, never with the one it lay by. So what lies by one goes to the next, and what lies on the very box that wants it is
@@ -171,7 +171,7 @@ class Round(Puzzle):
             if g.held is not None or lies is not None:
                 out.append([k, "move", k, (f"Lay your crystal of {ELEMENTS[g.held]} on {box}" + (f", and take the {ELEMENTS[lies]} off it" if lies is not None else "")) if g.held is not None else f"Take the crystal of {ELEMENTS[lies]} off {box}", False])
             if o["on"] is None and i != o["flag"] and self.him(g):
-                out.append(["e", "use", ["puzzles", i], f"Raise the flag of {box}: the postman comes, and begins at this one", False])
+                out.append(["e", "use", ["puzzles", i], f"Raise the flag of {box}: the letter carrier comes, and begins at this one", False])
         return out
 
     def moved(self, g, o):
@@ -198,10 +198,10 @@ class Round(Puzzle):
     # ---------------------------------------------------------------- what is said of it
     def says(self, g, o):
         k, f = len(o["boxes"]), self.him(g)
-        now = "There is no postman in this world now." if not f else "He is walking with you, and does not go his round." if f["pose"] == "walk" \
+        now = "There is no letter carrier in this world now." if not f else "He is walking with you, and does not go his round." if f["pose"] == "walk" \
             else f"He is on his round: {len(o['on'])} of {k} have had their visit." if o["on"] is not None else "A flag is up, and he is on his way." if o["flag"] is not None \
             else f"In his last round {self.right(o)} came right." if o["tries"] else "No flag is up."
-        return f"{k} letterboxes, each for one colour. On top lies what is to go, and only the postman puts anything in. All {k} have to come right in one round. {now}"
+        return f"{k} letterboxes, each for one colour. On top lies what is to go, and only the letter carrier puts anything in. All {k} have to come right in one round. {now}"
 
     def shows(self, g, o):
         nm = lambda e: None if e is None else ELEMENTS[e]

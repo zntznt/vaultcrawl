@@ -77,7 +77,7 @@ class Moon(Person):
 
     # ---------------------------------------------------------------- the tide
     def watched(self, w, f):
-        """You, standing still. Or the man with the map, who cannot help it."""
+        """You, standing still. Or the one with the map, who cannot help it."""
         if w.still and w.gap(w.me, f["at"]) <= 4 and w.g._sees(w.me, f["at"]):
             return "you"
         him = w.person("chart")

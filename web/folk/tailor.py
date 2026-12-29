@@ -107,7 +107,7 @@ class Tailor(Person):
                 self.seams(g, [o for o in seams if o != s])
                 self.reel(f, 1)
                 blame = cuts and w.gap(cuts["at"], c) <= 8
-                if blame:                          # it was the rat. It is always the man with the map
+                if blame:                          # it was the rat. It is always the one with the map
                     sway(g, "tailor", "chart", -1)
                 w.did(f, "unpick", to=[*c], cry="mm!!" if blame else "mm?")
                 return True
@@ -279,7 +279,7 @@ class Tailor(Person):
     def says(self, w, f):
         n, (at, *who) = self.reel(f), f.get("at_it") or [""]
         now = {"mend": f"Is on his way to sew up {who[0] if who else ''}.", "seam": "Is sewing two loose things together.", "loose": "Something has gone from the end of a seam.",
-               "spin": "Is picking something apart for thread.", "weed": "Is after something to make thread of.", "comb": f"Is going to comb a thread out of {who[0] if who else ''}.", "shy": "Keeps his work away from the man with the map.",
+               "spin": "Is picking something apart for thread.", "weed": "Is after something to make thread of.", "comb": f"Is going to comb a thread out of {who[0] if who else ''}.", "shy": "Keeps his work away from the one with the map.",
                "round": "Is looking for something that has come apart.", "dear": "Is looking after a certain scarf."}.get(at, "Has pins in his mouth.")
         return f"{now} {n} thread{'s' * (n != 1)} on the reel."
 

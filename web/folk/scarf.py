@@ -1,4 +1,4 @@
-"""The girl with the scarf. It is longer than she is, and whatever is on the end of it is the prize.
+"""The little one with the scarf. It is longer than she is, and whatever is on the end of it is the prize.
 
 She hooks something loose and runs, and it slides along behind her. That is the whole game: a crystal has the rat, the hermit and the
 moth after it, scrap the hens, a page the silverfish, and nobody has told them that they are playing. Whoever stands on the end of the
@@ -381,10 +381,10 @@ class Scarf(Person):
         self.drop(f, 4)
         if not f.get("hurt"):
             f["hurt"] = 1
-            w.did(f, "hurt", say="The girl with the scarf has hurt her knee.")
+            w.did(f, "hurt", say="The little one has torn her scarf.")
             w.news("hurt", "you" if yours else getattr(by, "faction", None), "scarf", f["at"])
             return True
-        w.did(f, "off", cry="I'm off!", say="The girl with the scarf has had enough. She is off, and does not come back to this world.")
+        w.did(f, "off", cry="I'm off!", say="The little one with the scarf has had enough. She is off, and does not come back to this world.")
         w.news("hurt", "you" if yours else getattr(by, "faction", None), "scarf", f["at"])
         if yours:
             sway(w.g, "scarf", "you", -2)
@@ -401,17 +401,17 @@ class Scarf(Person):
                 f.pop("hurt")
                 sway(g, "scarf", "you", 1)
                 w.did(f, "well", cry="better!")
-            out.append((6, "Tie up the girl's knee with 1 matter: she can run again", tie))
+            out.append((6, "Mend the little one's scarf with 1 matter: she can run again", tie))
         elif not f.get("hurt") and not f.get("it") and mind(g, "scarf")["you"] >= 2 and g.turn >= f.get("again", 0) and (a := self.match(w, f, 8, asleep=True)):
             wake = "" if a.awake else "wake and "
-            out.append((7, f"Dare the girl to {wake}tag {a.name}: it is after her and not you for {DARE} turns, or until you strike it", lambda: self.tag(w, f, a, DARE)))
+            out.append((7, f"Dare the little one to {wake}tag {a.name}: it is after her and not you for {DARE} turns, or until you strike it", lambda: self.tag(w, f, a, DARE)))
         return out
 
     def says(self, w, f) -> str:
         if f.get("it"):
             return "Has a creature after her. Strike it, and it is after you again."
         if f.get("hurt"):
-            return "Has hurt her knee. Once more, and she is off."
+            return "Has torn her scarf. Once more, and she is off."
         if f.get("tow"):
             by = f.get("by")
             return "Out of breath, this turn." if f.get("puff") else ("Is running from " + NAMES.get(by, f"the {by}") + "." if by else "Is dragging something off on her scarf.") + " Stand on what she drags, and it is yours."

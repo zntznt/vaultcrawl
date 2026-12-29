@@ -1,4 +1,4 @@
-"""The girl with the scarf: what is on the end of it is the prize, whoever stands on it has won, and a creature is somebody to play tag with."""
+"""The little one with the scarf: what is on the end of it is the prize, whoever stands on it has won, and a creature is somebody to play tag with."""
 from types import SimpleNamespace as N
 
 from tests.folk_kit import LIFE, offers, scene, turn  # noqa: F401

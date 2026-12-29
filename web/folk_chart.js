@@ -1,5 +1,5 @@
 "use strict";
-// The man with the map: what he has drawn, what he carries, and the fold. The rule is in web/folk/chart.py
+// The one with the map: what he has drawn, what he carries, and the fold. The rule is in web/folk/chart.py
 {
 const PALE = [1, .92, .74], RED = [1.25, .42, .3], C = { p: "#f6ebc8", P: "#d5c194", q: "#a98f68", r: "#c8382e", R: "#7d1f22", b: "#5b93ad", k: "#1a1016" };
 MORE.sprites.push(make => {

@@ -1,4 +1,4 @@
-"""The man with the map: the ground is made to fit what he drew, and a folded map folds the ground."""
+"""The one with the map: the ground is made to fit what he drew, and a folded map folds the ground."""
 import copy
 from types import SimpleNamespace
 
