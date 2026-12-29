@@ -33,8 +33,8 @@ FRESH = 11                            # how strong your trail is where you stood
 LOUD = {"burst": ("at", 8), "rig": ("at", 7), "bell": ("at", 10), "build": ("at", 4), "throw": ("to", 5), "shove": ("to", 4), "fly": ("into", 5)}
 BLOW, BLAST = 4, 6                    # a blow of yours, and marks going off
 FOOTSTEP = 3                          # what the engine says of every step. Here it depends on how you walk
-GOES = {"sight": "Goes by its eyes, {n} squares. Steam and walls hide you", "hear": "Blind: hears a step at {n} squares, a run at {m}, and nothing when you stand still",
-        "smell": "Goes by its nose: your trail up to {n} turns old, none on wet ground", "life": "Feels life at {n} squares, through walls and steam", "mind": "Feels thought at {n} squares, through walls and steam"}
+GOES = {"sight": "Sees {n} squares, but not through steam or walls. Hears you run {m} squares off", "hear": "Blind: hears a step at {n} squares, a run at {m}, and nothing when you stand still",
+        "smell": "Sees {e} squares, smells you at {s}, and follows your trail up to {n} turns old. None on wet ground", "life": "Feels life at {n} squares, through walls and steam", "mind": "Feels thought at {n} squares, through walls and steam"}
 HAS = {"sight": "It sees you", "hear": "It hears you", "smell": "It smells you", "life": "It feels you", "mind": "It feels you think", "touch": "You are beside it"}
 
 
@@ -344,7 +344,7 @@ class Senses(Toy):
             return None
         w, k, r = wits(a), way(a), profile(a).ranges
         n = dict(sight=r.get(SIGHT, 0), hear=ears(a, 1), smell=r.get(SMELL, 0)).get(k, NEAR)
-        goes = GOES[k].format(n=n, m=ears(a, RUN))
+        goes = GOES[k].format(n=n, m=ears(a, RUN), e=r.get(SIGHT, 0), s=n // 2)
         if not a.awake:
             return dict(mood="asleep", by=k, goes=goes)
         if w["lost"]:

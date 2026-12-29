@@ -1,4 +1,6 @@
 """A keeper goes by what it perceives: one square it believes you are on, and how it comes to believe it."""
+import re
+
 import pytest
 
 from tests.test_relight import arena, play  # noqa: F401
@@ -133,6 +135,18 @@ def test_a_nose_follows_the_trail_and_wet_ground_holds_none(keeper):
         assert g.sense.trail(g, a) is None
     finally:
         type(g).wet = wet
+
+
+@pytest.mark.parametrize("kind", ["golem", "beast"])
+def test_the_eyes_it_is_said_to_have_see_as_far_as_that(keeper, kind):
+    """A nose is not all a beast goes by, and its card says so."""
+    g, a, (x, y) = keeper(kind, at=4)
+    says = g.sense.says(g, a)["goes"]
+    n = int(re.search(r"Sees (\d+)", says)[1])
+    assert n >= 4
+    a.x = g.player.x + min(n, 5)
+    g._look()
+    assert g.sense.senses(g, a) in ("sight", "touch"), says
 
 
 def test_it_looks_round_and_goes_home_and_to_sleep(keeper, monkeypatch):
