@@ -259,7 +259,7 @@ class Bed(Toy):
             if bed in known:
                 away = self.out(g, a, bed)
                 out.append(dict(at=[*bed], title=g._title(n), who=short(a), out=int(away), n=s.get("n", 0) if bed == me else 0, of=STAY,
-                                has=int(away and self.will_have(g, a, bed)), far=self.steps(g, a, bed) if away and (bed == me or bed in g._eyes) else 0))
+                                has=int(away and (self.will_have if bed in g._eyes else lambda g, a, _: self.has(g, a))(g, a, bed)), far=self.steps(g, a, bed) if away and bed == me else 0))
         return dict(beds=out) if out else None
 
 
