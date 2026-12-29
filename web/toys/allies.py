@@ -166,7 +166,7 @@ class Allies(Toy):
         a, me = getattr(g, "ally", None), (g.player.x, g.player.y)
         if a is None:
             return
-        if a.hp <= 0 and a not in g.actors:
+        if a not in g.actors and (a.hp <= 0 or getattr(a, "broken", False)):      # a Revenant goes off with one life left in it, and is gone all the same
             c, g.ally = (a.x, a.y), None
             if c in g.system("decay").corpses and c not in g.loads:
                 g.level.__dict__.setdefault("bodies", {})[c] = a.score[0][1]

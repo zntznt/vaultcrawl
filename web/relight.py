@@ -185,6 +185,7 @@ class Relit(Game):
                 setattr(sky, name, fall)
         errands = next(t for t in TOYS if t.name == "errands")
         self.system("dialogue")._try_quest = errands.ask      # a Keeper asks for something in a real room, not for what the baked world wrote down
+        self.system("dialogue")._try_offering = lambda g, npc: False      # what it took for a word nobody here gives anything for
         know = self.system("knowledge")
         blind = know._occludes                     # you see over a house. It is small, and there is nobody on the roof
         know._occludes = lambda g, x, y: (c := g.lap((x, y))) not in getattr(g.level, "low", ()) and blind(g, *c)

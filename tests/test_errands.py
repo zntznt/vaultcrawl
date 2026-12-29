@@ -188,3 +188,16 @@ def test_the_parcel_can_be_had_in_the_middle_of_a_fight(asked):
     assert E.deed(g) is None                       # nothing is offered while something is about to land
     E.settled(g)
     assert e["held"] and e["at"] is None
+
+
+def test_a_keeper_takes_nothing_without_a_word(asked):
+    """The first game took a unit of matter for good standing here. Nobody in the browser reads that standing."""
+    s, _, who = asked("fetch")
+    g = s.game
+    beside(g, who)
+    bag = g.system("salvage").inventory(g)
+    bag.add({"scrap": 5})
+    had = bag.total()
+    for _ in range(3):
+        s.reply({"do": "act"})
+    assert bag.total() == had

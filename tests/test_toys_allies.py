@@ -285,6 +285,18 @@ def test_your_revenant_gets_up_or_goes_off_beside_them(pair):
 
 
 # ---- it comes along
+def test_your_revenant_goes_off_once(pair):
+    """It breaks with one life left in it: that is no reason to be fetched back, and felled again, every turn from then on."""
+    p = won(pair(mine="revenant"))
+    a, fell, falls = p.a, p.g._fell, []
+    p.g._fell = lambda o, *more, **how: (falls.append(o), fell(o, *more, **how))[1]
+    a.down = 3
+    p.g.trade(a)._break(a)                         # and no mark on its tile, so it is felled where it lies
+    for _ in range(12):
+        p.g.wait()
+    assert falls.count(a) == 1 and p.g.ally is None and a not in p.g.actors
+
+
 def test_it_comes_through_doors_with_the_life_it_has(play):  # noqa: F811
     s = play()
     g, t = s.game, toy()
