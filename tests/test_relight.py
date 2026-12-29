@@ -752,7 +752,8 @@ def test_the_key_the_page_offers_beside_a_keeper_gives_the_charge(play):
     talk = next(o for o in s.state()["can"] if o[3] == "Talk to Keeper")
     told = len(g.messages)
     s.reply({"do": talk[1], "arg": talk[2]})
-    assert any("entrusts you" in m for m in g.messages[told:])
+    e = g.errands[g.land]                          # what it asks of you is a real room: tests/test_errands.py
+    assert any(g._title(e["note"]) in m for m in g.messages[told:])
 
 
 def test_a_place_that_says_it_hardens_you_does(play):
