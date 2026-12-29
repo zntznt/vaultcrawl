@@ -16,11 +16,11 @@ MORE.toys.bed = (d, light) => { for (const b of d.beds) { const [x, y] = px2(b.a
     spr(b.out ? "wbedopen" : "wbedmade", x, y + 11, { m: 5 });
     if (!b.out) continue; const go = !b.has; if (on || go) brackets(x, y, go ? WARM : DIM, .8);
     // one bead for every turn it takes, and it fills
-    if (on && st.alive) for (let i = 0; i < b.of; i++) { const full = i < b.n, X = x + (i - (b.of - 1) / 2) * 10; spr("fttag20", X, y - 41, { m: 6, z: 78, w: 9, h: 9, k: .5 }); spr({ w: 5, h: 5 }, X, y - 43, { m: 6, z: 80, c: full ? WARM : DIM, k: full ? 1.7 + (calm ? 0 : .3 * Math.sin(time * 5)) : .5 }); }
+    if (on && st.alive) for (let i = 0; i < b.of; i++) { const full = i < b.n, X = x + (i - (b.of - 1) / 2) * 10; spr("fttag20", X, y + 7, { m: 6, z: 76, w: 9, h: 9, k: .5 }); spr({ w: 5, h: 5 }, X, y + 7, { m: 6, z: 79, c: full ? WARM : DIM, k: full ? 1.7 + (calm ? 0 : .3 * Math.sin(time * 5)) : .5 }); }
     if (on && b.n) light(x, y, 20, 40 + 30 * b.n, WARM, .3 * b.n); } };
 MORE.each.push(() => { for (const w of who) if (homeless(w)) { const [x, y] = at(w); spr("wbedroll", x + 13, y + 13, { m: 6, z: 1 }); } });
-MORE.acts.bed = f => { if (f.say) say(f.say); const [x, y] = px2(f.at); hoop(x, y + 4, f.what === "felt" ? 6 : 26, f.what === "felt" ? 40 : 8, .5, f.what === "back" ? [1.25, .5, .3] : WARM, { n: 40 }); };
-const price = "It gives light, a lamp and safe ground. It gives no power and no life: its keeper keeps those, and moves in with a neighbour.";
+MORE.acts.bed = f => { if (f.say) say(f.say[0].toUpperCase() + f.say.slice(1)); const [x, y] = px2(f.at); hoop(x, y + 4, f.what === "felt" ? 6 : 26, f.what === "felt" ? 40 : 8, .5, f.what === "back" ? [1.25, .5, .3] : WARM, { n: 40 }); };
+const price = "Light, a lamp and safe ground, but no power and no life: its keeper keeps those and moves in with a neighbour.";
 MORE.tips.push((cx, cy) => { const b = st.toys.bed?.beds.find(b => b.at[0] === cx && b.at[1] === cy); if (!b) return null; const far = !b.far ? "" : b.far > 98 ? " It finds no way back here." : ` It is ${some(b.far, "step")} off, and comes home from the first turn you stay.`;
   return [`The bed of ${b.who}`, `${!b.out ? `While it is out and has lost you, stay here ${b.of} turns and ${b.title} lights.` : b.has ? "It has you. As long as it does, its bed counts for nothing." : `Stay ${some(b.of - b.n, "turn")} and ${b.title} lights.${far}`} ${price}`]; });
 LESSONS.splice(LESSONS.findIndex(l => l[0] === "mix"), 0,

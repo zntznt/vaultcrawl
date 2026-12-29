@@ -105,6 +105,27 @@ def test_the_blind_do_not_hear_you_lie_still_and_eyes_see_you(keeper):  # noqa: 
         assert BED.beds(g)[x, y][1] is a and (BED.at(g)["n"] > 0) is counts, kind
 
 
+@pytest.mark.parametrize("kind", ["shade", "golem", "echo"])
+def test_against_what_feels_you_through_walls_there_is_dust_thrown_from_the_bed_while_it_is_open(keeper, kind):  # noqa: F811
+    from web.toys import TOYS
+    from web.toys.brews import MAKES
+    brews = next(t for t in TOYS if t.name == "brews")
+    g, a, (x, y) = keeper(kind, at=5, still=False)
+    a.x, a.y, a.wind, a.open = x + 5, y, None, 4              # it has just struck, and stands there open
+    g.player.x, g.player.y = a._home = x + 1, y
+    wits(a).update(pin=None, lost=False)
+    BED.at(g).update(me=(x + 1, y), n=0)
+    note = BED.beds(g)[x + 1, y][0]
+    assert ("dust" in BED.card(g, a)) == (kind == "shade")
+    g.relit = 9
+    g.system("salvage").inventory(g).add({"scrap": MAKES["dust"][1]})
+    brews.do(g, ["dust", a.x, a.y])
+    assert note not in g.lit
+    g.wait()
+    g.wait()
+    assert g.opened_by.get(note) == "bed", spot(a)
+
+
 def test_it_moves_in_with_a_neighbour_its_note_links_to_and_not_for_ever_after_you(empty):
     _, g, note, a, bed = empty
     lie(g, a)
@@ -202,3 +223,15 @@ def test_whoever_is_out_there_and_gives_up_comes_in_by_the_door_and_not_by_a_mir
     g.player.x, g.player.y = mat
     BED.settled(g)
     assert spot(a) != bed and [b[0] for b in g.behind] == [a]
+
+
+@pytest.mark.parametrize("off,late", [(2, True), (6, False)])
+def test_the_offer_says_when_it_would_have_you_first(keeper, off, late):  # noqa: F811
+    g, a, (x, y) = keeper("echo", at=6)
+    a.x = x + off
+    g.player.x, g.player.y = a._home = x, y
+    wits(a).update(pin=spot(a), lost=False)
+    BED.at(g).update(me=(x, y), n=0)
+    g.run = 0
+    _, _, _, words, hot = BED.offer(g)[0]
+    assert ("it would have you before that" in words) is late and hot is not late

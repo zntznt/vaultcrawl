@@ -3,6 +3,7 @@
     the bed      the square a keeper sleeps on. Not a warden's, not a heart's, and not a burdened one's: there the rule is what has to be beaten.
     it counts    a turn that you begin and end on the bed while its keeper is off it and does not have you. `STAY` of them in a row, and the room lights.
                  Whoever only steps over it, or flees across it, has begun nothing.
+    dust         a turn that begins with dust in its head counts, unless it ends beside you. That is the way with those that no wall hides you from.
     it feels it  from the first of these turns: it believes you are on its bed, comes home, and strikes there if that is as far as it gets. Through its own
                  door too, and then the door counts the turns. What tells it that you are there is its own sense, as ever (web/toys/senses.py).
     it pays      light, lamp and safe ground under you, and the keeper is put outside. No power and no life: those it takes with it.
@@ -19,7 +20,7 @@ from runtime.play import bfs_step
 from web.marks import ORTH
 from web.places import spare
 from web.toys import Toy
-from web.toys.senses import Senses, spot, wits
+from web.toys.senses import Senses, spot, way, wits
 from web.toys.ways import ajar, give_up
 
 STAY = 3                              # turns on the bed
@@ -102,12 +103,14 @@ class Bed(Toy):
     def settled(self, g):
         s, me = self.at(g), (g.player.x, g.player.y)
         was, s["me"] = s.get("me"), me
+        dusty, s["dusty"] = s.get("dusty"), [n for n, a in g.holders.items() if wits(a)["blank"]]
         for n, a in list(g.holders.items()):       # one that has lost you out there and wants its bed does not find it by a miracle while you are in the room
             if a.awake and wits(a)["lost"] and not a.is_boss and a in g.actors and self.shut_out(g, a, me):
                 self.comes_home(g, a)
         note, a = self.beds(g).get(me, ("", None))
-        if not note or was != me or not self.out(g, a, me) or self.has(g, a):
-            if s.get("n") and note and self.has(g, a):
+        had = note and self.has(g, a) and not (note in (dusty or ()) and Senses.far(g, spot(a), me) > 1)      # a turn begun with dust in its head is yours to the end of it
+        if not note or was != me or not self.out(g, a, me) or had:
+            if s.get("n") and had:
                 g.fx.append(dict(t="bed", what="back", at=[*me], say=f"{short(a)} has you. Its bed is its own again."))
             s["n"] = 0
             return
@@ -246,7 +249,8 @@ class Bed(Toy):
             has = f" It still has the {BOONS[kind][0]} of {g._title(a.bears)}." if g._full(a.bears, a) and kind != "bench" else ""
             return f"It has no home, so it cannot mend.{has} It sleeps {'at ' + g._title(a.guest) if a.guest else 'where it loses you'}"
         if (bed := self.of(a)) and self.beds(g).get(tuple(bed), ("", None))[1] is a:
-            return f"Lose it and stay {STAY} turns on its bed, and its room lights. That gives no power and no life: it keeps them, and moves in with a neighbour"
+            hard = "Walls do not lose it, but dust does, thrown from its bed while it is open. " if way(a) in ("life", "mind") else ""
+            return f"{hard}Lose it and stay {STAY} turns on its bed, and its room lights. That gives no power and no life: it keeps them, and moves in with a neighbour"
         return ""
 
     def show(self, g, known):
