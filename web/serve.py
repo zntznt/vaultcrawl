@@ -545,7 +545,8 @@ class Session:
         if me in s("sacrifice").shrines:
             out.append(["a", "act", None, "Give something up at the shrine", False])
         elif me in s("structures").crystals:
-            out.append(["a", "act", None, f"Pick up the crystal of {ELEMENTS[g.loads[me]]}", False])
+            left = f", and leave your {ELEMENTS[g.held]} there" + "".join(t.rests(g, me, g.held, me) for t in TOYS) if g.held is not None else ""
+            out.append(["a", "act", None, f"Pick up the crystal of {ELEMENTS[g.loads[me]]}{left}", False])
         elif me in s("flora").plants:
             out.append(["a", "act", None, "Harvest the weed", False])
         if me in g._graves:
