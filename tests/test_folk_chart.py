@@ -1,5 +1,6 @@
 """The man with the map: the ground is made to fit what he drew, and a folded map folds the ground."""
 import copy
+from types import SimpleNamespace
 
 from tests.folk_kit import offers, scene, turn  # noqa: F401
 from web.folk import PEOPLE, mind
@@ -50,7 +51,7 @@ def test_what_is_marked_on_his_side_is_folded_over_and_told_a_turn_ahead(scene):
     w.mark([(x, y), (x, y + 1)], FIRE, 5, 4)
     was = dict(g.marks)
     turn(g)
-    assert f["fold"] and g.marks == was and "Folding" in CHART.says(w, f)
+    assert f["fold"] and g.marks == was and "crease" in CHART.says(w, f)
     said = {tuple(o[:2]): tuple(o[2:]) for o in CHART.show(w, f)["over"]}
     turn(g)
     assert (x, y) not in g.marks and f["at"] == (x, y)
@@ -59,6 +60,27 @@ def test_what_is_marked_on_his_side_is_folded_over_and_told_a_turn_ahead(scene):
     w.mark([f["at"]], FIRE, 5, 4)
     turn(g)
     assert not f["fold"], "the paper needs a rest"
+
+
+def test_he_lays_the_crease_against_a_creature_and_what_it_marks_behind_him_goes_back_to_it(scene):  # noqa: F811
+    g, w, (f,) = scene(("chart", 1, 0))
+    foe = SimpleNamespace(x=w.me[0] + 5, y=w.me[1], awake=True, allegiance="monster", wind=None)
+    g.actors.append(foe)
+    turn(g)
+    x, y = f["at"]
+    assert f["fold"] == [x, y, 1, 0] and not g.marks
+    w.mark([w.me, (x + 2, y)], FIRE, 5, 2)
+    foe.wind = [w.me]
+    turn(g)
+    assert set(g.marks) == {(x + 2, y)} and g.marks[x + 2, y][0][FIRE] == 10 and foe.wind == [(x + 2, y)]
+
+
+def test_a_creature_close_by_has_him_run(scene):  # noqa: F811
+    g, w, (f,) = scene(("chart", 1, 0))
+    was = f["at"]
+    g.actors.append(SimpleNamespace(x=w.me[0] + 2, y=w.me[1], awake=True, allegiance="monster", wind=None))
+    turn(g)
+    assert not f["fold"] and f["at"] != was
 
 
 def test_whoever_steps_onto_him_has_spoiled_the_fold(scene):  # noqa: F811

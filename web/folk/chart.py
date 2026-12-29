@@ -1,19 +1,20 @@
 """The man with the map. The map is right, and where the ground is otherwise he corrects the ground.
 
     peace     he draws five things to a sheet: crystals before all, or else a weed, a puddle, a body, whatever stands there. Then he goes round them
-              again. A crystal that is not where he drew it he fetches, that one or any other. When all is right
-              he lays the sheet down, for whoever wants it, and starts on the next stretch of country. In a hurry he draws one tile out, and
-              then that is where the crystal goes. A weed that is gone he cuts out anew. For every sheet he looks into a dark room from outside
-    marks     he folds the map, and the ground goes along: what is marked on his side of the crease lies on the other a turn later, on top of
-              what is marked there. He stands still for it, everybody sees the crease, and whoever steps onto him has spoiled it
+              again. If a crystal is not where he drew it he fetches it, or any other, and puts it there; a weed that is gone he cuts out anew.
+              When all is right he lays the sheet down, for whoever wants it, and starts on the next stretch of country. In a hurry he draws one
+              tile out, and then that is where the crystal goes. For every sheet he looks into a dark room from outside
+    marks     a creature comes, and he lays a crease in the map between it and himself, for everybody to see. Whatever is marked on his side of it
+              then goes over to the other, on top of what is marked there. So it is good to stand behind him and bad to stand before him, unless
+              he likes you. Whoever steps onto him has spoiled it, and a creature beside him has him run like anybody
 """
 from __future__ import annotations
 
-from web.folk import FAR, Person, mind, sway
+from web.folk import Person, mind, sway
 from web.marks import ELEMENTS, ORTH, forecast, moved, survivable
 
 SHEET, WIDE, HIGH = 5, 4, 3            # things to a sheet; tiles on either side of the crease, and to either end of it
-REST, SHAKEN = 12, 10                  # turns before the paper takes another crease, and turns his hand shakes after a fright
+REST, SHAKEN, HEEDS = 12, 10, 7        # turns before the paper takes another crease, turns his hand shakes after a fright, and how near a creature has him fold
 WAYS = {(0, -1): "north", (0, 1): "south", (1, 0): "east", (-1, 0): "west", (1, -1): "northeast", (-1, -1): "northwest", (1, 1): "southeast", (-1, 1): "southwest"}
 stone = lambda e: f"crystal of {ELEMENTS[e]}"
 
@@ -39,6 +40,16 @@ class Chart(Person):
     likes = {"diver": 1, "moon": 2, "tailor": -1}
 
     # ---------------------------------------------------------------- the sheet
+    def go(self, w, f, goal) -> bool:
+        """On his way. Whoever stands in a passage and looks at the wall he squeezes past: they change places."""
+        if w.to(f, goal):
+            return True
+        far, (x, y) = w.field(goal), f["at"]
+        o = min((o for o in w.folk if o is not f and o["pose"] not in ("perch", "walk") and abs(o["at"][0] - x) + abs(o["at"][1] - y) == 1 and far.get(o["at"], 9999) < far.get((x, y), 0)), key=lambda o: o["id"], default=None)
+        if o:
+            f["at"], o["at"] = o["at"], f["at"]
+        return bool(o)
+
     def there(self, w, p) -> bool:
         """Is it where he drew it? `p` is [x, y, an element or a word, is it something you told him]."""
         c, g = (p[0], p[1]), w.g
@@ -68,9 +79,10 @@ class Chart(Person):
         """Something he drew is not there: go and get one, and put it where it belongs."""
         if f.get("e") is not None:
             put = tuple(f["put"])
-            if w.gap(f["at"], put) > 1 and w.to(f, put):
+            if w.gap(f["at"], put) > 1 and self.go(w, f, put):
                 return True
-            c = put if empty(w, put) else w.spot(put if w.gap(f["at"], put) <= 1 else f["at"])
+            by = w.gap(f["at"], put) <= 1
+            c = put if by and empty(w, put) else w.spot(put if by else f["at"])
             if c and w.lay(c, f["e"]):
                 f["map"] = [p for p in f["map"] if tuple(p[:2]) != put] + [[*c, f["e"], 0]]
                 w.did(f, "right", cry="there", e=f["e"], to=[*c])
@@ -82,9 +94,14 @@ class Chart(Person):
         if c not in w.shards or c == w.me:
             c = f["get"] = self.pick(w, f)
         if c == f["at"]:
-            f["e"], f["get"] = w.lift(c), None
+            f["e"], f["get"], f["wait"] = w.lift(c), None, 0
             w.did(f, "take", e=f["e"])
-        elif not c or not w.to(f, c):
+        elif c and self.go(w, f, c):
+            f["wait"] = 0
+        elif c and f.get("wait", 0) < 6:       # somebody is in the way. They will move
+            f["wait"] = f.get("wait", 0) + 1
+        else:
+            f["wait"] = 0
             lie = [p for p in f["map"] if p[:2] == [*f["put"]] and p[3]]
             f["map"] = [p for p in f["map"] if p[:2] != [*f["put"]]]
             f["put"] = f["get"] = None
@@ -98,13 +115,6 @@ class Chart(Person):
         for k in ("shy", "daze", "ask", "gaze", "crease"):
             f[k] = max(0, f.get(k, 0) - 1)
         f["fold"] = None
-        near = w.gap(f["at"], w.me)
-        for p in m:                            # you are standing where one was, and it is in your hand
-            if p[4:] and tuple(p[:2]) == w.me and w.me not in w.shards and g.held is not None and near <= FAR and not f.get("cross"):
-                f["cross"] = 1
-                sway(g, "chart", "you", -1)
-                w.did(f, "robbed", cry="that is drawn!")
-            p[4:] = [1] * (isinstance(p[2], int) and self.there(w, p))
         moon, diver = w.person("moon"), w.person("diver")
         if moon and not f["gaze"] and w.gap(moon["at"], f["at"]) <= 6:
             f["gaze"], f["daze"] = 40, 14      # paper, and it shines. He draws with one eye for a while
@@ -120,7 +130,7 @@ class Chart(Person):
             w.did(f, "missing", cry="?", to=lack[:2])
             return True
         if diver and not f["ask"] and len(m) < SHEET and w.gap(diver["at"], f["at"]) <= 9:
-            if w.gap(diver["at"], f["at"]) > 1 and w.to(f, diver["at"]):
+            if w.gap(diver["at"], f["at"]) > 1 and self.go(w, f, diver["at"]):
                 return True
             f["ask"] = 40
             if w.gap(diver["at"], f["at"]) <= 1 and (c := self.pick(w, f, 20, f.get("old", ()))):
@@ -129,7 +139,7 @@ class Chart(Person):
                 w.did(f, "told", cry="how deep?", to=[*c])
                 return True
         if f.get("go"):                        # on to the next stretch of country
-            if w.gap(f["at"], f["go"]) > 1 and w.to(f, tuple(f["go"])):
+            if w.gap(f["at"], f["go"]) > 1 and self.go(w, f, tuple(f["go"])):
                 return True
             f["go"] = None
         p = self.sight(w, f) if len(m) < SHEET and not f.get("ok") else None
@@ -137,7 +147,7 @@ class Chart(Person):
             return True
         if p:
             c = p[0], p[1]
-            if w.gap(f["at"], c) > 1 and w.to(f, c):
+            if w.gap(f["at"], c) > 1 and self.go(w, f, c):
                 f["t"] = 0
                 return True
             f["t"] = f.get("t", 0) + 1
@@ -153,7 +163,7 @@ class Chart(Person):
             if self.leave(w, f) or not m:
                 return bool(f["go"])
         p = m[f.get("n", 0) % len(m)]
-        if w.gap(f["at"], p[:2]) > 1 and w.to(f, tuple(p[:2])):
+        if w.gap(f["at"], p[:2]) > 1 and self.go(w, f, tuple(p[:2])):
             return True
         if not self.there(w, p) and w.gap(f["at"], p[:2]) <= 1:
             f["ok"] = 0
@@ -169,7 +179,7 @@ class Chart(Person):
             if c := w.spot(f["at"]):
                 w.drop(c, "page", 60)
                 w.did(f, "sheet", cry="done", to=[*c])
-            f.update(old=[*f.get("old", ()), *(p[:2] for p in m)][-9:], map=[], ok=0, n=0, looked=0, cross=0)
+            f.update(old=[*f.get("old", ()), *(p[:2] for p in m)][-9:], map=[], ok=0, n=0, looked=0)
             self.leave(w, f)
         return True
 
@@ -189,7 +199,7 @@ class Chart(Person):
         if not c or min(w.gap(c, n) for n in room) > 4:
             f["looked"] = 1
             return False
-        if w.gap(f["at"], c) > 1 and w.to(f, c):
+        if w.gap(f["at"], c) > 1 and self.go(w, f, c):
             return True
         f["room"], f["looked"], f["knew"] = [a.source, int(self.hurried(w, f))], 1, [*f.get("knew", ()), a.source][-3:]
         w.did(f, "peek", cry="hm", to=[a.x, a.y])
@@ -197,7 +207,7 @@ class Chart(Person):
 
     def settled(self, w, f):
         if not self.fetch(w, f) and f["at"] != f["home"]:
-            w.to(f, f["home"])
+            self.go(w, f, f["home"])
 
     # ---------------------------------------------------------------- the crease
     def over(self, w, crease):
@@ -235,7 +245,7 @@ class Chart(Person):
             if getattr(a, "wind", None):
                 a.wind = [to(c) for c in a.wind]
         g.marks = marks
-        f["map"] = [[*to(tuple(p[:2])), *p[2:4]] for p in f.get("map", ())]      # what is drawn there goes along, and he will see to it that it is so
+        f["map"] = [[*to(tuple(p[:2])), *p[2:]] for p in f.get("map", ())]      # what is drawn there goes along, and he will see to it that it is so
         f["put"] = f.get("put") and to(tuple(f["put"]))
         f.update(fold=None, crease=REST)
         w.did(f, "fold", cry="fold", way=[*crease], over=gone)
@@ -252,22 +262,26 @@ class Chart(Person):
     def danger(self, w, f, foes):
         g, at, plan = w.g, f["at"], f.get("fold")
         f["shy"], f["fold"], f["crease"] = SHAKEN, None, max(0, f.get("crease", 0) - 1)
-        if plan and plan[4] == g.turn - 1 and tuple(plan[:2]) == at:
-            if w.me == at:
-                f["crease"] = 4
-                w.did(f, "spoiled", cry="my map!")
-                return True
-            if marks := self.after(w, plan[:4]):
-                self.fold(w, f, plan[:4], marks)
-                return True
-        if f["crease"] or not g.marks or w.me == at or g.marks.get(at, (0, 9))[1] < 2:
+        near = min(((w.gap(at, (a.x, a.y)), a.x, a.y) for a in foes if a.allegiance == "monster"), default=None)
+        if plan and w.me == at:
+            f["crease"] = 4
+            w.did(f, "spoiled", cry="my map!")
+            return True
+        if plan and tuple(plan[:2]) == at and self.care(w, plan) >= 0 and (marks := self.after(w, plan)):
+            self.fold(w, f, plan, marks)
+            return True
+        if f["crease"] or w.me == at or g.marks.get(at, (0, 9))[1] < 2 or near and near[0] < 2:
+            return False                       # no time for it: he runs like anybody
+        i, j = w.off(at, near[1:]) if near and near[0] <= HEEDS else (0, 0)
+        if plan and tuple(plan[:2]) == at and i * plan[2] + j * plan[3] > 0:
+            f["fold"] = plan                   # it stays as it is, as long as that one is beyond it
+            return True
+        care, toward, way = max((self.care(w, (*at, *way)), i * way[0] + j * way[1], way) for way in ORTH)
+        if care <= 0 and toward <= 0:
             return False
-        ways = [(self.care(w, (*at, *way)), way) for way in ORTH]
-        best = next((way for n, way in sorted(ways, key=lambda o: (-o[0], o[1])) if n > 0 and self.after(w, (*at, *way))), None)
-        if not best:
-            return False
-        f["fold"] = [*at, *best, g.turn]
-        w.did(f, "crease", cry="wait")
+        f["fold"] = [*at, *way]                # everybody sees the crease before anything goes over it
+        if not plan or plan[:4] != f["fold"]:
+            w.did(f, "crease", cry="wait")
         return True
 
     # ---------------------------------------------------------------- you
@@ -304,7 +318,7 @@ class Chart(Person):
         gap = next((p for p in f.get("map", ()) if isinstance(p[2], int) and not self.there(w, p) and tuple(p[:2]) != w.me), None)
         if gap and g.held is not None and f.get("e") is None:
             def back():
-                f.update(e=g.held, put=tuple(gap[:2]), get=None, cross=0)
+                f.update(e=g.held, put=tuple(gap[:2]), get=None)
                 g.held = None
                 sway(g, "chart", "you", 1)
                 w.news("helped", "you", "chart", f["at"])
@@ -322,7 +336,7 @@ class Chart(Person):
     def says(self, w, f):
         m = f.get("map", ())
         if f.get("fold"):
-            return "Folding his map: next turn whatever is marked on his side of the crease lies on the other. Step onto him and he cannot."
+            return "Has a crease in his map: whatever is marked on his side of it goes over to the other. Step onto him and it does not."
         if f.get("e") is not None:
             return f"Takes a {stone(f['e'])} to where he has one drawn."
         if f.get("put"):
@@ -330,12 +344,12 @@ class Chart(Person):
         if f.get("daze"):
             return "Has seen the moon, and draws with one eye on it."
         if f["pose"] == "glad" or not m:
-            return "Would draw the dark room over there, if there were a light in it." if f.get("room") else ""
+            return "Has a dark room on his map that he has looked into." if f.get("room") else ""
         return f"Has {len(m)} of {SHEET} things on his sheet" + (", and his hand shakes." if self.hurried(w, f) else ". A crystal that is not where he drew it he puts there.")
 
     def show(self, w, f):
         fold, out = f.get("fold"), dict(map=[[*p[:3], int(self.there(w, p))] for p in f.get("map", ())])
         if fold:
-            to = self.over(w, fold[:4])
-            out.update(fold=fold[:4], over=[[*c, *to(c)] for c in sorted(w.g.marks) if to(c) != c])
+            to, sure = self.over(w, fold), self.care(w, fold) >= 0 and self.after(w, fold)
+            out.update(fold=fold, over=[[*c, *to(c)] for c, m in sorted(w.g.marks.items()) if sure and m[1] > 1 and to(c) != c])
         return out
