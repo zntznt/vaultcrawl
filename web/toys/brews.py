@@ -33,6 +33,11 @@ def gap(a, b) -> int:
 class Brews(Toy):
     name = "brews"
 
+    @staticmethod
+    def lent(g) -> dict:
+        """{kind: how many} that cost nothing right now, known or not: a puzzle may lend some, and puts them here (web/puzzles/brews.py)."""
+        return getattr(g.level, "lent", {})
+
     # ---------------------------------------------------------------- what stands on the ground, and what becomes of it
     def place(self, g, rooms):
         if not hasattr(g, "brewed"):
@@ -91,7 +96,7 @@ class Brews(Toy):
     def tiles(self, g, kind) -> list:
         """Every tile you could set this down on: in sight, not far, and clear if it is to stand there."""
         x, y = me = g.player.x, g.player.y
-        off = {*g.steps, *g._gates} | (g._busy() - {me} if kind in ("double", "cup") else set())
+        off = {*g.steps, *g._gates} | (g._busy(("puzzles",)) - {me} if kind in ("double", "cup") else set())
         return [c for j in range(-FAR, FAR + 1) for i in range(-FAR, FAR + 1)
                 if g.level.walkable(*(c := (x + i, y + j))) and c not in off and g._sees(me, c)]
 
@@ -163,7 +168,7 @@ class Brews(Toy):
         # a step off your tile is free: staying is worth paying for if there is no such step, or somebody beside you to strike
         stay = bool(ahead) and ahead[0].get(me, (0,))[0] > 0 and (any(gap((a.x, a.y), me) == 1 for a in up) or not any(g.haven((me[0] + i, me[1] + j)) for i, j in CLOCK))
         for kind, (_, price, need, _) in MAKES.items():
-            if g.relit < need or have < price or not (up if kind in ("double", "stitch") else g.marks):
+            if kind not in self.lent(g) and (g.relit < need or have < price) or not (up if kind in ("double", "stitch") else g.marks):
                 continue
             near = sorted(self.tiles(g, kind), key=lambda c: (g.actor_at(*c) is None, gap(c, me)))
             for c in near[:81 if len(g.marks) < 40 else 16]:       # with the whole floor marked, only what is close and who is there
@@ -198,13 +203,19 @@ class Brews(Toy):
         g._arrive()
         kind, c, bag = arg[0], tuple(arg[1:]), g.system("salvage").inventory(g)
         name, price, need, _ = MAKES[kind]
-        if g.relit < need or bag.total() < price:
+        lent = self.lent(g)
+        if kind not in lent and (g.relit < need or bag.total() < price):
             return g.log(f"You cannot make a {name.lower()} yet." if g.relit < need else f"A {name.lower()} takes {price} matter.")
         w = self.would(g, kind, c) if c in self.tiles(g, kind) else None
         if w is None:
             return g.log(f"A {name.lower()} would do you no good there.")
         from runtime.game import _spend_matter     # the engine loads after this file
-        _spend_matter(bag, price)
+        if kind not in lent:
+            _spend_matter(bag, price)
+        elif lent[kind] > 1:
+            lent[kind] -= 1
+        else:
+            del lent[kind]
         g.marks, me = w.get("marks", g.marks), (g.player.x, g.player.y)
         if kind == "double":
             self.at(g)[c] = ["double", STAYS + 1]
@@ -222,7 +233,8 @@ class Brews(Toy):
 
     def show(self, g, known):
         at = self.at(g)
-        return dict(makes=[[k, name, price, line, max(0, need - g.relit)] for k, (name, price, need, line) in MAKES.items()], ways=[o[:5] for o in self.options(g)],
+        lent = self.lent(g)
+        return dict(makes=[[k, name + " (lent)", 0, line, 0] if k in lent else [k, name, price, line, max(0, need - g.relit)] for k, (name, price, need, line) in MAKES.items()], ways=[o[:5] for o in self.options(g)],
                     double=next(([*c, at[c][1]] for c in [self._double(g)] if c in known), None), stitch=at.get("stitch"))
 
 
