@@ -1,6 +1,5 @@
 """Listening. It is blind, and goes for the nearest thing that moved or made a noise in the turn just gone. While that is you it has
-folded its ears shut about the sound of you: no blow hurts it and no blast, no shove moves it and nobody pulls it along. While it listens elsewhere all of that counts as ever.
-What lies on the floor and burns or pricks whoever walks there is no blast, and asks nobody.
+folded its ears shut about the sound of you: no blow hurts it and no blast, nor what burns on the floor, no shove moves it and nobody pulls it along. While it listens elsewhere all of that counts as ever.
 
 Everything is heard the same way: steps of anybody, beast or person, a blow, something shoved or thrown (where it lands, not where it left), a machine, a burst, ground that goes
 off. Its own marks it knows, and what they set off. As near as you is not nearer. What draws a creature off by some other rule (a paper double, a sigil, one of yours, a
@@ -12,7 +11,7 @@ from __future__ import annotations
 
 from web.heavy import Burden
 
-HEARS, QUIET = 5, 4                   # from how far it hears, and the turns of silence after which it goes home
+HEARS, QUIET = 4, 4                   # from how far it hears, and the turns of silence after which it goes home
 LANDS = {"burst": "at", "rig": "at", "build": "at", "bell": "at", "life": "at", "call": "at", "throw": "to", "shove": "to", "fly": "into"}     # where a thing that happened was heard
 
 
@@ -22,14 +21,14 @@ def far(g, a, c) -> int:
 
 class Deaf(Burden):
     name, word = "deaf", "Listening"
-    rule = f"It is blind, and goes for the nearest thing within {HEARS} steps that moved or made a noise. While that is you, no blow and no blast hurts it, and no shove moves it."
+    rule = f"It is blind, and goes for the nearest thing within {HEARS} steps that moved or made a noise. While that is you, nothing hurts it and no shove moves it."
     sign = "Somebody has laid felt on the ground here, and has left their shoes on it."
 
     def fits(self, g, a, room):
         return a.kind != "scribe"                  # you write with your steps, and it would be listening to you whenever a word came up under it
 
     def arm(self, g, a):
-        a.ear, a.ears, a.din, a.quiet, a.up, a.turned, a.braced = None, None, [], 0, False, 0, False
+        a.ear, a.ears, a.din, a.quiet, a.up, a.turned, a.braced, a.had = None, None, [], 0, False, 0, False, a.hp
         a.guarded = True                           # it comes alone: nothing that walks about lasts long beside it
 
     def place(self, g, a, room):
@@ -91,6 +90,7 @@ class Deaf(Burden):
         heard, was, mine = self._heard(g, a), a.ear, self.on_you(a)
         me, struck = (g.player.x, g.player.y), bool(g.struck_way) and far(g, a, (g.player.x, g.player.y)) == 1
         a.ears, a.din = dict(turn=g.turn, level=g.level, me=me, fx=g.fx, n=len(g.fx), them=self._stand(g, a)), []
+        a.had = a.hp = max(a.hp, a.had) if mine else a.hp      # embers and charged puddles ask nobody whether it feels them
         if not a.awake or getattr(a, "down", 0):   # asleep, or felled and not done
             a.ear, a.up, a.quiet, a.braced = None, False, 0, False
             return
@@ -110,6 +110,9 @@ class Deaf(Burden):
             if struck and mine or a.turned > 2 or was and a.ear and was[2] != a.ear[2]:
                 from web.toys.heavy import know
                 know(g, a)
+
+    def hurt(self, g, a, n, how):
+        a.had = a.hp
 
     def over(self, g, a):
         a.open = 0 if self.on_you(a) else a.open   # it hears where you went, and has no need to look for you

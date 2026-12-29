@@ -42,6 +42,16 @@ def test_waking_it_is_a_noise_of_yours_and_nothing_hurts_it_then(play):  # noqa:
     assert a.hp == hp and "deaf" in g.heavy_known
 
 
+def test_what_burns_on_the_floor_is_no_way_round(play):  # noqa: F811
+    g, a = meet(play)
+    hp, a.hp, a._staggered = a.hp, a.hp - 4, 2
+    g.wait(False)
+    assert a.hp == hp and DEAF.on_you(a)
+    a.ear, a.hp, a._staggered = [(a.x, a.y), "the hen", False], hp - 4, 2
+    g.wait(False)
+    assert a.hp == hp - 4
+
+
 def test_something_nearer_and_your_hand_counts_until_you_use_it(play):  # noqa: F811
     g, a = meet(play)
     DEAF._stand, was = staticmethod(lambda g, a, n=[0]: n.__setitem__(0, n[0] + 1) or {"hen": ((a.x, a.y - 2 - n[0] % 2), "the hen")}), DEAF._stand
