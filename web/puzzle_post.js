@@ -1,7 +1,7 @@
 "use strict";
-// The letterboxes: what is to go lies on top, what came is in the slot, what it wants stands on its front. The string on the floor is his last round. The rule is in web/puzzles/post.py
+// The letterboxes: what is to go lies on top, what came is in the slot, what it wants stands on its front. The dashes on the floor are his last round. The rule is in web/puzzles/post.py
 {
-const K = rgb("#130c1c"), B = R("#13113a", "#252e66", "#325089", "#4775ac", "#77a3c2", "#e2efe0"), C = R("#3f2c4a", "#8b7180", "#cbb394", "#ecdcb4", "#f8edcc", "#fffbe8"), F = R("#681a36", "#9a2839", "#cd4138", "#e66a49", "#ffe0bc"), TWINE = [.92, .74, .46];
+const K = rgb("#130c1c"), B = R("#13113a", "#252e66", "#325089", "#4775ac", "#77a3c2", "#e2efe0"), C = R("#3f2c4a", "#8b7180", "#cbb394", "#ecdcb4", "#f8edcc", "#fffbe8"), F = R("#681a36", "#9a2839", "#cd4138", "#e66a49", "#ffe0bc");
 MORE.sprites.push(make => { if (st.toys.puzzles && !st.toys.puzzles.list.some(o => o.k === "post")) return;
   // one sheet folded into a box: the front, its darker side, and a tray on top with its lip turned up
   make("pzbox", 32, 48, g => { g.r(3, 13, 23, 31, B[3]); g.r(26, 11, 4, 31, B[1]); g.r(3, 13, 1, 31, B[4]); g.r(6, 44, 5, 3, B[1]); g.r(19, 44, 5, 3, B[1]);
@@ -11,8 +11,9 @@ MORE.sprites.push(make => { if (st.toys.puzzles && !st.toys.puzzles.list.some(o 
 const gem = (e, x, y, o) => spr("o_hand" + e, x, y, o);
 MORE.puzzles.post = {
   draw(o, light) { if (!atlas.S.pzbox) return; const at_ = o.boxes.map(b => px2(b)), run = o.round !== null;
-    if (!o.done) o.ran.forEach(([a, b], n) => { const [x, y] = at_[a], [X, Y] = at_[b], d = Math.hypot(X - x, Y - y), m = Math.floor(d / 9); for (let i = 2; i < m - 1; i++) { const q = i / m, on = !calm && run && n === o.ran.length - 1 && ((time * 12 | 0) % m) === i;
-      spr({ w: 5, h: 2 }, lerp(x, X, q), lerp(y, Y, q) + 9, { m: 3, c: TWINE, k: on ? 1.5 : .3 + q * .75 }); } });      // paler where it ends: that way he went
+    // his last round: a dashed line in the colour of what he carried, growing towards the box it went to, and one that goes back beside it
+    if (!o.done) for (const [a, b] of o.ran) { const e = o.boxes[b][run ? 4 : 5], [x, y] = at_[a], [X, Y] = at_[b], d = Math.hypot(X - x, Y - y) || 1, m = Math.floor(d / 8), u = -(Y - y) / d * 5, v = (X - x) / d * 5; if (!e) continue;
+      for (let i = 1; i < m; i++) { const q = i / m, on = !calm && ((time * 9 | 0) % (m + 6)) === i, w = 3 + q * 5; spr({ w: w + 2, h: 3 + q * 3 + 2 }, lerp(x, X, q) + u, lerp(y, Y, q) + 9 + v, { m: 3, c: [.03, .02, .06], k: 1 }); spr({ w, h: 3 + q * 3 }, lerp(x, X, q) + u, lerp(y, Y, q) + 8 + v, { m: 3, c: EL[e], k: on ? 1.7 : .55 + q * .55 }); } }
     o.boxes.forEach(([, , want, tray, slot, last], i) => { const [x, y] = at_[i], right = (run ? slot : slot ?? last) === want, f = y + 16; spr({ w: 28, h: 6 }, x, y + 17, { m: 4 }); spr("pzbox", x, f);
       spr("sign" + want, x - 1.5, f + .3, { m: 6, z: 9, w: 12, h: 12, c: EL[want], k: o.done || right ? 1.25 : .62 }); if (o.done || right) light(x, y + 10, 16, 34, EL[want], .5);
       if (slot) gem(slot, x - 1.5, f + .4, { z: 24, w: 9, h: 11 });
