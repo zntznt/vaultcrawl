@@ -1,7 +1,11 @@
 """What there is to know about a dark room before you go in: the scrap by its door is true, and you can always find out the rest."""
 import copy
 import json
+import os
 import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -243,6 +247,21 @@ def test_same_moves_same_end(play):  # noqa: F811
                 s.game.wait()
         return json.dumps([SIGNS.at(s.game), s.game.__dict__.get("signs_met"), s.game.__dict__.get("heavy_known"), s.game.player.hp], sort_keys=True)
     assert go() == go()
+
+
+def test_the_same_whatever_the_hash_seed(tmp_path):
+    run = """
+import json, random, sys
+from web.serve import Session
+s = Session(sys.argv[1], None, 'exploiter', False); g = s.game; g._go('land:' + g.m['first'][0]); rng = random.Random(2); out = []
+for _ in range(60):
+    o = s.state()['can']; c = rng.choice(o) if o and rng.random() < .5 else ['', 'explore', None]
+    s.act(c[1], c[2]); out.append(s.state()['toys'].get('signs'))
+print(json.dumps(out))
+"""
+    world = str(shutil.copy(WEB.parent / "examples" / "world.json", tmp_path))
+    said = [subprocess.run([sys.executable, "-c", run, world], cwd=WEB.parent, env={**os.environ, "HOME": str(tmp_path), "PYTHONHASHSEED": n}, capture_output=True, text=True, check=True).stdout for n in ("1", "77")]
+    assert said[0] == said[1] and '"hard"' in said[0]
 
 
 def test_there_is_a_drawing_for_each_of_the_kinds():
