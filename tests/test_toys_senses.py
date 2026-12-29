@@ -239,9 +239,9 @@ def test_a_noise_is_told_before_it_is_made(keeper):
     a.awake = False
     g.player.x = x
     g._look()
-    edge, wakes, comes = g.sense.heard(g, (x + 5, y), 8)
-    assert wakes == [a] and not comes and edge
-    assert g.sense.heard(g, (x + 1, y), 4)[1] == []
+    wakes, comes = g.sense.heard(g, (x + 5, y), 8)
+    assert wakes == [a] and not comes
+    assert g.sense.heard(g, (x + 1, y), 4) == ([], [])
 
 
 def test_the_pins_are_sent_also_of_those_you_cannot_see(keeper):

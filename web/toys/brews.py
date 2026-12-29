@@ -156,7 +156,7 @@ class Brews(Toy):
         key = (g.turn, me, g.land)
         if kept and kept[0] == key and g.still is not None:
             return kept[1]
-        busy, out, g._solid = any(a.awake for a in g.holders.values()), [], {}
+        busy, out = any(a.awake for a in g.holders.values()), []
         for a in sorted((a for a in g.actors if sense.minds(g, a) and spot(a) in g._eyes), key=lambda a: (gap(spot(a), me), a.x, a.y))[:4]:
             part = 1 if a.awake and not wits(a)["lost"] else 2 if a.awake or not busy else 4
             if (n := ears(a, CRACK, part)) and not (a.awake and sense.senses(g, a, part)):
@@ -165,14 +165,16 @@ class Brews(Toy):
         return out
 
     def _lure_at(self, g, c, me, foes, first):
-        return dict(who=[a for a, far in self._ears(g) if 0 < far.get(c, 0)])
+        who = [a for a, far in self._ears(g) if 0 < far.get(c, 0)]
+        return dict(who=who, hot=any(a.awake for a in who)) if who else None
 
     def _mask_at(self, g, c, me, foes, first):
-        return dict(who=[a for _, a in sorted(foes.items()) if a.awake and g.sense.minds(g, a) and a.__dict__.get("wits", {}).get("how") in ("smell", "trail")]) if c == me and not g.sense.masked(g) else None
+        who = [a for _, a in sorted(foes.items()) if a.awake and g.sense.minds(g, a) and a.__dict__.get("wits", {}).get("how") in ("smell", "trail")]
+        return dict(who=who, hot=bool(who)) if c == me and not g.sense.masked(g) else None
 
     def _dust_at(self, g, c, me, foes, first):
         a = foes.get(c)
-        return dict(who=[a]) if a is not None and a.awake and not a.is_boss and g.sense.minds(g, a) and not a.__dict__.get("wits", {}).get("lost") else None
+        return dict(who=[a], hot=g.player.hp * 3 < g.player.max_hp) if a is not None and a.awake and not a.is_boss and g.sense.minds(g, a) and not a.__dict__.get("wits", {}).get("lost") else None
 
     def _stitch_at(self, g, c, me, foes, first):
         return {} if c in foes and not self.at(g).get("stitch") else None
@@ -188,7 +190,7 @@ class Brews(Toy):
             return f"{short(who[0])}{f' and {len(who) - 1} more go' if len(who) > 1 else ' goes'} for it, not you"
         if kind == "lure":
             who = w["who"]
-            return f"a crack, heard {CRACK} steps off" + (f". {short(who[0])}{f' and {len(who) - 1} more go' if len(who) > 1 else ' goes'} there" if who else ". Nobody in sight would go there")
+            return f"a crack, heard {CRACK} steps off. {short(who[0])}{f' and {len(who) - 1} more go' if len(who) > 1 else ' goes'} there"
         if kind == "mask":
             return f"no trail for {MASKS} turns" + (f". {short(w['who'][0])} loses yours" if w["who"] else "")
         if kind == "dust":
@@ -208,12 +210,12 @@ class Brews(Toy):
         # a step off your tile is free: staying is worth paying for if there is no such step, or somebody beside you to strike
         stay = bool(ahead) and ahead[0].get(me, (0,))[0] > 0 and (any(gap((a.x, a.y), me) == 1 for a in up) or not any(g.haven((me[0] + i, me[1] + j)) for i, j in CLOCK))
         for kind, (_, price, need, _) in MAKES.items():
-            if kind not in self.lent(g) and (g.relit < need or have < price) or not (up if kind in ("double", "stitch", "dust", "mask") else kind == "lure" and g.holders or g.marks):
+            if kind not in self.lent(g) and (g.relit < need or have < price) or not (up if kind in ("double", "stitch", "dust", "mask") else self._ears(g) if kind == "lure" else g.marks):
                 continue
             near = sorted(self.tiles(g, kind), key=lambda c: (g.actor_at(*c) is None, gap(c, me)))
             for c in near[:81 if len(g.marks) < 40 else 16]:       # with the whole floor marked, only what is close and who is there
                 if w := self.would(g, kind, c, ahead):
-                    out.append([kind, *c, self.words(kind, w), w["gain"] > 0 or w["saves"] and stay, self._good(g, kind, c, w, up, stay)])
+                    out.append([kind, *c, self.words(kind, w), w["gain"] > 0 or w["saves"] and stay or w.get("hot", False), self._good(g, kind, c, w, up, stay)])
         return sorted(out, key=lambda o: (-o[5], o[2], o[1], o[0]))
 
     def _good(self, g, kind, c, w, up, stay) -> float:

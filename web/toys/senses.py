@@ -112,20 +112,17 @@ class Senses(Toy):
 
     @staticmethod
     def carry(g, c, r) -> dict:
-        """{square: steps} as a sound goes from here: over the ground and round corners, through nothing solid."""
-        walk, lap = g.level.walkable, g.lap
-        far, edge, solid = {c: 0}, [c], g.__dict__.setdefault("_solid", {})
+        """{square: steps} as a sound goes from here: over the ground and round corners. Only rock stops it. The page counts the same way to draw the ring (web/toys_senses.js)."""
+        tiles, lap, w, h = g.level.tiles, g.lap if g.loop else None, g.level.w, g.level.h
+        far, edge = {c: 0}, [c]
         for n in range(1, r + 1):
             out = []
             for x, y in edge:
                 for i, j in CLOCK:
-                    t = lap((x + i, y + j))
-                    if t in far:
-                        continue
-                    ok = solid.get(t)
-                    if ok is None:
-                        ok = solid[t] = walk(*t)
-                    if ok:
+                    t = (x + i, y + j)
+                    if lap:
+                        t = lap(t)
+                    if t not in far and 0 <= t[0] < w and 0 <= t[1] < h and tiles[t[1]][t[0]] != "#":
                         far[t] = n
                         out.append(t)
             edge = out
@@ -172,7 +169,6 @@ class Senses(Toy):
     # ---------------------------------------------------------------- once a turn
     def turn(self, g):
         at, me, field = self.at(g), (g.player.x, g.player.y), g.system("senses")
-        g._solid = {}
         if at.get("turn") != g.turn - 1:           # you have been elsewhere, and what lay in the air there is not here
             at.update(me=me, n=0, fx=None)
             if field:
@@ -304,7 +300,7 @@ class Senses(Toy):
 
     # ---------------------------------------------------------------- before you make a noise
     def heard(self, g, c, loud) -> tuple:
-        """(the squares furthest off where an ordinary ear hears this from here, whom you can see that would wake of it, and who would go there)."""
+        """Whom you can see that would wake of this noise, made here, and who would go there to look."""
         far, wakes, comes = self.carry(g, c, loud + 4), [], []
         busy = any(a.awake for a in g.holders.values())
         for a in g.actors:
@@ -312,7 +308,7 @@ class Senses(Toy):
                 part = 1 if a.awake and not wits(a)["lost"] else 2 if a.awake or not busy else 4
                 if far.get(spot(a), 99) <= ears(a, loud, part) and not (a.awake and self.senses(g, a, part)) and not wits(a)["blank"]:
                     (comes if a.awake else wakes).append(a)
-        return [t for t, n in far.items() if n == loud], wakes, comes
+        return wakes, comes
 
     # ---------------------------------------------------------------- what the page is told
     def says(self, g, a) -> dict | None:
