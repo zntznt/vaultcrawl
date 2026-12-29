@@ -97,7 +97,7 @@ function offers() { const box = $("can"); box.replaceChildren(); if (!st.alive |
 // ---- who is up, and what they are about to do
 const TIMES = ["once", "double", "triple", "triple"];      // CHAIN in relight.py
 // what a room gives, once you have seen what stands in it, as when you point at it: the card never knows more than that
-const holds = a => { const q = props.find(q => q.note === a.called && q.dim && q.gives); if (!q || known[idx(q.x / T | 0, q.y / T - .5 | 0)] < .5) return ["not seen yet"]; const [name, line] = q.gives; return [name + (line.length < 40 ? `, ${line}` : ""), name, line]; };
+const holds = a => { const q = props.find(q => q.note === a.called && q.dim && q.gives); if (!q || known[idx(q.x / T | 0, q.y / T - .5 | 0)] < .5) return ["not seen yet"]; const [name, line] = q.gives; return [line.length < 40 ? line.replace(/^it /, "") : name, name, line]; };
 const holding = a => { const [text, name, line] = holds(a), e = make("span", "", text); if (line) { e.dataset.name = name; e.dataset.tip = line; } return e; };
 const bondOf = a => a.bound && st.actors.find(b => b.id === a.bound);
 function foes() { const near = st.actors.filter(a => a.foe && !a.asleep).map(a => [Math.max(Math.abs(nigh(a.x - st.me.x, LX / T / 2)), Math.abs(nigh(a.y - st.me.y, LY / T / 2))), a]).filter(([d]) => d < 12).sort((p, q) => q[1].boss - p[1].boss || (q[1].wind || q[1].open > 0) - (p[1].wind || p[1].open > 0) || p[0] - q[0]).slice(0, 3);
