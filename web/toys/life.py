@@ -74,6 +74,9 @@ class Turn:
             s["held"], s["dark"], s["maps"] = len(g.holders), frozenset(c for n in g.holders for c in g._room(n)), {}
         self.full = {(a.x, a.y) for a in g.actors} | {f["at"] for f in self.folk} | {self.me}
         self._mine = None
+        self.shut = s["dark"]
+        if self.me in s["dark"]:               # where you are fighting, the bold ones follow
+            self.shut = s["dark"] - {c for n in g.holders for room in [g._room(n)] if self.me in room for c in room}
         return self
 
     def free(self, c) -> bool:
@@ -154,20 +157,21 @@ class Turn:
             if not self.step(f, self.mine(), down=False):
                 self.wander(f, 1)
 
-    def reach(self, at, most=6) -> dict:
-        """How far each tile is from this one for somebody in a hurry: over marked ground as well."""
+    def reach(self, at, most=6, shut=None) -> dict:
+        """How far each tile is from this one for somebody in a hurry: over marked ground as well, and into the room you are in."""
+        shut = self.shut if shut is None else shut
         far, q = {at: 0}, deque([at])
         while q:
             x, y = q.popleft()
             for c in ((x + i, y + j) for i, j in ROUND) if far[x, y] < most else ():
-                if c not in far and c in self.s["floor"] and c not in self.s["dark"] and self.g.level.walkable(*c) and c not in self.full:
+                if c not in far and c in self.s["floor"] and c not in shut and self.g.level.walkable(*c) and c not in self.full:
                     far[c] = far[x, y] + 1
                     q.append(c)
         return far
 
     def dash(self, f, goal, steps=1, most=10) -> bool:
         """Toward a tile, marks or no marks, as far as beside it if it is taken."""
-        far, went = self.reach(goal, most), False
+        far, went = self.reach(goal, most, () if f["at"] in self.shut else None), False
         for _ in range(steps):
             x, y = f["at"]
             here = min((c for c in ((x + i, y + j) for i, j in ROUND) if c in far and c not in self.full), key=lambda c: (far[c], c), default=None)
@@ -183,7 +187,7 @@ class Turn:
         near = [(a.x, a.y) for a in foes]
         if at not in marks and min((self.gap(at, c) for c in near), default=9) > 2:
             return
-        far = self.reach(at)
+        far = self.reach(at, shut=() if at in self.shut else None)
         away = lambda c: -min(2, min((self.gap(c, o) for o in near), default=9))
         self.dash(f, min((c for c in far if c not in marks), key=lambda c: (far[c] if at in marks else 0, away(c), far[c], c), default=at), steps)
 
@@ -805,7 +809,7 @@ def soul(w, f):
         w.did(f, "wave")
 
 
-from web.toys.nerves import NERVE, spared  # noqa: E402
+from web.toys.nerves import NERVE, pressed, spared  # noqa: E402
 
 GO = {k: v for k, v in globals().items() if k in {*sum(NATIVE.values(), ()), "birds", "camel"}} | dict.fromkeys(SOULS, soul)
 
@@ -1119,6 +1123,11 @@ class Life(Toy):
             for f in s["folk"]:                # whoever was walking with you is still walking with you
                 if f["pose"] == "walk" and not s["hid"] and w.gap(f["at"], me) > 3 and (c := w.begin().spot(me, 2, bare=False)):
                     f["at"] = c
+            w.begin()
+            for f in s["folk"]:                # the animals have forgotten already
+                if f["k"] not in PEOPLE and not f.get("cold") and f["at"] not in s["dark"]:
+                    f["was"] = f["at"]
+                    GO[f["k"]](w, f)
             return
         w.begin()
         for d in s["drops"]:
@@ -1134,6 +1143,8 @@ class Life(Toy):
                 continue
             if d and frost and f["k"] not in ("elk", *SOULS) and f.get("warm") != s["due"]:
                 f["cold"] = 1                  # nobody moves in a frost but the elk
+            elif f["at"] in s["dark"] and f["pose"] not in ("perch", "walk") and w.dash(f, min((c for c in s["floor"] if c not in s["dark"]), key=lambda c: (w.gap(c, f["at"]), c), default=f["at"]), 1, 30):
+                pass                           # it came in after you, and has no business here
             elif not d and f["pose"] != "perch":
                 f.pop("cold", None)
                 trod(w, f)
@@ -1168,6 +1179,10 @@ class Life(Toy):
             if (who := PEOPLE.get(f["k"])) and who.danger(w, f, foes):
                 continue
             if f["k"] in NERVE and NERVE[f["k"]](w, f, foes):
+                continue
+            if not pressed(w, f, foes):        # none of its business: it goes on with what it was at
+                if f["k"] not in PEOPLE or not any(w.gap(c, f["at"]) <= FAR for c in (*g.marks, *((a.x, a.y) for a in foes))):
+                    GO[f["k"]](w, f)
                 continue
             f["pose"] = "" if f["pose"] in ("sleep", "sit", "eat", "peck", "fish", "beg", "bow") else f["pose"]
             w.clear(f, 1 if f["k"] in SLOW and not (who and who.steps > 1) or f.get("hurt") else 2, foes)

@@ -20,7 +20,7 @@ def burns(w, c, *elements) -> bool:
 
 
 def nearest(w, f, tiles, r=HEAR):
-    return min((c for c in tiles if w.gap(c, f["at"]) <= r and c in w.s["floor"] and c not in w.s["dark"] and c != w.me), key=lambda c: (w.gap(c, f["at"]), c), default=None)
+    return min((c for c in tiles if w.gap(c, f["at"]) <= r and c in w.s["floor"] and c not in w.shut and c != w.me), key=lambda c: (w.gap(c, f["at"]), c), default=None)
 
 
 def pressed(w, f, foes) -> bool:

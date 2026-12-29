@@ -154,3 +154,21 @@ def test_none_of_them_hurts_you_moves_you_or_shuts_you_in(scene, k):  # noqa: F8
         turn(g)
         assert g.fair() and was == (g.player.hp, g.player.x, g.player.y)
         assert all(o["at"] in LIFE.at(g)["floor"] for o in LIFE.at(g)["folk"])
+
+
+def test_the_bold_ones_follow_you_into_a_held_room_and_come_out_again(scene):  # noqa: F811
+    g, w, _ = scene()
+    f, s, me = beast(g, w, "moth", (4, 0), far=(0, 0)), LIFE.at(g), w.me
+    room = {(me[0] + i, me[1] + j) for i in range(-2, 3) for j in range(-2, 3)}
+    g.holders["x"] = N(x=me[0], y=me[1])
+    g._room = lambda n: room
+    alight(g, (me[0] + 1, me[1]))
+    turn(g)
+    turn(g)
+    assert f["at"] in room
+    g.marks.clear()
+    for _ in range(8):
+        turn(g)
+        if f["pose"] == "perch":
+            break
+    assert f["pose"] == "perch" or f["at"] not in room
