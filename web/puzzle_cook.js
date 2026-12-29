@@ -1,5 +1,5 @@
 "use strict";
-// The shut mouth: a box with a paper mouth, and the soup it wants on a card over it, so many bowls and so many hearts in each. What the pot is worth now is filled in, what is missing is a hole, and what is too much hangs over in red. The rule is in web/puzzles/cook.py
+// The shut mouth: a box with a paper mouth, and the soup it wants on a card over it, so many bowls and so many hearts in each. What the pot is worth now is filled in, what is missing is a hole, and what is too much hangs over in red; in the corner the turns it still cooks. The rule is in web/puzzles/cook.py
 {
 const INK = Object.fromEntries(Object.entries({ p: "#fbeec8", P: "#d9c294", q: "#a07c58", Q: "#6b4c3a", r: "#e8714e", R: "#a93a34", d: "#5c1c26", w: "#fff7e0", y: "#ffd27a", s: "#2c2230", b: "#7fb2de", g: "#77ad4a" }).map(([k, v]) => [k, rgb(v)]));
 const CUT = {
@@ -18,12 +18,12 @@ const row = (have, want, on, off, step, x, y, z) => { const n = Math.max(want, h
   spr(i < have ? on : off, X, y, { m: 6, z: z + (too && !calm ? Math.sin(time * 9 + i) * .8 : 0), c: too ? [1.5, .38, .34] : undefined, k: i < have ? 1.1 : .8 }); } };
 MORE.puzzles.cook = { draw(o, light) {
   if (o.done) return;
-  const [x, y] = px2(o.box), [X, Y] = px2(o.pot), smells = o.stage === "serve", near = o.now[0] === o.want[0] && o.now[1] === o.want[1];
+  const [x, y] = px2(o.box), smells = o.stage === "serve", near = o.now[0] === o.want[0] && o.now[1] === o.want[1];
   spr("pkmouth" + (smells || o.stage === "cook" && !calm && (time * 3 & 3) === 0 ? 1 : 0), x, y + 12.6, { z: 2, w: 22, h: 14, m: 6 });
-  spr("pkcard", x, y + 16.2, { m: 6, z: 34, k: o.here ? 1 : .6 });
-  row(o.now[0], o.want[0], "pkbowl", "pkhole", 12, x, y + 16.4, 50);
-  row(o.now[1], o.want[1], "pkheart", "pkgap", 10, x, y + 16.6, 38);
+  spr("pkcard", x, y + 16.6, { m: 6, z: 34, k: o.here ? 1 : .6 });
+  row(o.now[0], o.want[0], "pkbowl", "pkhole", 12, x, y + 16.7, 50);
+  row(o.now[1], o.want[1], "pkheart", "pkgap", 10, x, y + 16.8, 38);
   if (near) light(x, y + 6, 40, 70, [1, .8, .45], .7);
-  if (o.left) tagline(String(o.left), X, Y + 17, 48, [1.2, .95, .55]);
+  if (o.left) tagline(String(o.left), x + 27, y + 16.9, 37, o.left < 3 ? [1.4, .5, .4] : [1.2, .95, .55]);      // the turns it still cooks
 }, tip(o, cx, cy) { if (!o.done && !o.here && o.pot[0] === cx && o.pot[1] === cy) return ["Where the pot goes", "The cook is not at it now. The cord calls him back."]; } };
 }
