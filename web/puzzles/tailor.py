@@ -135,6 +135,21 @@ class Seam(Puzzle):
     def settled(self, g, o):
         o["at"] = self.where(g, o)
         o["others"] = sorted(g.loads.keys() - set(o["at"]))
+        self.spoken(g, o, {c for c in o["at"] if c in o["tiles"]})
+
+    @staticmethod
+    def spoken(g, o, now):
+        """What lies here is the tailor's work: the neighbours walk round it and carry none of it off, as with what lies in a sealed court. It is fair game again
+        as soon as it lies anywhere else. Whoever is after you, a blast, and you yourself ask nobody."""
+        was, life = set(o.get("kept", ())), g.level.toys["life"]
+        if now != was:
+            life["floor"] |= was
+            life["floor"] -= now
+            life["maps"].clear()                                 # how far it is to anywhere goes by this
+            o["kept"] = sorted(now)
+
+    def solved(self, g, o):
+        self.spoken(g, o, set())
 
     def moved(self, g, o):
         return not any(t in g.marks for t in o["tiles"]) and (self.where(g, o) != [c for c, _ in o["laid"]] or self.poor(g))
@@ -158,6 +173,7 @@ class Seam(Puzzle):
                     g._slide(t, min(room, key=lambda n: (gap(n, t), n)))
             self.put(g, c, e)
         o["others"], o["hit"] = sorted(g.loads.keys() - set(o["at"])), [-1] * len(o["gongs"])
+        self.spoken(g, o, set(o["at"]))
         if self.poor(g):                                         # something to throw
             g.system("salvage").inventory(g).add({"scrap": 1})
 

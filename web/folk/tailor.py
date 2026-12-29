@@ -134,7 +134,8 @@ class Tailor(Person):
             if g.turn % 3:
                 return False
             walk, far = [c for c in w.field(f["at"]) if c != w.me and w.gap(c, w.me) <= REACH - 2], lambda c: w.gap(c, f["at"])
-            things = {c: e for c, e in loads.items() if c in walk and far(c) <= REACH}
+            near = {*walk, *((c[0] + i, c[1] + j) for c in walk for i, j in ORTH)}      # what he can stand beside, if not on it
+            things = {c: e for c, e in loads.items() if c in near and c != w.me and w.gap(c, w.me) <= REACH - 2 and far(c) <= REACH}
             inside = w.s["dark"] | {*g.steps, *g._gates}
             doors = [c for c in walk if far(c) <= REACH and any((c[0] + i, c[1] + j) in inside for i, j in ORTH)]
             two = self.pick(w.gap, f["at"], things, seams, doors, f.get("no"))
