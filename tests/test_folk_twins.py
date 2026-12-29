@@ -87,6 +87,14 @@ def test_the_second_wound_takes_one_and_the_other_brings_things_to_where_it_was(
     assert not two(g) and g.folk_gone == ["twins"]
 
 
+def test_who_fell_elsewhere_is_not_here_either(scene):  # noqa: F811
+    g, w, (f,) = scene(("twins", 2, 0))
+    US.part(w, f, "red", None, 9)
+    g.twins_lone = "blue"
+    turn(g)
+    assert [o["half"] for o in two(g)] == ["blue"]
+
+
 def test_one_goes_to_the_horn_player_with_a_present_and_the_other_stays_away(scene):  # noqa: F811
     g, w, (f, horn) = scene(("twins", -3, 0), ("horn", 4, 0))
     PEOPLE["horn"].live = lambda w, f: True

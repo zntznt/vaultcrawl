@@ -58,12 +58,16 @@ class Twins(Person):
         g, m = w.g, mind(w.g, "twins")
         if f.get("gone"):
             return True
-        if o := self.other(w, f):
+        o, lone = self.other(w, f), g.__dict__.get("twins_lone")
+        if o and lone:                                           # it happened in another world, while they stood apart in this one
+            (o if (f.get("half") or "red") == lone else f)["gone"] = 1
+            return True
+        if o:
             return self.apart(w, f, o)
         f.pop("half", None)
         if "e" not in f:                                         # nobody has pockets like that for nothing
             f["e"] = self.rummage(w, f)
-        if lone := g.__dict__.get("twins_lone"):
+        if lone:
             return self.alone(w, f, lone)
         d = w.gap(f["at"], w.me)
         self.missed(w, f, d)
@@ -212,8 +216,6 @@ class Twins(Person):
                     w.news("helped", "twins", call, me)
                     f["e"] = None
                     f["till"] = g.turn + 3
-                elif g.turn % 4 == 0:
-                    w.did(f, "stays")
             return True
         if w.gap(me, o["at"]) <= 1 and g.turn >= o.get("till", 0):
             red, blue = (f, o) if half == "red" else (o, f)
@@ -364,7 +366,7 @@ class Twins(Person):
                     feel(g, 0, -1)
                 return [(9, f"Have the two pull apart the mark you stand on: {where}. The blue one likes you less for it", go)]
             return []
-        if e is None or f.get("want") and f["want"][0] == "crystal" and f["want"][1] == e:
+        if e is None or f["pose"] or f.get("want") and f["want"][0] == "crystal" and f["want"][1] == e:
             return []
         who, name = side(e), f"crystal of {ELEMENTS[e]}"
         if f.get("e") is None:
@@ -399,6 +401,8 @@ class Twins(Person):
             else:
                 they = "Looks for the other one."
             return f"The {half}-haired one, in half a coat. {they}{have}"
+        if f["pose"]:
+            return ""
         now = f"They look for something to lay beside their crystal of {ELEMENTS[e]}." if e is not None else "They look at what they have laid together." if f.get("rest") and f.get("pairs") else f"The {f.get('chose', 'red')} one chooses the way." if f.get("goal") else "They look for two crystals that go together."
         split = "The red one likes you, the blue one does not." if m["red"] > 0 > m["blue"] else ""
         return f"{now} {split}".strip()
