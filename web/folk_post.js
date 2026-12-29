@@ -10,9 +10,9 @@
 
   MORE.folk.post = (d, x, y, light, o) => { if (!atlas.S.poletter0) return;
     const bob = calm ? 0 : Math.sin(time * 2.2 + o.seed * 9) * 1.5, side = o.face;
-    if (d.e) { spr("o_hand" + d.e, x + 13 * side, y + 2, { z: 13 }); spr({ w: 1, h: 13 }, x + 13 * side, y + 2.3, { m: 3, z: 12, c: TWINE, k: 1.2 }); glimmer(light, x + 13 * side, y, EL[d.e]); }      // tied with a string
-    else if (d.has) spr("poparcel", x + 12 * side, y + 2, { z: 13, flip: side });
-    if (d.tale) spr("poletter" + (d.tale - 1), x - 8 * side, y + 3, { z: 52 + bob, w: 16, h: 12, flip: side });      // he has something to tell about you, and of which sort
+    if (d.e) { spr("o_hand" + d.e, x + 14 * side, y + 2, { z: 11 }); spr({ w: 1, h: 13 }, x + 14 * side, y + 2.3, { m: 3, z: 10, c: TWINE, k: 1.2 }); glimmer(light, x + 14 * side, y, EL[d.e]); }      // tied with a string
+    else if (d.has) spr("poparcel", x + 14 * side, y + 2, { z: 9, flip: side });
+    if (d.tale) spr("poletter" + (d.tale - 1), x - 8 * side, y + 3, { z: 41 + bob, w: 16, h: 12, flip: side });      // he has something to tell about you, and of which sort
     // what he hands over goes there through the air
     if (d.sent && o.act === "post") { const k = (time - o.at) / .55; if (k >= 0 && k < 1 && !calm) { const a = px2(d.sent), dx = nigh(a[0] - x, LX), dy = nigh(a[1] - y, LY); spr("poletter0", x + dx * k, y + dy * k + 2, { z: 18 * (1 - k) + Math.sin(k * 3.1416) * 26, flip: k * 6 & 1 ? 1 : -1 }); } }
   };
