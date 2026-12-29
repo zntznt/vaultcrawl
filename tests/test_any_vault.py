@@ -171,6 +171,7 @@ def test_nothing_you_are_keeps_one_beside_you_asleep_and_eyeless_sees_everything
 
 def test_every_creature_can_attack_from_every_side(tmp_path, monkeypatch):
     """No attack is so wide that the game never lets it happen."""
+    from web.heavy.gloam import HELD
     _, g, _ = _worlds(tmp_path, monkeypatch, "hub")
     g._go("land:" + next(r["id"] for r in g.lands.values() if not r["still"]))
     g.system("structures").crystals.clear()        # what each does with its own hands
@@ -181,7 +182,8 @@ def test_every_creature_can_attack_from_every_side(tmp_path, monkeypatch):
         _stand(g, (foe.x, foe.y), CROSS)
         foe.awake = True
         g._act(foe)
-        assert foe.wind and g.fair(), foe.score
+        runs = {c: m for c, m in g.marks.items() if m[2] != HELD}      # an Unlit keeper's marks wait for you to step on them: no attack that is under way, and nothing that shuts you in
+        assert runs and g.fair(runs) and (foe.wind or getattr(foe, "burden", "") == "gloam"), foe.score
 
 
 def test_somebody_watches_and_is_never_there(tmp_path, monkeypatch):
