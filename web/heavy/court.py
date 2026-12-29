@@ -217,7 +217,12 @@ class Court(Burden):
         return "Nobody beside it now: a hit counts." + (f" The next is {min(off)} step{'s' * (min(off) > 1)} off." if off else " They are not with it here." if not at.get("mat")
                                                         else "" if a.court and spot(g.player) != at["mat"] else " You stand in its door, and nobody gets in." if a.court else " None is left, and none will come.")
 
+    def outside(self, g, a):
+        c, room = g.level.toys["heavy"]["doors"][a.source], set(g._room(a.source))
+        to = min([p for p, t in g.steps.items() if t in room] or room, key=lambda r: (self._far(g, c, r), r))
+        return dict(to=[(d > 0) - (d < 0) for d in g.off(c, to)])
+
     def shows(self, g, a):
         from web.relight import tag
         mat = self.at(g, a).get("mat")
-        return dict(by=[tag(o) for o in self.beside(g, a) if o.hp > 0], own=[tag(o) for o in a.court], mat=[*mat] if mat else None)
+        return dict(by=[tag(o) for o in self.beside(g, a) if o.hp > 0], own=[tag(o) for o in a.court], keeps=[tag(o) for o in a.court if self._keeps(g, a, o)], mat=[*mat] if mat else None)
