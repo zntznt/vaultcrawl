@@ -91,7 +91,7 @@ def test_a_burden_is_named_with_or_without_a_tie(two):
     x, y = g._title(a.source), g._title(b.source)
     assert fell(g, a, b)[0] == [f"{x} gave Momentum twice, since a Rooted keeper held it.",
                                 f"{y} copied Momentum three times, since a Rooted keeper held it and {x} was lit first."]
-    assert [f["n"] for f in g.fx if f["t"] == "relit"] == [2, 3]
+    assert [f["n"] for f in g.fx if f["t"] == "relit"] == [2, 3]      # one more for the tie, not double: the card says "power +1"
 
 
 def test_a_heart_gives_twice_and_says_so(play):  # noqa: F811
