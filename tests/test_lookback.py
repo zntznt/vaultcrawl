@@ -38,7 +38,7 @@ def test_a_mark_is_told_with_its_owner_its_elements_and_the_life_there_was(scene
     g.lain = dict(g.marks)
     assert "end" not in last(s, "examine") and g.alive
     st = last(s, "move", "h")
-    assert not st["alive"] and st["end"] == dict(life=4, did="You went left.", came=["A mark went off under you: fire, for 6. The Golem of Rust had laid it."])
+    assert not st["alive"] and st["end"] == dict(life=4, did="You went left.", came=["A mark went off under you: fire, for 6. The Golem had laid it."])
     assert last(s, "wait")["end"] == st["end"]      # whatever you press after it
 
 
@@ -61,7 +61,7 @@ def test_a_blow_is_told_as_a_blow_and_what_you_struck_first(scene, monkeypatch):
     monkeypatch.setattr(g, "_others_act", lambda: g.attack(a, p))
     s.reply({})
     end = last(s, "move", "l")["end"]
-    assert end["did"].startswith("You struck the Golem of Rust for ") and end["came"] == [f"The Golem of Rust hit you for {p.max_hp // 3}."]
+    assert end["did"].startswith("You struck the Golem for ") and end["came"] == [f"The Golem hit you for {p.max_hp // 3}."]
 
 
 def test_one_key_that_walks_a_long_way_is_told_by_its_last_step(scene):
@@ -77,7 +77,7 @@ def test_one_key_that_walks_a_long_way_is_told_by_its_last_step(scene):
     was, st = st, last(s, "goto", goal)
     assert st["end"]["did"] == "You went left, one step of a walk." and st["end"]["life"] == was["me"]["hp"]
     assert not any("Golem" in m for m, _ in st["log"] if "strikes you down" not in m)      # the page hides the wound while you walk; the end does not
-    assert st["end"]["came"] == ["A mark went off under you: fire, for 6. The Golem of Rust had laid it."]
+    assert st["end"]["came"] == ["A mark went off under you: fire, for 6. The Golem had laid it."]
 
 
 def test_what_was_offered_is_told_in_the_words_it_was_offered_in(scene):

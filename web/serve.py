@@ -705,7 +705,7 @@ class Session:
             self.talk = self.parley = None
         fn = self.converse if self.talk is not None else getattr(self, "do_" + do, None)
         hp, at, said = {tag(a): a.hp for a in [g.player, *g.actors]}, (g.player.x, g.player.y), len(g.messages)
-        who, land = {tag(a): a.name for a in g.actors}, g._realm
+        who, land = {tag(a): a.name.split(" of ")[0] for a in g.actors}, g._realm
         out = (fn(arg) if fn else None) or {}
         # wounds nobody struck: fire, thorns, bad air. Report what the blows do not explain.
         struck = {}
@@ -749,10 +749,11 @@ class Session:
         g, me, out = self.game, tag(self.game.player), []
         for f in g.fx:
             if f["t"] == "hit" and f["b"] == me:
+                by = f["by"].split(" of ")[0]
                 of = " and ".join(e for i, e in enumerate(ELEMENTS) if f["what"] >> i & 1)
-                out.append({"blow": f"{f['by']} hit you for {f['n']}.", "throw": f"{f['by']} threw you out, for {f['n']}.",
+                out.append({"blow": f"{by} hit you for {f['n']}.", "throw": f"{by} threw you out, for {f['n']}.",
                             "own": f"A blast of your own went off under you: {of}, for {f['n']}."}.get(
-                    f["how"], f"A mark went off under you: {of}, for {f['n']}." + (f" {f['by']} had laid it." if f["by"] else "")))
+                    f["how"], f"A mark went off under you: {of}, for {f['n']}." + (f" {by} had laid it." if by else "")))
             elif f["t"] == "hurt" and f["b"] == me:
                 out.append(" ".join([*(m for m in said if BITES.match(m)), f"That took {f['n']}."]))
             elif f["t"] == "boon" and f["what"] == "rack":
