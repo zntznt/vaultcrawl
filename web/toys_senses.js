@@ -5,7 +5,8 @@
 // has not, with a thread to whoever it belongs to. Who has given you up carries it lying down.
 const INK = Object.fromEntries(Object.entries({ o: "#ffffff", O: "#c9c9c9", q: "#8d8d8d", p: "#efe4c4", P: "#b9a67e", k: "#180f26" }).map(([k, v]) => [k, rgb(v)]));
 const DRAWN = {
-  stand: ["..kkkkk..", ".kooOOqk.", "kooOOOqqk", "koOOOOqqk", ".kOOOqqk.", "..kkkkk..", "...kpk...", "...kpk...", "...kpk...", "...kPk...", "....k...."],
+  stand: ["....kkkkk....", "..kkoooOOkk..", ".koooOOOOOqk.", ".kooOOOOOqqk.", "koooOOOOOOqqk", "kooOOOOOOqqqk", "kOOOOOOOOqqqk", ".kOOOOOOqqqk.", ".kqOOOOqqqqk.", "..kkqqqqqkk..", "....kkkkk....", ".....kpk.....", ".....kpk.....", ".....kpk.....", ".....kpk.....", ".....kPk.....", ".....kPk.....", "......k......"],
+  small: ["..kkkkk..", ".kooOOqk.", "kooOOOqqk", "koOOOOqqk", ".kOOOqqk.", "..kkkkk..", "...kpk...", "...kpk...", "...kpk...", "...kPk...", "....k...."],
   lie: ["..kkk......", ".kooOk.....", "kooOOkkkkk.", "koOOOkpppPk", ".kOqkkkkkk.", "..kkk......"],
   crack: ["k...k..k...", ".k..kk.k.k.", "..kpppk.k..", "kkpPppPkk..", "..kpPppk..k", ".kkppPpkkk.", "..kkppk....", ".k..k..k...", "k...k...k.."],
 };
@@ -20,15 +21,15 @@ function reach1([x, y, n]) { const k = [x, y, n, st.realm].join(); if (k === kep
   for (let i = 0; i < n && edge1.length; i++) { const out = []; for (const [a, b] of edge1) for (let j = -1; j < 2; j++) for (let h = -1; h < 2; h++) { const c = near(a + h, 1, LX), d = near(b + j, 1, LY), q = d * CW + c; if (far.has(q) || rock(c, d)) continue; far.add(q); out.push([c, d]); } edge1 = out; }
   return ring = edge1.filter(c => there(...c)); }
 function noise(o) { const [x, y] = px2(o), beat = calm ? .5 : time * .9 % 1; spr("sncrack", x, y + 8, { m: 6, z: 2 });
-  reach1(o).forEach(([cx, cy], i) => { const [X, Y] = px2([cx, cy]), k = calm ? 1.2 : .8 + .6 * Math.max(0, Math.sin(time * 4 - i * .4)), wide = Math.abs(nigh(X - x, LX)) < Math.abs(nigh(Y - y, LY)); spr(wide ? { w: 14, h: 3 } : { w: 3, h: 14 }, X, Y + (wide ? 4 : 10), { m: 3, z: 1, c: PAPER, k }); });
+  reach1(o).forEach(([cx, cy], i) => { const [X, Y] = px2([cx, cy]), k = calm ? 1.2 : .8 + .6 * Math.max(0, Math.sin(time * 4 - i * .4)), wide = Math.abs(nigh(X - x, LX)) < Math.abs(nigh(Y - y, LY)); spr(wide ? { w: 24, h: 4 } : { w: 4, h: 24 }, X, Y + (wide ? 5 : 15), { m: 6, z: 1, c: PAPER, k: k * 1.5 }); });
   if (!calm) for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, r = beat * o[2] * T * 1.6; spr("dot", x + Math.cos(a) * r, y + 4 + Math.sin(a) * r * .8, { m: 3, z: 1, c: PAPER, k: 1.1 * (1 - beat) }); } }
 const lure = () => { const all = aiming?.brew?.filter(w => w[0] === "lure"); if (!all?.length) return null; const [cx, cy] = mouse.on ? cellAt(...toWorld()) : [], w = all.find(w => w[1] === cx && w[2] === cy) || all[0]; return [w[1], w[2], 15]; };
 
 MORE.toys.senses = d => { if (!st.alive) return; const o = hark || lure(); if (o) noise(o);
   let n = 0; for (const w of who) { if (!w.foe || !w.mind || w.asleep) continue; const [x, y] = at(w), c = tint(w);
-    if (w.mind.mood === "after") { const [X, Y] = at(me); spr("snstand", X - 13 + n++ * 9, Y + 9, { m: 6, c }); }
-    if (w.mind.mood === "lost") spr("snlie", x + 12, y + 9, { m: 6, c: GREY });
-    if (w.mind.mood === "looking") tagline("?" + (w.mind.left < 4 ? w.mind.left : ""), x, y, 50, PAPER); }
+    if (w.mind.mood === "after") { if (w.small) continue; const [X, Y] = at(me); spr("snsmall", X - 13 + n++ * 9, Y + 11, { m: 6, c }); }
+    if (w.mind.mood === "lost") spr("snlie", x + 14, y + 22, { m: 6, z: 10, c: GREY });
+    if (w.mind.mood === "looking") { spr("fttag20", x, y + 24, { m: 6, z: 76, k: .4 }); tagline("?" + (w.mind.left < 4 ? w.mind.left : ""), x, y + 25, 80, PAPER); } }
   for (const [id, cx, cy] of d.pins) { const w = find(id), [x, y] = px2([cx, cy]), c = tint(w), bob = calm ? 0 : Math.max(0, Math.sin(time * 5 + id)) * 2; brackets(x, y, c, .9); spr({ w: 9, h: 4 }, x, y + 7, { m: 4 }); spr("snstand", x, y + 7, { m: 6, z: bob, c });
     if (!w) continue; const [X, Y] = at(w), dx = nigh(X - x, LX), dy = nigh(Y - y, LY), l = Math.hypot(dx, dy), many = l / 9 | 0; for (let i = 2; i < many - 1; i++) spr(Math.abs(dx) > Math.abs(dy) ? { w: 5, h: 2 } : { w: 2, h: 5 }, x + dx * i / many, y + 5 + dy * i / many, { m: 3, z: 1, c, k: 1.1 }); } };
 

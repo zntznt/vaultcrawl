@@ -33,9 +33,8 @@ FRESH = 11                            # how strong your trail is where you stood
 LOUD = {"burst": ("at", 8), "rig": ("at", 7), "bell": ("at", 10), "build": ("at", 4), "throw": ("to", 5), "shove": ("to", 4), "fly": ("into", 5)}
 BLOW, BLAST = 4, 6                    # a blow of yours, and marks going off
 FOOTSTEP = 3                          # what the engine says of every step. Here it depends on how you walk
-GOES = {"sight": "It goes by its eyes, {n} squares off. Steam, walls and machines hide you", "hear": "It is blind, and hears you step {n} squares off, and {m} when you run. Keep still and it hears nothing",
-        "smell": "It goes by its nose: your trail, up to {n} turns old. Wet ground holds none", "life": "It feels life, {n} squares off and through walls. Hiding does nothing, distance does",
-        "mind": "It feels thought, {n} squares off and through walls. Hiding does nothing, distance does"}
+GOES = {"sight": "Goes by its eyes, {n} squares. Steam and walls hide you", "hear": "Blind: hears a step at {n} squares, a run at {m}, and nothing when you stand still",
+        "smell": "Goes by its nose: your trail up to {n} turns old, none on wet ground", "life": "Feels life at {n} squares, through walls and steam", "mind": "Feels thought at {n} squares, through walls and steam"}
 HAS = {"sight": "It sees you", "hear": "It hears you", "smell": "It smells you", "life": "It feels you", "mind": "It feels you think", "touch": "You are beside it"}
 
 
@@ -135,8 +134,10 @@ class Senses(Toy):
         fresh = [(x, y, v) for x, y, v, left in field.sounds if left > 1] if field else []
         out += [((x, y), v, None) for x, y, v in fresh if v != FOOTSTEP]
         at["had"] = len(fresh)
+        theirs = False                             # what an attack of theirs has sent flying is part of the attack
         for f in g.fx[at["n"]:] if at.get("fx") is g.fx else g.fx:
-            if f["t"] in LOUD:
+            theirs |= f["t"] == "boom" and not g.cause
+            if f["t"] in LOUD and not (theirs and f["t"] == "fly"):
                 at_, loud = LOUD[f["t"]]
                 out.append((tuple(f[at_]), loud, f.get("by")))
             elif f["t"] == "hit" and f["a"] and f["a"] == getattr(g.player, "_tag", 0):
@@ -191,7 +192,7 @@ class Senses(Toy):
                         heard[id(a)] = max(heard.get(id(a), (-1,)), (r - d, k, c, by == "you"))      # the loudest where it stands, and the last of these
         for a in them:
             self.think(g, a, was, heard.get(id(a)), part(a))
-        at.update(me=me, turn=g.turn, fx=g.fx, n=len(g.fx))
+        at.update(me=me, turn=g.turn, fx=g.fx, n=len(g.fx), views={})
 
     def think(self, g, a, was, noise, part):
         w = wits(a)
@@ -275,7 +276,33 @@ class Senses(Toy):
 
     # ---------------------------------------------------------------- what it does about it
     def aims(self, g, a):
-        return wits(a)["pin"] if self.minds(g, a) and a.awake else None
+        """Its pin. Asked beforehand, with you on a square where you do not stand yet, it is what it would believe if you ended this turn there."""
+        if not self.minds(g, a) or not a.awake:
+            return None
+        w, at, me = wits(a), self.at(g), (g.player.x, g.player.y)
+        was = at.get("me", me)
+        if me == was or me[0] < 0 or w["lost"] or w["blank"]:
+            return w["pin"]
+        loud = ears(a, min(RUN, g.run + 1))
+        if self.would(g, a) or loud and self.far(g, spot(a), me) <= loud and spot(a) in self.carry(g, me, loud):
+            return None
+        return w["pin"] or was
+
+    def would(self, g, a) -> str:
+        """`senses`, with you where you are only thought to stand."""
+        me, views = (g.player.x, g.player.y), self.at(g).setdefault("views", {})
+        if me not in views:
+            know = g.system("knowledge")
+            views[me] = know._visible(g, *me, know._sight(g))
+        eyes, g._eyes = g._eyes, views[me]
+        try:
+            return self.senses(g, a)
+        finally:
+            g._eyes = eyes
+
+    def sure(self, g, a) -> bool:
+        """Will it have you if you end this turn here, whatever else makes a noise? Of nobody else is it said what it will do."""
+        return not self.minds(g, a) or g.player.x >= 0 and bool(self.would(g, a))
 
     def empty(self, g, a, c) -> bool:
         """Can it tell from here that nobody is on this square? What it would sense if you were."""
@@ -306,7 +333,7 @@ class Senses(Toy):
         for a in g.actors:
             if self.minds(g, a) and spot(a) in g._eyes:
                 part = 1 if a.awake and not wits(a)["lost"] else 2 if a.awake or not busy else 4
-                if far.get(spot(a), 99) <= ears(a, loud, part) and not (a.awake and self.senses(g, a, part)) and not wits(a)["blank"]:
+                if 0 < far.get(spot(a), 99) <= ears(a, loud, part) and not (a.awake and self.senses(g, a, part)) and not wits(a)["blank"]:
                     (comes if a.awake else wakes).append(a)
         return wakes, comes
 

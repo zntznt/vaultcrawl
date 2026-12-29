@@ -190,7 +190,7 @@ class Brews(Toy):
             return f"{short(who[0])}{f' and {len(who) - 1} more go' if len(who) > 1 else ' goes'} for it, not you"
         if kind == "lure":
             who = w["who"]
-            return f"a crack, heard {CRACK} steps off. {short(who[0])}{f' and {len(who) - 1} more go' if len(who) > 1 else ' goes'} there"
+            return f"a crack, heard {CRACK} steps off. {short(who[0])[0].upper()}{short(who[0])[1:]}{f' and {len(who) - 1} more go' if len(who) > 1 else ' goes'} there"
         if kind == "mask":
             return f"no trail for {MASKS} turns" + (f". {short(w['who'][0])} loses yours" if w["who"] else "")
         if kind == "dust":
