@@ -7,6 +7,8 @@ const MAT = ["..p.p.p.p.p.p.p.p.p.p.p.p..", ".ppppppppppppppppppppppppp.", "ppoL
 MORE.sprites.push(make => { for (const [n, L, r] of [["gfmat", "#c9b48a", "#a5342f"], ["gfbare", "#6d6878", "#4a4558"]]) make(n, 27, MAT.length, g => MAT.forEach((row, y) => [...row].forEach((c, x) => c !== "." && g.p(x, y, rgb({ p: n === "gfmat" ? "#f6ebc8" : "#8d8799", L, r, o: "#1a1016" }[c]), .08)))); });
 const all = () => st.toys.way_gift?.list || [], of = n => all().find(o => o.note === n), SEWN = [1.05, .95, .72], MISS = [1.3, .62, .3];
 MORE.keeps = q => !!of(q.note)?.full;
+// on its keeper, too
+MORE.about = (was => w => { const o = w.asleep && all().find(o => o.id === w.id); return (was?.(w) || "") + (!o ? "" : o.full ? `. While it does not know you are there you can lift ${o.name}` : ". You have robbed it: it is a step harder"); })(MORE.about);
 const sew = (cells, k) => { const own = new Set(cells.map(c => c.join())); for (const [cx, cy] of cells) { const [x, y] = px2([cx, cy]);
   for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (own.has([cx + i, cy + j].join()) || rock(cx + i, cy + j)) continue; for (const s of [-10, 0, 10]) spr(i ? { w: 2, h: 5 } : { w: 5, h: 2 }, x + i * 15 + (i ? 0 : s), y + j * 15 + (i ? s : 0) + 2, { m: 3, z: 1, c: SEWN, k }); } } };
 MORE.toys.way_gift = (d, light) => { if (!st.alive) return;
@@ -26,6 +28,6 @@ MORE.tips.unshift((cx, cy) => { const o = all().find(o => o.at[0] === cx && (o.a
 const d1 = () => st.toys.way_gift;
 // at the door, once you know who lives there: what its room asks of a quiet hand
 MORE.tips.unshift((cx, cy) => { const s = (st.toys.signs || []).find(s => s.at[0] === cx && s.at[1] === cy), kind = s?.sure && (d1()?.kinds || {})[s.kind]; return kind ? [s.name, `${s.says} What stands in there can be lifted without a fight. ${HOW[kind][0]}`] : null; });
-LESSONS.splice(LESSONS.findIndex(l => l[0] === "mix"), 0, ["gift", s => s.toys.way_gift?.near, "It is still in there", "The thing in this dark room has its colours, so its power is in it. The thread shows where the sleeper would notice you. Go round it, stand beside the thing and press E: the power is yours, once. The room stays dark, and its keeper comes looking."]);
-MORE.help.push(() => ["E", "Lift a power", "A thing that has its colours in a dark room still has its power. Beside it, while its keeper sleeps or has lost you, you can lift it: only the power, only once. The room stays dark and burns no lamp, and a few turns later its keeper goes to that square to look for you. Felled later, the room gives everything but what you took."]);
+LESSONS.splice(LESSONS.findIndex(l => l[0] === "mix"), 0, ["gift", s => s.toys.way_gift?.near, "It is still in there", "The thing in this dark room has its colours, so its power is in it. The thread shows where the sleeper would notice you. Go round it, stand beside the thing and press E: the power is yours, once. The room stays dark, and its keeper comes looking, harder than before."]);
+MORE.help.push(() => ["E", "Lift a power", "A thing that has its colours in a dark room still has its power. Beside it, while its keeper sleeps or has lost you, you can lift it: only the power, only once. The room stays dark and burns no lamp, and a few turns later its keeper goes to that square to look for you, and is a step harder from then on. Felled later, the room gives everything but what you took."]);
 }
