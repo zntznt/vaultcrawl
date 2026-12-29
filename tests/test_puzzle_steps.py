@@ -48,7 +48,9 @@ def test_it_can_be_done_as_laid_and_not_at_the_first_try(laid):
     assert turns <= WANT[o["hard"]][3] and o["stand"] not in m.leads(o["start"])
     for i, y in enumerate(way):
         assert not o["done"], i
+        paw = D.shows(g, o)["foot"]
         go(g, o, y)
+        assert not paw or tuple(paw[0]) == o["at"]    # the paw said so, wherever you stood
     assert o["done"] and o["at"] == o["stand"]
 
 

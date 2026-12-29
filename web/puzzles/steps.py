@@ -17,6 +17,7 @@ from web.puzzles import Puzzle
 KEY, WAY = "puzzle:steps", {}                          # WAY: which way each blow sends it, by where it was aimed: asked once
 FIRST = {1: "wall", 2: "sweep", 3: "wall"}            # the blow before the line, which is always the last
 WANT = {1: (2, {"back"}, 0, 12), 2: (3, {"cut"}, 3, 18), 3: (3, {"cut", "back"}, 4, 20)}      # how many attacks it takes, what it cannot be done without, how many screens, the most turns
+NOWHERE = (-99, -99)
 gap = lambda a, b: max(abs(a[0] - b[0]), abs(a[1] - b[1]))
 add = lambda c, d, n=1: (c[0] + d[0] * n, c[1] + d[1] * n)
 
@@ -278,6 +279,8 @@ class Dance(Puzzle):
         return f"The wound-up figure has to come to rest on its ring, {far} from where it stands. If its paper touches you, it goes back to where it began."
 
     def shows(self, g, o):
-        w = self.step(g, o) if o["commit"] == 1 else None
+        me = (g.player.x, g.player.y)
+        with g.as_if([], NOWHERE if me in o["paper"] else me):      # nobody plans on your staying on its paper
+            w = self.step(g, o) if o["commit"] == 1 else None
         return dict(mat=[*o["tiles"][0], *o["tiles"][-1]], goal=[*o["goal"]] if o["goal"] else None, at=[*o["at"]], stand=[*o["stand"]], start=[*o["start"]], walls=[[*c] for c in o["walls"]], score=[o["first"], "lance"], paper=[[*c] for c in sorted(o["paper"])], due=o["commit"], open=o["open"],
                     torn=o["torn"], laid=o["blow"] if o["commit"] else "", foot=[[*w["to"]], [*w["at"]], w["stop"], [*w["way"]]] if w else None, stays=o["commit"] == 1 and not w)
