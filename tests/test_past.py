@@ -104,7 +104,7 @@ def shrine(s, kind):
     return g, sac
 
 
-@pytest.mark.parametrize("kind", ["sigil", "matter"])
+@pytest.mark.parametrize("kind", ["sigil", "matter", "effect"])
 def test_a_shrine_takes_what_it_says_and_gives_what_it_says(play, kind):  # noqa: F811
     s = play("world")
     g, sac = shrine(s, kind)
@@ -112,12 +112,16 @@ def test_a_shrine_takes_what_it_says_and_gives_what_it_says(play, kind):  # noqa
     sig, bag = g.system("sigils"), g.system("salvage").inventory(g)
     sig.slots[:] = [dict(ability="Phase", base="Phase", durability=3, note="x", role="hub")]
     bag.add({"scrap": 5})
-    was = g.might()
+    g.system("effects").collected.update(small="a", drift="b")
+    was, saw = g.might(), g.system("knowledge")._sight(g)
     menu = s.reply({"do": "act"})["menu"]
-    assert len(menu["options"]) == 2 and menu["title"] == "Renunciation Shrine"
+    assert len(menu["options"]) == 1 and menu["title"] == "Renunciation Shrine"
+    assert sac.shrines and s.reply({"do": "act"})["menu"] == menu     # you left it be, and it is still there
+    assert kind != "effect" or "Umbrella" in menu["options"][0]
     s.reply({"do": "act", "arg": 0})
     assert not sac.shrines and g._pending_sacrifice is None
-    assert dict(sigil=not sig.slots and g.might() == was + 2, matter=not bag.total() and [o["base"] for o in sig.slots] == ["Phase", "Ward"])[kind]
+    assert dict(sigil=not sig.slots and g.might() == was + 2, effect=[*g.system("effects").collected] == ["small"] and g.system("knowledge")._sight(g) == saw + 4,
+                matter=not bag.total() and [o["base"] for o in sig.slots] == ["Phase", "Ward"])[kind]
 
 
 def test_nobody_is_asked_for_what_costs_nothing_and_the_shrine_waits(play):  # noqa: F811
@@ -169,3 +173,10 @@ def test_you_are_shown_to_a_grave_that_has_something_to_tell(play):  # noqa: F81
     s.reply({"do": "grave"})
     g.player.x, g.player.y = next(c for c in sorted(g._reach((x, y))) if max(abs(c[0] - x), abs(c[1] - y)) == 2)
     assert not (s.nearby() or ((), 0, ""))[2].startswith("Walk to the grave")
+
+
+def test_what_the_shrine_says_in_the_browser_is_what_it_does():
+    from runtime.sacrifice import SIGHT_PER_RENUNCIATION, SIGIL_ATK_GAIN, _OFFERINGS
+    from web.serve import GIVES
+    assert f"does {SIGIL_ATK_GAIN} more" in GIVES["sigil"] and f"see {SIGHT_PER_RENUNCIATION} squares" in GIVES["effect"]
+    assert GIVES.keys() == {k for _, k, _ in _OFFERINGS} - {"note", "rest"}

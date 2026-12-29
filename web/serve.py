@@ -34,6 +34,7 @@ from web.ground import disc
 from web.places import PLACES, RIGS
 from web.relight import ARTS, BOONS, BUILD, LAND, ROLE, Relit, boon_line, gap, tag
 from web.toys import TOYS
+from web.toys.beings import NAMES
 from web.toys.heavy import told, untold
 from web.worlds import HALL
 from web.worlds import plan as plan_worlds
@@ -66,6 +67,11 @@ def prose(md: str) -> str:
         text = text.replace(a, b)
     text = "".join(c for c in unicodedata.normalize("NFC", text) if c.isspace() or c.isascii() and c.isprintable() or unicodedata.category(c)[0] in "LMNP")      # any script, but no little pictures
     return re.sub(r"\s+", " ", text).strip()
+
+
+# what a shrine asks, and what your blow, your bag and your eyes have of it
+GIVES = {"sigil": "Give up the last sigil you took up. Your blow does 2 more", "matter": "Give up all your matter. You get a sigil of Ward",
+         "effect": "Give up {}. You see 4 squares further"}
 
 
 class Stage(Relit):
@@ -814,24 +820,18 @@ class Session:
         g = self.game
         if g.take() or not g.marks and any(t.act(g) for t in TOYS):
             return None
-        pending = getattr(g, "_pending_sacrifice", None)
-        if pending is None:
-            sac, me = g.system("sacrifice"), (g.player.x, g.player.y)
-            if me in sac.shrines and not sac.offers_for(g, sac.shrines[me]):      # it waits: come back with something
-                return g.log("The shrine takes a sigil, all your matter, or a way of being. You have none of these.")
+        sac, me = g.system("sacrifice"), (g.player.x, g.player.y)
+        if me not in sac.shrines:
             g.interact()
-            pending = getattr(g, "_pending_sacrifice", None)
-            if not pending:
-                return None
-            return self.ask("act", "Renunciation Shrine",
-                            [f"{o[0]}: {o[2]}" for o in pending] + ["Turn away, and let it crumble"],
-                            ["Give something up, or walk on."])
-        i = self.chosen(arg, pending)
-        if i is not None:
-            g.system("sacrifice").apply(g, pending[i][1])
-        else:
-            g._pending_sacrifice = None
-            g.log("You turn away. The shrine crumbles to dust.")
+            return None
+        offers = sac.offers_for(g, sac.shrines[me])
+        if not offers:                             # it waits: come back with something
+            return g.log("The shrine takes a sigil, all your matter, or a way of being. You have none of these.")
+        i = self.chosen(arg, offers)
+        if i is None:                              # and it waits if you leave it be
+            return self.ask("act", "Renunciation Shrine", [GIVES[k].format(NAMES.get(min(g.system("effects").collected, default=""), "a way of being")) for _, k, _ in offers], ["What you give up here is gone, and what you get for it stays. It works once."])
+        sac.on_interact(g)                         # which takes it off the ground
+        sac.apply(g, offers[i][1])
 
     def do_use(self, arg):
         """[which toy, whatever it asked for]"""
