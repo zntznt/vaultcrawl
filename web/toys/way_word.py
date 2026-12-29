@@ -352,7 +352,7 @@ class Word(Toy):
         return out
 
     def goal(self, g):
-        """Where to go next about it: (tile, words, steps), or None."""
+        """Where to go next about it: (tile, words, steps, is it a room), or None."""
         far, s, house, at = g._reach((g.player.x, g.player.y)), self.houses.mind(g), self.home(g), self.at(g)
         known = g.system("knowledge").seen.get(g.floor, ())
         beside = lambda a: min((c for i, j in CLOCK for c in [(a.x + i, a.y + j)] if c in far and c not in g._gates and c not in g.steps and g.actor_at(*c) is None), key=lambda c: (far[c], c), default=None)
@@ -367,8 +367,8 @@ class Word(Toy):
                 want.append((who, f"Go to the Keeper: for {self.price(g)} matter {self.bought(g, what)}"))
             elif what != "off" and matter(g) >= self.dear(g):
                 want.append((who, f"Go to the Keeper: for {self.dear(g)} matter in all {self.houses.title(g, house)} stands with you"))
-        to = min(((far[c], c, words) for a, words in want if (c := beside(a))), default=None)
-        return (to[1], to[2], to[0]) if to and to[0] > 0 else None
+        to = min(((far[c], c, words, a is not who) for a, words in want if (c := beside(a))), default=None)
+        return (to[1], to[2], to[0], to[3]) if to and to[0] > 0 else None
 
     def can(self, g):
         ask = self.at(g).get("ask")
@@ -381,7 +381,7 @@ class Word(Toy):
             elif a.temper == "curious":
                 out += [["z " + k, "toss", k, words, False] for k, words in self.shows(g, a)[:1]]
         if not out and (to := self.goal(g)):
-            out.append(["g", "goto", [*to[0]], f"{to[1]}, {to[2]} step{'s' * (to[2] != 1)}", False])
+            out.append(["g", "goto", [*to[0]], f"{to[1]}, {to[2]} step{'s' * (to[2] != 1)}", to[3]])      # before "Go and listen": the page leads to one place only
         return out
 
     def do(self, g, arg):
