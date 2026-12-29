@@ -30,7 +30,7 @@ from web.ground import disc, hall, lap, lay
 from web.figures import CLOCK, KNOTS, LEAPS, OWN, REACH, SMALL, WIDE
 from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, ORTH, WATER, PLAIN, Floor, Law, add, beside, borne, forecast, moved, pair, pile, sent, step, survivable
 from web.places import COOL, KIND, PLACES, blown, printed, reach, spare
-from web.toys import TOYS
+from web.toys import TOYS, Toy
 from web.trades import TRADES
 from web.worlds import HALL
 
@@ -445,7 +445,12 @@ class Relit(Game):
         level.pools, level.bodies, shards = set(), {}, self.system("structures").crystals
         self.system("structures")._detonate = lambda game, reactions, c: self._burst(c, ride=False) if c in self.loads else None      # the one before may have set it off
         solid = level.walkable
-        shut = lambda c: any(c in t.solid(self) for t in TOYS)
+        stand = [t for t in TOYS if type(t).solid is not Toy.solid]      # who has anything to stand there at all
+        def shut(c):
+            for t in stand:                        # a plain loop: this is asked thousands of times a turn
+                if t.stops(self, c):
+                    return True
+            return False
         level.walkable = lambda x, y: (x, y) not in rigs and solid(x, y) and not (level is self.level and shut((x, y)))
         busy = self._busy()
         for name, room in sorted(rooms.items(), key=lambda r: str(r[0])):
@@ -945,7 +950,16 @@ class Relit(Game):
             self._town_tiles |= room
             self._sweep(room)
 
+    still = None                                   # while the page is being told how things stand nothing moves, so nobody has to walk the whole ground twice: see `Session.state`
+
     def _reach(self, start) -> dict:
+        if self.still is None:
+            return self._walked(start)
+        if tuple(start) not in self.still:
+            self.still[tuple(start)] = self._walked(start)
+        return dict(self.still[tuple(start)])
+
+    def _walked(self, start) -> dict:
         far, q = {tuple(start): 0}, deque([tuple(start)])
         while q:
             x, y = q.popleft()

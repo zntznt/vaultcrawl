@@ -107,6 +107,9 @@ class Puzzles(Toy):
     def solid(self, g):
         return set().union(*(PUZZLES[o["k"]].solid(g, o) | (set() if o["done"] else {o["box"]}) for o in self.those(g)))
 
+    def stops(self, g, c):
+        return c in self.at(g) and c in self.solid(g)      # nothing of a puzzle stands off its own tiles
+
     def bump(self, g, c, way):
         o = next(o for o in self.those(g) if c in o["tiles"])
         if c == o["box"] and not o["done"]:

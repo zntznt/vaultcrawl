@@ -26,6 +26,10 @@ class Toy:
         """The tiles nobody can walk onto. Walking into one calls `bump`."""
         return set()
 
+    def stops(self, g, c) -> bool:
+        """Is this one of them? Asked thousands of times a turn: say it without drawing up the whole list, if there is a quicker way."""
+        return c in self.solid(g)
+
     def skirt(self, g) -> set:
         """The tiles that carry you off when you step on them. A walk to somewhere else goes round them if it can."""
         return set()

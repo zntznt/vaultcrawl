@@ -327,6 +327,13 @@ class Session:
                     **(dict(says=t.says(self.game, a), trade=t.show(self.game, a)) if (t := self.game.trade(a)) and getattr(a, "awake", False) else {}))
 
     def state(self) -> dict:
+        self.game.still = {}
+        try:
+            return self._state()
+        finally:
+            self.game.still = None
+
+    def _state(self) -> dict:
         g, p, vis = self.game, self.game.player, self.visible()
         known = vis | g.system("knowledge").seen.get(g.floor, set())
         sig, salv = g.system("sigils"), g.system("salvage")

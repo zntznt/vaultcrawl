@@ -58,6 +58,12 @@ class Errands(Toy):
         return next(((k, n) for k, n in [*baked, *((k, n) for k in turns for n in rooms)] if n in rooms and can[k](n)), None)
 
     @staticmethod
+    def asks(g, who) -> bool:
+        """Is there a `wish`? To be brought somewhere can always be asked, so any dark room within its reach will do. The page wants to know every turn."""
+        far = g._reach((who.x, who.y))
+        return any(c in far for n in g.holders if n not in g.hearts for c in g._room(n))
+
+    @staticmethod
     def spots(g, note) -> list:
         """Where a parcel could lie in this room: the farther from whoever sleeps there, the better."""
         a, busy = g.holders[note], g._busy() | g.steps.keys() | g._gates.keys()
@@ -243,7 +249,7 @@ class Errands(Toy):
         who, e = self.keeper(g), self.of(g)
         if who is None:
             return None
-        waits = not e and bool(self.wish(g)) or bool(e and not e["over"] and (e["held"] or e["k"] == "bring" and getattr(g, "led", None) is not who))
+        waits = not e and self.asks(g, who) or bool(e and not e["over"] and (e["held"] or e["k"] == "bring" and getattr(g, "led", None) is not who))
         return dict(who=[who.x, who.y] if (who.x, who.y) in known else None, waits=waits, led=getattr(g, "led", None) is who,
                     at=[*e["at"]] if e and not e["over"] and e["at"] and e["at"] in known else None, held=bool(e and e["held"]))
 
