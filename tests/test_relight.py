@@ -784,3 +784,12 @@ def test_standing_somewhere_takes_nothing_you_were_not_told_of(play):
     g.system("loci").loci[me] = {"depleted": True}
     g.system("craft").on_player_act(g)
     assert {"a", "b", "c"} <= know.known and "umbrella" in eff.collected and me in g.system("machines").fabricators and me in g.system("machines").terminals
+
+
+def test_no_sky_takes_your_life(play):
+    g = play().game
+    sky, had = g.system("weather"), g.player.hp
+    for sky.weather in ("acrid haze", "cold snap", "ember drift", "static storm", "rising damp"):
+        for sky._turn in range(1, 20):
+            sky._affect_player(g)
+    assert g.player.hp == had

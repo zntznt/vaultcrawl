@@ -175,8 +175,7 @@ class Relit(Game):
             grade.on_floor_enter = grade.on_player_act = lambda game: None
         sky = self.system("weather")
         if sky is not None:
-            soak = sky._affect_player
-            sky._affect_player = lambda g: None if sky._turn % 9 or g.is_weather_suppressed(p.x, p.y) else soak(g)
+            sky._affect_player = lambda g: None                         # the haze took a life now and then, and nothing had said so
             for name in ("_static_storm", "_rising_damp", "_ember_drift", "_cold_snap", "_acrid_haze"):
                 def fall(g, r, free, do=getattr(sky, name)):
                     out = [c for c in free if not g.is_weather_suppressed(*c)]
