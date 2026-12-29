@@ -101,6 +101,22 @@ def test_the_pot_goes_over_as_he_says_and_it_costs_you_his_good_will(scene):  # 
     assert mind(g, "cook")["you"] == 1 and not f["in"]
 
 
+def test_what_he_says_of_the_pot_holds_on_wet_and_marked_ground(scene):  # noqa: F811
+    import re
+    for inn in ((FIRE, CHARGE), (WATER, CHARGE), (ICE, CHARGE), (ICE, LIGHT, CHARGE)):
+        g, w, (f,) = scene(("cook", 2, 1))
+        c, mind(g, "cook")["you"] = pot(g, f, *inn), 2
+        g.level.pools.add((c[0] + 1, c[1]))
+        assert w.mark([(c[0], c[1] + 1)], ACID, 3, 5)
+        (o,) = offers(g).values()
+        lo, hi, n = re.search(r"it, (\d+)(?: to (\d+))? in (\d) turn", o[4]).groups()
+        tiles = [t for t in [c, *w.about(c)] if g.level.walkable(*t)]
+        o[5]()
+        g.pass_turn()
+        got = [g.ahead()[int(n) - 1].get(t, (0,))[0] for t in tiles]
+        assert (min(got), max(got)) == (int(lo), int(hi or lo)) and not any(t in a for a in g.ahead()[:int(n) - 1] for t in tiles if a.get(t, (0,))[0]), (inn, o[4], got)
+
+
 def test_a_bowl_is_worth_what_he_says(scene):  # noqa: F811
     g, w, (f,) = scene(("cook", 1, 1))
     pot(g, f, FIRE, CHARGE, "weed", stage="serve", n=3)

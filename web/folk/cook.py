@@ -9,7 +9,7 @@ When ground is marked he does not run from it but to his pot, and ladles the mar
 from __future__ import annotations
 
 from web.folk import FAR, Person, mind, sway
-from web.marks import ELEMENTS, FIRE, ICE, LIGHT, WATER, add as pile, pair
+from web.marks import ELEMENTS, FIRE, ICE, LIGHT, WATER, add as pile, forecast, pair
 
 COOKS, FULL = 3, 5                     # so many things and it cooks; one more than this and it boils over
 STRONG, FUSE = 2, 2                    # what each thing adds to the marks when it goes over, and the turns until they go off
@@ -59,6 +59,19 @@ class Cook(Person):
             if not w.g.fair(marks):
                 return None
         return (tiles, what, sum(what.values()) * len(what), turns + (ICE in what and len(what) > 1)) if tiles else None
+
+    def foretold(self, w, f, turns) -> str:
+        """The same in words, read off the ground as it will lie: wet, marked by others, or neither."""
+        would, marks = self.over(w, f, turns), dict(w.g.marks)
+        if not would or would[2] <= STRONG:
+            return ""
+        for e, n in would[1].items():
+            for c in would[0]:
+                pile(marks, c, e, n, turns)
+        ahead = forecast(marks, w.g.wet(), w.g.law)[1:]      # asking him takes the first of these turns
+        n, gone = next(((n, [g.get(c, (0,))[0] for c in would[0]]) for n, g in enumerate(ahead, 1) if any(g.get(c, (0,))[0] for c in would[0])), (0, []))
+        lo, hi = min(gone, default=0), max(gone, default=0)
+        return f"{listed(would[1])} on every square round it, {hi if lo == hi else f'{lo} to {hi}'} in {n} turn{'s' * (n != 1)}" if hi else ""
 
     def tip(self, w, f, turns=FUSE, spare=()) -> bool:
         would = self.over(w, f, turns, spare)
@@ -335,11 +348,11 @@ class Cook(Person):
                     f.update(stage="cook", t=6)
             then = f"it undoes the {ELEMENTS[anti]} in it" + (", and steam comes up on every square round it, to hide in" if held in (FIRE, WATER) else "") if anti in inn else f"{len(inn) + 1} thing{'s' * bool(inn)} in it, {len({*inn, held})} different"
             out.append((5, f"Put your crystal of {ELEMENTS[held]} into the cook's pot: {then}", add))
-        if you >= 2 and (would := self.over(w, f, FUSE + 1)) and would[2] > STRONG:
+        if you >= 2 and (told := self.foretold(w, f, FUSE + 1)):
             def tip():
                 self.tip(w, f, FUSE + 1)
                 sway(g, "cook", "you", -1)
-            out.append((8 if fight else 3, f"Ask the cook to kick his pot over: {listed(would[1])} on every square round it, {would[2]} in {would[3] - 1} turns", tip))
+            out.append((8 if fight else 3, f"Ask the cook to kick his pot over: {told}", tip))
         return out
 
     def says(self, w, f) -> str:
