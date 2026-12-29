@@ -187,6 +187,8 @@ class Hunters(Toy):
         for note, a in list(at.get("held", {}).items()):
             if g.holders.get(note) is not a or a.allegiance != "monster":      # won over this very turn: before anybody is sent
                 del at["held"][note]
+                if g.opened_by.get(note):          # it let go of its room (web/toys/ways.py): nobody was felled, and nobody won over
+                    continue
                 if a.allegiance != "monster":
                     self._good(g, self.house(a))
                 elif not theirs.get(getattr(a, "_tag", 0), getattr(a, "quarrel", None)):       # one that fell to another house is not on you

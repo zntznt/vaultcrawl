@@ -5,7 +5,7 @@ import pytest
 
 from tests.test_relight import play  # noqa: F401
 from web.relight import WAYS
-from web.toys import ways
+from web.toys import TOYS, ways
 
 
 @pytest.fixture
@@ -64,3 +64,16 @@ def test_one_too_much_for_you_has_twice_and_gives_up_once(held):
 def test_no_heart_and_no_warden_opens_this_way(held):
     _, g, *_ = held
     assert not any(ways.ajar(g, n) for n in g.hearts)
+
+
+@pytest.mark.parametrize("how", sorted(set(WAYS) - {""}))
+def test_no_house_takes_a_room_that_was_let_go_of_for_a_fall(held, how):
+    """Nobody was felled: it holds nothing more against you, and its rivals are not pleased."""
+    _, g, note, a = held
+    hunters = next(t for t in TOYS if t.name == "hunters")
+    g.wait()
+    before = dict(hunters.mind(g)["hurts"])
+    ways.give_up(g, note, how)
+    g.wait()
+    assert note not in hunters.at(g)["held"] and {k: v for k, v in hunters.mind(g)["hurts"].items() if v} == {k: v for k, v in before.items() if v}
+    assert not hunters.mind(g)["owes"]

@@ -90,9 +90,11 @@ class Errands(Toy):
             return f"Done: {room}." if e["over"] == "done" else f"It came to nothing: {room}."
         who = f"{a.name.split(' of ')[0]} holds that room" if a else "Nobody holds that room any more"
         who = who[0].upper() + who[1:]
+        house = g.lands[e["land"]].get("factionId")
+        turn = f" {next(t for t in _toys() if t.name == 'hunters').title(g, house)} takes it as a good turn." if house else ""
         return dict(fetch=f'"I left a parcel in the room of {room}. Bring it to me." {who}' + (", and wakes when you take it." if a else "."),
                     burn=f'"The room of {room} is overgrown. Burn it out: nothing dry may be left there." Any fire will do.',
-                    bring=f'"Take me to the room of {room}. I have something to say there." ' + (f"{who}, and will lose half its life when it hears that." if a else f"{who}."))[e["k"]]
+                    bring=f'"Take me to the room of {room}. I have something to say there." ' + (f"{who}, and will lose half its life when it hears that." if a else f"{who}."))[e["k"]] + turn
 
     # ---------------------------------------------------------------- the parcel
     def lay(self, g, e, c):
@@ -176,6 +178,7 @@ class Errands(Toy):
         g.fx.append(dict(t="errands", what="done", at=[who.x, who.y], got=got, say=f"{said}. You get {'a copy of ' if copied else ''}{relight.BOONS[got][0]}: {relight.boon_line(got, g.boons[got])}."))
         if a:
             know(g, a)
+        next(t for t in _toys() if t.name == "hunters")._good(g, g.lands[g.land].get("factionId"))      # it speaks for its house, and this was a good turn
 
     # ---------------------------------------------------------------- what you can do about it here
     def deed(self, g):
