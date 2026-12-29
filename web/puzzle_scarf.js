@@ -2,7 +2,7 @@
 // A page without its stamps. Paper screens with gaps in them, in one gap of each a stamp face up on the floor, and at the far end the mat that is home. The rule is web/puzzles/scarf.py
 {
 const DK = rgb("#0a0d16"), EDGE = rgb("#fff3d2"), INK = [["#8c2430", "#d8463c", "#ff9a6a"], ["#14504e", "#2a9484", "#8fe0c0"], ["#7a4a12", "#dc9a2c", "#ffe08a"]].map(a => a.map(rgb)), LIT = [[1.2, .42, .32], [.4, 1.1, .92], [1.25, .85, .3]];
-const SCREEN = [["#b98f5a", "#e2bd80"], ["#a87a52", "#d3a670"]].map(a => a.map(rgb)), BAND = ["#c23e3c", "#1f6f68", "#d99a2e"].map(rgb), WOOL = ["#f0c04a", "#c88a24", "#b8383a"].map(rgb);
+const SCREEN = [["#b98f5a", "#e2bd80"], ["#a87a52", "#d3a670"]].map(a => a.map(rgb)), BAND = ["#c23e3c", "#1f6f68", "#d99a2e"].map(rgb), PAPER = ["#f3e6c0", "#d8c698", "#b7a47c"].map(rgb), WOOL = ["#f0c04a", "#c88a24", "#b8383a"].map(rgb);
 // the three pictures, one a stamp: a fish, a hand, a sun. Nine wide, and drawn twice as big on the floor
 const PIC = [["....##...", "#..#####.", "##.##.###", "#########", "##.#####.", "#..####..", "....#...."], ["..#.#.#..", "..#.#.#..", "#.#.#.#..", "#.#####..", "#######..", ".######..", "..####..."], ["#...#...#", ".#.###.#.", "..#####..", "#########", "..#####..", ".#.###.#.", "#...#...#"]];
 MORE.sprites.push(make => { if (!(st.toys.puzzles?.list || []).some(o => o.k === "scarf")) return;
@@ -13,6 +13,9 @@ MORE.sprites.push(make => { if (!(st.toys.puzzles?.list || []).some(o => o.k ===
     make("pzstamp" + i, 32, 32, g => { g.r(3, 5, 28, 26, DK); g.r(1, 3, 28, 26, md); g.r(1, 3, 28, 1, EDGE); g.r(1, 3, 1, 26, EDGE); g.r(4, 6, 22, 20, dk); rows.forEach((r, y) => [...r].forEach((c, x) => c === "#" && g.r(6 + x * 2, 9 + y * 2, 2, 2, hi, .5))); });
     make("pzprint" + i, 13, 11, g => { g.r(1, 1, 11, 9, EDGE, .3); rows.forEach((r, y) => [...r].forEach((c, x) => c === "#" && g.p(2 + x, 2 + y, md, .5))); g.outline(DK); });
     make("pzblank" + i, 13, 11, g => { g.r(1, 1, 11, 9, rgb("#2a2430")); rows.forEach((r, y) => [...r].forEach((c, x) => c === "#" && g.p(2 + x, 2 + y, rgb("#6e6270"), .2))); for (let x = 1; x < 12; x += 2) { g.p(x, 1, EDGE, .3); g.p(x, 9, EDGE, .3); } for (let y = 1; y < 10; y += 2) { g.p(1, y, EDGE, .3); g.p(11, y, EDGE, .3); } g.outline(DK); }); });
+  // a loose page is drawn by toys_life.js, but only cut where pages fall from the sky: anywhere else it is this one, a sheet folded once, with nothing on it
+  if (S.regions[S.land]?.biome !== "archive") for (let q = 0; q < 3; q++) make("lipage" + q, 24, 20, g => { for (let y = 0; y < 17; y++) for (let x = 0; x < 21; x++) { const X = x + 1 + (q & 1 ? 0 : y >> 3), Y = y + 1 + (x > 10 ? (x - 10) / 5 | 0 : 0) - (x > 10 ? 0 : (10 - x) / 9 | 0);
+    g.p(X, Y, !y || !x ? EDGE : x === 10 ? SCREEN[0][0] : y % 4 === 2 && y > 2 && x > 2 && x < 18 && x !== 9 && x !== 11 ? PAPER[2] : PAPER[x > 10 ? 1 : 0], .25); } g.outline(DK); });
   make("pzhome", 32, 32, g => { for (let y = 0; y < 27; y++) for (let x = 0; x < 30; x++) { const u = Math.abs(x - 14.5), e = Math.min(14.5 - u, y, 26 - y), band = (y / 3 | 0) % 4; g.p(x + 1, y + 3, e < 1 && (y < 1 || x < 1) ? EDGE : e < 3 ? WOOL[2] : band === 1 ? WOOL[1] : WOOL[0], .08); }
     for (let y = 0; y < 8; y++) g.r(16 - y - 1, 7 + y, 2 * y + 2, 1, WOOL[2], .2); g.r(10, 15, 12, 10, WOOL[2], .2); g.r(14, 18, 4, 7, EDGE, .3); for (let x = 2; x < 31; x += 3) g.r(x, 30, 1, 2, WOOL[1]); }); });
 const c0 = c => c.map(q => q * .62), had = new Map();
