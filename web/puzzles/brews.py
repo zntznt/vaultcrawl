@@ -237,7 +237,7 @@ class Bench(Puzzle):
         o["last"] = 0
 
     def says(self, g, o):
-        lent = [f"{n} {NAMES[k]}{'s' * (n > 1)}" for k, n in sorted((o["left"] if o["beat"] else Counter(o["kit"])).items())]
+        lent = [f"{'a' if n < 2 else 'two'} {NAMES[k]}{'s' * (n > 1)}" for k, n in sorted((o["left"] if o["beat"] else Counter(o["kit"])).items())]
         lent = " and ".join([", ".join(lent[:-1]), lent[-1]] if len(lent) > 1 else lent) or "nothing more"
         return f"The scale in the middle wants exactly {o['want']} to go off on it in one go. " + (f"The last to go off there was {o['last']}. " if o["last"] else "") \
             + (f"The roll is running: {lent} still lent to you." if o["beat"] else f"Turn the crank and the roll runs once. For each run you are lent {lent}, to make with W.")
