@@ -8,12 +8,12 @@ MORE.sprites.push(make => { if (st.toys.puzzles && !st.toys.puzzles.list.some(o 
     g.r(1, 6, 30, 7, C[2]); g.r(1, 6, 30, 1, C[5]); g.r(1, 7, 1, 6, C[4]); g.r(4, 8, 24, 4, C[1]); g.r(1, 12, 30, 2, C[3]); g.r(3, 14, 26, 2, B[0]);
     g.r(6, 18, 17, 5, K); g.r(6, 23, 17, 1, B[5]); g.r(7, 26, 15, 15, C[3]); g.r(7, 26, 15, 1, C[5]); g.r(7, 26, 1, 15, C[4]); g.r(8, 41, 15, 1, B[1]); g.outline(K); });
   make("pzflag", 10, 20, g => { g.r(1, 1, 2, 18, C[3]); g.r(1, 1, 1, 18, C[5]); g.r(3, 1, 6, 8, F[2]); g.r(3, 1, 6, 1, F[4]); g.r(3, 6, 6, 3, F[1]); g.outline(K); }); });
-const gem = (e, x, y, o) => spr("crystal", x, y, { c: EL[e].map(q => .3 + q * .85), ...o });
+const gem = (e, x, y, o) => spr("o_hand" + e, x, y, o);
 MORE.puzzles.post = {
   draw(o, light) { if (!atlas.S.pzbox) return; const at_ = o.boxes.map(b => px2(b)), run = o.round !== null;
     if (!o.done) o.ran.forEach(([a, b], n) => { const [x, y] = at_[a], [X, Y] = at_[b], d = Math.hypot(X - x, Y - y), m = Math.floor(d / 9); for (let i = 2; i < m - 1; i++) { const q = i / m, on = !calm && run && n === o.ran.length - 1 && ((time * 12 | 0) % m) === i;
       spr({ w: 5, h: 2 }, lerp(x, X, q), lerp(y, Y, q) + 9, { m: 3, c: TWINE, k: on ? 1.5 : .3 + q * .75 }); } });      // paler where it ends: that way he went
-    o.boxes.forEach(([, , want, tray, slot, last], i) => { const [x, y] = at_[i], right = (slot ?? last) === want && (slot || o.tries), f = y + 16; spr({ w: 28, h: 6 }, x, y + 17, { m: 4 }); spr("pzbox", x, f);
+    o.boxes.forEach(([, , want, tray, slot, last], i) => { const [x, y] = at_[i], right = (run ? slot : slot ?? last) === want, f = y + 16; spr({ w: 28, h: 6 }, x, y + 17, { m: 4 }); spr("pzbox", x, f);
       spr("sign" + want, x - 1.5, f + .3, { m: 6, z: 9, w: 12, h: 12, c: EL[want], k: o.done || right ? 1.25 : .62 }); if (o.done || right) light(x, y + 10, 16, 34, EL[want], .5);
       if (slot) gem(slot, x - 1.5, f + .4, { z: 24, w: 9, h: 11 });
       if (tray) { gem(tray, x, f + .2, { z: 36 }); light(x, y, 40, 46, EL[tray], .4); }
