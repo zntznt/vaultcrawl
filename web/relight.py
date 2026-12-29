@@ -181,6 +181,8 @@ class Relit(Game):
                     if out:
                         do(g, r, out)
                 setattr(sky, name, fall)
+        errands = next(t for t in TOYS if t.name == "errands")
+        self.system("dialogue")._try_quest = errands.ask      # a Keeper asks for something in a real room, not for what the baked world wrote down
         know = self.system("knowledge")
         blind = know._occludes                     # you see over a house. It is small, and there is nobody on the roof
         know._occludes = lambda g, x, y: (c := g.lap((x, y))) not in getattr(g.level, "low", ()) and blind(g, *c)
@@ -2153,6 +2155,8 @@ class Relit(Game):
         if not self.dark_rules:
             return super().try_move(dx, dy)
         was, blows = (self.player.x, self.player.y), self.blows
+        if (led := getattr(self, "led", None)) and (led.x, led.y) == (was[0] + dx, was[1] + dy):
+            led.x, led.y = was                     # whoever you lead makes room for you
         if (to := (was[0] + dx, was[1] + dy)) in self.rigs:
             return self.work(to, (dx, dy))
         if (toy := next((t for t in TOYS if to in t.solid(self)), None)) and self.actor_at(*to) is None:

@@ -568,7 +568,7 @@ class Session:
             k, wide = next(k for k, v in DIRS.items() if v == d), getattr(up, "open", 0) > 0
             out.append([k, "move", k, f"Close in on {up.name.split(' of ')[0]}" + (": it is open" if wide else ""), wide])
         if not awake and not ahead:
-            near_ = self.nearby()                  # one walk is offered at a time
+            near_ = None if any(t.name == "errands" and t.busy(g) for t in TOYS) else self.nearby()      # one walk is offered at a time, and what you have in your hands comes first
             more = [o for t in TOYS for o in t.can(g)]
             walk = [] if near_ or any(q[1] == "goto" for q in out) else sorted((o for o in more if o[1] == "goto"), key=lambda o: not o[4])[:1]      # G goes to one place: the best
             out += [o for o in more if o[1] != "goto" or o in walk]
@@ -927,11 +927,8 @@ class Session:
         return next(t for t in TOYS if t.name == "beings").press(self.game, arg)
 
     def do_quests(self, _):
-        g, qs = self.game, self.game.system("quests")
-        lines = [f"{q.get('objective', q.get('id', '?'))} ({qs.quest_progress(g, q)}; {qs.quest_reward_text(q)})"
-                 for q in qs.active]
-        lines += [f"Done: {q.get('objective', q.get('id', '?'))}" for q in qs.quests if q.get("id") in qs.completed]
-        return self.ask("close", "Quests", [], lines or ["No quests yet. Seek a Keeper in town."])
+        lines = next(t for t in TOYS if t.name == "errands").told(self.game)
+        return self.ask("close", "Asked of you", [], lines or ["Nobody has asked you for anything yet. There is a Keeper in every country."])
 
     def do_companions(self, _):
         who = [a for a in self.game.actors if a.allegiance == "companion"]
@@ -966,7 +963,7 @@ class Session:
             return None
         line = g._weave_note(who.source, salt="talk") if who.source else ""
         told, dia = len(g.messages), g.system("dialogue")
-        given = any(k is who for k in dia.npcs) and dia._try_quest(g, who)      # a Keeper's charge comes before the small talk
+        given = any(k is who for k in dia.npcs) and dia._try_quest(g, who)      # what a Keeper asks of you comes before the small talk
         self.talk = dict(who=who, said=[f'"{line}"' if line else "It regards you.", *(g.messages[told:] if given else ())])
         return self.speech()
 
