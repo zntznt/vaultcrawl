@@ -13,7 +13,7 @@ const splash = (x, y) => { hoop(x, y, 4, 34, .5, SEA, { n: 40 }); if (!calm) bur
 MORE.folk.diver = (d, x, y, light, o) => {
   if (d.pose !== "under" && d.pose !== "hole") return;
   const under = d.pose === "under", [i, j] = d.line || [0, 0], far = Math.hypot(i, j) || 1;
-  spr("fdhole", x, y + 5, { m: 5, w: under ? 22 : 30, h: under ? 8 : 11 });
+  under ? spr("fdhole", x, y + 5, { m: 5, w: 22, h: 8 }) : spr("fdhole", x + 9 * !!d.want, y + 6, { m: 6, w: 34, h: 12 });      // nearer than his boots: he stands in it
   // his hose runs off along the floor, the way he goes, and is under it after a step and a half. Its links creep toward where he is bound
   const run = calm ? 0 : (time * (under ? -.5 : .5) % 1 + 1) % 1;
   for (let n = 0; n < 7; n++) { const u = 12 + (n + run) * 6.4, w = Math.sin((n + run) * 1.1) * 3; spr("fdlink", x + i / far * u - j / far * w, y + 3 + j / far * u * .9 + i / far * w, { m: 5, k: 1 - Math.max(0, n + run - 4) / 4 }); }
