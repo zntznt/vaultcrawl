@@ -119,6 +119,8 @@ def wants(roll, kit, law, hard):
     lent, and past the first difficulty not by holding all there is."""
     out = explore(roll, kit, law)
     many, clear = out.pop(None), sums(roll, law, 2 + (hard > 1))
+    if not any(0 < len(p) < len(kit) for plans in out.values() for p in plans):
+        return None                                # whoever starts with half of it must see a number too: it is what tells him the rest
     good = [(n, plans) for n, plans in sorted(out.items()) if n > 9 and n in clear and all(len(p) == len(kit) for p in plans) and len(plans) <= max(2, many // 25)
             and not (hard > 1 and len(kit) < 3 and any(u[3] for p in plans for u in p))]
     return max(good, key=lambda g: g[0], default=None)
