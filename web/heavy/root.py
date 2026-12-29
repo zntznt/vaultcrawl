@@ -1,4 +1,4 @@
-"""Rooted. Within ten steps of the square it slept on its wounds close as the turn ends, and nothing fells it. It does not walk off that ground by itself.
+"""Rooted. Within ten steps of the square it slept on its wounds close every turn, and nothing fells it. It does not walk off that ground by itself.
 
 So it has to be got out, and kept out: shoved, pulled, struck with a run behind it, washed, blown or drawn away, changed places with, led through a door, baited into a step of its own
 attack that ends outside. Whatever moves a creature will do; nobody wrote down which. Out there it is like any other, and it knows it: it catches no breath and goes straight
@@ -17,7 +17,7 @@ SHOWN = 7                             # how many roots are drawn
 
 class Root(Burden):
     name, word = "root", "Rooted"
-    rule = f"Within {REACH} steps of where it slept its wounds close as the turn ends and no kindness holds, and it does not walk off that ground by itself."
+    rule = f"Within {REACH} steps of where it slept its wounds close every turn and no kindness holds, and it does not walk off that ground by itself."
     sign = "A piece of root lies here, torn off. It points back into the room."
 
     def fits(self, g, a, room):

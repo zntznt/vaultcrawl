@@ -1,4 +1,4 @@
-"""Rooted: on its own ground its wounds close as the turn ends, it does not walk off it, and out there it is like any other."""
+"""Rooted: on its own ground its wounds close every turn, it does not walk off it, and out there it is like any other."""
 import json
 import random
 
