@@ -136,6 +136,8 @@ class Errands(Toy):
         who, me, room = self.keeper(g), (g.player.x, g.player.y), g._room(e["note"])
         if who is None:
             e["over"] = "lost"
+        elif e["at"] == me and not e.get("fell") and ((a := g.holders.get(e["note"])) is None or a.awake):      # nobody left to wake: standing on it is enough, even in a fight
+            self.take(g, e)
         elif e["k"] == "fetch" and e["held"]:
             if abs(who.x - me[0]) <= 1 and abs(who.y - me[1]) <= 1:
                 self.thanks(g, e, who)

@@ -176,3 +176,15 @@ def test_a_keeper_you_have_helped_still_talks(asked, monkeypatch):
     monkeypatch.setattr(g, "log", heard.append)
     talk.on_event(g, "interact", {"target": who})
     assert heard and not any(line.startswith("Done:") for line in heard)
+
+
+def test_the_parcel_can_be_had_in_the_middle_of_a_fight(asked):
+    s, e, _ = asked("fetch")
+    g = s.game
+    lord = g.holders[e["note"]]
+    lord.awake = True
+    g.player.x, g.player.y = at = e["at"]
+    g.marks[at] = next(iter(g.marks.values()), 1)
+    assert E.deed(g) is None                       # nothing is offered while something is about to land
+    E.settled(g)
+    assert e["held"] and e["at"] is None
