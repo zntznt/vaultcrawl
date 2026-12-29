@@ -144,6 +144,7 @@ class Seam(Puzzle):
         """What lies here is the tailor's work: the neighbours walk round it and carry none of it off, as with what lies in a sealed court. It is fair game again
         as soon as it lies anywhere else. Whoever is after you, a blast, and you yourself ask nobody."""
         was, life = set(o.get("kept", ())), g.level.toys["life"]
+        now = now - {f["at"] for f in life["folk"]}               # whoever stands on it has to be able to get off
         if now != was:
             life["floor"] |= was
             life["floor"] -= now

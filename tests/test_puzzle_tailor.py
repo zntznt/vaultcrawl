@@ -177,6 +177,18 @@ def test_the_neighbours_leave_it_and_what_lies_elsewhere_is_fair_game_again(boar
     assert o["done"] and mine | {there} <= floor and mind(g, "tailor")["you"] == was + 2 and f
 
 
+def test_nobody_is_held_fast_by_what_is_drawn_under_him(board):
+    g, o = boards(board)[0]
+    f = quiet(g, o)
+    f["at"] = tuple(o["end"][1])
+    lie(g, o, o["end"])
+    for _ in range(40):
+        g.wait(False)
+        if any({*o["end"]} == {*s} for s in getattr(g.level, "sewn", ())):
+            return
+    raise AssertionError("he never got off it")
+
+
 def test_out_in_the_open_as_well_the_far_end_goes_at_once_and_what_lies_there_a_turn_later(scene):  # noqa: F811
     g, w, (f,) = scene(("tailor", 2, 1))
     a, b = ((w.me[0] + 3, w.me[1] - 3), (w.me[0] + 3, w.me[1] + 3))
