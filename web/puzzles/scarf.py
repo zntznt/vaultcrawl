@@ -16,7 +16,7 @@ from web.marks import ORTH
 from web.puzzles import Puzzle
 
 ROUND = [(i, j) for i in (-1, 0, 1) for j in (-1, 0, 1)]
-HEAD, MOST = 3, (11, 14, 18)           # steps you have between the cord and her hooking it, and turns it may take from there
+HEAD, MOST = 3, (11, 14, 20)           # steps you have between the cord and her hooking it, and turns it may take from there
 TRIES = 2500                           # places looked at before a ground is given up: one that hides its way that well is no pleasure either
 KEEPS = 1 << 20                        # a page that is part of this does not blow away
 gap = lambda a, b: max(abs(a[0] - b[0]), abs(a[1] - b[1]))
@@ -141,15 +141,16 @@ class Tail(Puzzle):
             u = long - 1 - u if turned else u
             return (x + u, y + v) if flat else (x + v, y + u)
         ground = {(i, j) for j in range(g.level.h) for i in range(g.level.w) if gap((i, j), at) < 24 and g.level.walkable(i, j)}
-        for _ in range(24):
+        for _ in range(14):
             fences = (2, 4, 6) if hard > 2 and long > 8 else rng.choice([(2, 5), (2, 6), (3, 6), (2, 4)][:2 + hard] if long > 8 else [(2, 4)])
             gates = [sorted(rng.choice([q for q in GATES if q[-1] < wide and len(q) <= 1 + max(2, hard)])) for _ in fences]
-            stamps = [tile(u, rng.choice(q)) for u, q in zip(fences, gates)]
+            rows = [rng.choice(q) for q in gates]
+            stamps = [tile(u, v) for u, v in zip(fences, rows)]
             shut = {tile(u, v) for u, q in zip(fences, gates) for v in range(wide) if v not in q}
             page, home = tile(0, rng.randrange(wide)), tile(long - 1, rng.randrange(wide))
             cord = tile(0, rng.randrange(wide))
-            if gap(cord, page) < 2:
-                continue
+            if gap(cord, page) < 2 or hard > 1 and max(rows) - min(rows) < 2:
+                continue                       # in a row they would all be one thought
             paper = Paper(ground - shut, home, frozenset(stamps))
             if not self.good(paper, rng, page, cord, hard):
                 continue
