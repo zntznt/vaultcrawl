@@ -154,7 +154,7 @@ class Tail(Puzzle):
             paper = Paper(ground - shut, home, frozenset(stamps))
             if not self.good(paper, rng, page, cord, hard):
                 continue
-            box = max(shut, key=lambda c: (gap(c, page), c))
+            box = max(shut, key=lambda c: ((c[0], c[1] - 1) not in stamps, gap(c, page), c))      # not right under a stamp: its badge would hang over it
             o = dict(box=box, cord=cord, start=page, home=home, stamps=stamps, shut=sorted(shut - {box}), got=[], page=0, at=page)
             if not f.get("want"):              # she is the one who plays here
                 f["at"] = home
