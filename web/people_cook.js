@@ -1,4 +1,5 @@
 "use strict";
+{ const P = KIN;
 // The cook: a stockpot that got up. White enamel with a dark rim for a body, its lid for a hat, the kitchen cloth it was lifted with for sleeves and hood.
 // The lid is never quite still: it comes down a frame after the rest, and what is under it lifts it when he is glad. The end of the cloth lags as well.
 PEOPLE.cook = { draw(g, f, P) {
@@ -23,3 +24,4 @@ PEOPLE.cook = { draw(g, f, P) {
   P.over(g, () => { g.line(hx + 1, hy, hx + 5, hy - 5, Ir[4], 2); g.r(hx + 5, hy - 6, 7, 1, EN[4]); g.r(hx + 6, hy - 5, 5, 1, CL[3]); g.p(hx + 5, hy - 5, Ir[4]); g.p(hx + 11, hy - 5, Ir[3]); g.r(hx + 5, hy - 4, 3, 2, Ir[4]); g.r(hx + 8, hy - 4, 4, 2, Ir[3]); g.r(hx + 6, hy - 2, 5, 1, Ir[3]); g.r(hx + 7, hy - 1, 3, 1, Ir[2]); });
   P.arm(g, CL, hx, hy, { bob, from: C + 1 });
 } };
+}

@@ -1,4 +1,5 @@
 "use strict";
+{ const P = KIN;
 // The diver: a copper diving helmet that got up from the sea floor and thinks it is still down there. The round helmet is nearly half of it, the
 // suit is only the canvas that hung on its collar. Nobody screwed its hose on to anything: the end swings behind, a frame late.
 // In its hand a glass float in a net, the first thing it ever brought in. When it is glad it holds that up, and air comes out at the top.
@@ -29,3 +30,4 @@ PEOPLE.diver = { draw(g, f, P) {
   P.arm(g, CV, hx, hy, { bob: bob + (glad ? 5 : 6), from: C + 1, bend: glad ? 2 : -1, v: .75 });
   if (glad) P.over(g, () => { g.r(X - 7, y - 21, 5, 3, SEA[2]); g.r(X - 6, y - 22, 3, 5, SEA[2]); g.r(X - 6, y - 21, 2, 2, SEA[3]); g.r(X, y - 22, 2, 2, SEA[3]); });
 } };
+}

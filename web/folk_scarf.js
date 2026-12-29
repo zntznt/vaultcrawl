@@ -11,7 +11,7 @@ MORE.sprites.push(make => { for (const [n, rows] of [["sfplain", PLAIN], ["sfstr
 // Torn, or with the long end on something, it is a drawing of its own (people_scarf.js). The page keeps what it was sent, only the drawing is given the other name
 const KINDS = ["scarfhurt", "scarftow"], now = new WeakMap(), all = MORE.toys.life, kind = m => m.hurt ? KINDS[0] : m.tow ? KINDS[1] : "";
 MORE.sprites.push(make => { const cast = st.toys.life?.cast; if (!PEOPLE.scarf || cast && !cast.includes("scarf")) return;
-  for (const k of KINDS) for (let f = 0; f < 5; f++) { const { g: a, w, h, x: x0, y: y0 } = P.cut(k, f); make("pe" + k + f, w, h, g => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((y + y0) * a.w + x + x0) * 4; if (a.A[i + 3]) g.p(x, y, a.A.subarray(i, i + 3), Math.max(...[0, 1, 2].map(n => a.E[i + n] / (a.A[i + n] || 1)))); } }); }
+  for (const k of KINDS) for (let f = 0; f < 5; f++) { const { g: a, w, h, x: x0, y: y0 } = KIN.cut(k, f); make("pe" + k + f, w, h, g => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((y + y0) * a.w + x + x0) * 4; if (a.A[i + 3]) g.p(x, y, a.A.subarray(i, i + 3), Math.max(...[0, 1, 2].map(n => a.E[i + n] / (a.A[i + n] || 1)))); } }); }
 });
 MORE.toys.life = (d, light) => { if (!d.folk.some(f => f[1] === "scarf" && kind(f[5]))) return all(d, light);
   if (!now.has(d)) now.set(d, { ...d, folk: d.folk.map(f => f[1] === "scarf" && kind(f[5]) ? [f[0], kind(f[5]), ...f.slice(2)] : f) }); all(now.get(d), light); };

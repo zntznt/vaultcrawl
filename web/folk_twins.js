@@ -5,7 +5,7 @@
 // it, and one half of it is empty. They are drawn in people_twins.js, next to the two together.
 const now = new WeakMap(), KINDS = ["twinred", "twinblue", "twinredL", "twinblueL"];
 MORE.sprites.push(make => { const cast = st.toys.life?.cast; if (!PEOPLE.twins || cast && !cast.includes("twins")) return;
-  for (const k of KINDS) for (let f = 0; f < 5; f++) { const { g: a, w, h, x: x0, y: y0 } = P.cut(k, f); make("pe" + k + f, w, h, g => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((y + y0) * a.w + x + x0) * 4; if (a.A[i + 3]) g.p(x, y, a.A.subarray(i, i + 3), Math.max(...[0, 1, 2].map(n => a.E[i + n] / (a.A[i + n] || 1)))); } }); }
+  for (const k of KINDS) for (let f = 0; f < 5; f++) { const { g: a, w, h, x: x0, y: y0 } = KIN.cut(k, f); make("pe" + k + f, w, h, g => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((y + y0) * a.w + x + x0) * 4; if (a.A[i + 3]) g.p(x, y, a.A.subarray(i, i + 3), Math.max(...[0, 1, 2].map(n => a.E[i + n] / (a.A[i + n] || 1)))); } }); }
 });
 
 // Apart they are drawn as two kinds of their own. The page keeps what it was sent, only the drawing is given the other names.

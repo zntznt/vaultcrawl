@@ -1,4 +1,5 @@
 "use strict";
+{ const P = KIN;
 // The two in one coat are the pencil that is red at one end and blue at the other, the one for marking what is right and what is wrong. Each has
 // a sharpened end for a hat, and where red and blue go over each other it is plum: that is the coat.
 // Blue stands behind and looks at you; red goes in front and is fond of everybody. When the one breathes in the other breathes out, and they are never in step.
@@ -29,4 +30,5 @@ const draw = (who, lone) => (g, f) => { const { C, SH, PAL } = P, Br = PAL.brass
 PEOPLE.twins = { draw: draw("both") };
 // apart, each is a figure of its own (folk_twins.js puts them in the atlas). Not counted among the people: they are only there when asked for by name
 for (const who of ["red", "blue"]) for (const lone of [false, true]) Object.defineProperty(PEOPLE, "twin" + who + (lone ? "L" : ""), { value: { draw: draw(who, lone) } });
+}
 }

@@ -4,7 +4,7 @@
 // It fills: every phase of it, and its dark back, is a figure of its own (moon1 to moon3 and moonB in people_moon.js), with all five frames.
 const FULL = 6, now = new WeakMap(), KINDS = ["moon1", "moon2", "moon3", "moonB"], phase = d => d.rest ? "moonB" : d.fill ? "moon" + Math.min(3, Math.ceil(d.fill / FULL * 3)) : "moon";
 MORE.sprites.push(make => { const cast = st.toys.life?.cast; if (!PEOPLE.moon || cast && !cast.includes("moon")) return;
-  for (const k of KINDS) for (let f = 0; f < 5; f++) { const { g: a, w, h, x: x0, y: y0 } = P.cut(k, f); make("pe" + k + f, w, h, g => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((y + y0) * a.w + x + x0) * 4; if (a.A[i + 3]) g.p(x, y, a.A.subarray(i, i + 3), Math.max(...[0, 1, 2].map(n => a.E[i + n] / (a.A[i + n] || 1)))); } }); }
+  for (const k of KINDS) for (let f = 0; f < 5; f++) { const { g: a, w, h, x: x0, y: y0 } = KIN.cut(k, f); make("pe" + k + f, w, h, g => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((y + y0) * a.w + x + x0) * 4; if (a.A[i + 3]) g.p(x, y, a.A.subarray(i, i + 3), Math.max(...[0, 1, 2].map(n => a.E[i + n] / (a.A[i + n] || 1)))); } }); }
 });
 // The page keeps what it was sent, only the drawing is given the name of the phase.
 const all = MORE.toys.life;

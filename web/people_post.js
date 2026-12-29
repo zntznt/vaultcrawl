@@ -1,4 +1,5 @@
 "use strict";
+{ const P = KIN;
 // The letter carrier. A letter that got up to deliver itself: red paper with square corners for a coat, its lower flap folded up in front,
 // and the envelope on its head, sealed with red wax. When it is glad the envelope stands open. Its corners lift a frame late when it walks.
 PEOPLE.post = { draw(g, f, P) {
@@ -23,3 +24,4 @@ PEOPLE.post = { draw(g, f, P) {
   P.over(g, () => { g.r(lx, ly, 10, 7, V[4]); g.r(lx, ly, 10, 1, V[5]); g.r(lx, ly, 1, 7, V[5]); for (let i = 1; i < 4; i++) { g.p(lx + i, ly + i, V[2]); g.p(lx + 9 - i, ly + i, V[2]); } g.r(lx + 4, ly + 3, 2, 2, RED[3]); });
   P.arm(g, RED, C + 7, ay, { bob, v: .8 });
 } };
+}

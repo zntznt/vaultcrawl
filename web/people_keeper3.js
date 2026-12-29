@@ -1,4 +1,5 @@
 "use strict";
+{ const P = KIN;
 // The Keeper who knits. It has got up out of its own knitting: a ball of wool for a hat, the thread runs down from it to the needles,
 // and what has come of it so far lies folded under it for a seat, with the end where it began still running out over the floor.
 {
@@ -28,4 +29,5 @@
     P.over(g, () => { const c = [WOOL[1], WOOL[2], WOOL[3]], ey = y + 8; g.line(C - 5, y + 3, C - 1, ey, c, 3); g.line(C - 1, ey, px - 2, at ? py + 3 : py + 1, c, 3); g.r(px - 2, py, 3, 3, PAPER[4]); g.p(px, py + 2, PAPER[2]); g.p(px - 2, py + 2, PAPER[2]); }, WOOL[0]);
     P.office(g, C - 1, y + 1);
   } };
+}
 }

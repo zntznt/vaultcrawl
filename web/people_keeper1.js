@@ -1,4 +1,5 @@
 "use strict";
+{ const P = KIN;
 // The Keeper who lights the lamps. A candle that got up: the gown is wax that has run down to the floor and set there behind it, the stump
 // with its flame stands on its head. On a rod it has a lamp of folded paper, which is dark, until you come: then it is lit from the flame.
 {
@@ -27,4 +28,5 @@
     P.arm(g, WAX, C + 7, y + (at ? 5 : 7), { bob: b, from: C - 4, bend: -2, v: .5 });
     P.office(g, C - 1, y + 2);
   } };
+}
 }

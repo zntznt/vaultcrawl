@@ -1,4 +1,5 @@
 "use strict";
+{ const P = KIN;
 // The little one: a scarf that got up. One long scarf of yellow wool with red bands, over the head, down the back and twice about the middle,
 // and there is more of it than of anybody inside: the rest lies out behind over the floor. A head smaller than the others, the same face.
 // The end of it lags a frame. Glad, the other end is waved. "scarfhurt" is torn; "scarftow" has the long end on what it drags, and folk_scarf.js draws that.
@@ -29,4 +30,5 @@ const draw = kind => (g, f, P) => {
   else P.over(g, () => { g.r(hx, hy, 3, 3, P.PAPER[4]); g.p(hx + 2, hy + 2, P.PAPER[2]); g.p(hx, hy + 2, P.PAPER[2]); });
 };
 for (const k of ["", "hurt", "tow"]) PEOPLE["scarf" + k] = { draw: draw(k) };
+}
 }

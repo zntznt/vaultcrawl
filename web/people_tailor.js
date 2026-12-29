@@ -1,4 +1,5 @@
 "use strict";
+{ const P = KIN;
 // The tailor. A reel of thread that got up: two turned discs of wood, the thread wound between them for a coat, and a button for a hat.
 // The red it sews with is the last of what is wound on it: it runs off the reel, sags, and goes through the eye of the needle in its hand. That slack lags a frame.
 PEOPLE.tailor = { draw(g, f, P) {
@@ -22,3 +23,4 @@ PEOPLE.tailor = { draw(g, f, P) {
   g.r(ex, ey + 2, 5, 1, RED[2]);
   P.arm(g, TH, hx, hy, { bob: bob + 1, from: C + 5, bend: 0, v: .95 });
 } };
+}

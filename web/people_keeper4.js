@@ -1,4 +1,5 @@
 "use strict";
+{ const P = KIN;
 // The Keeper who has nothing for you today. It has got up out of the post that was never called for: a post sack turned over for a gown, with the blue
 // stripe such sacks have, full and slumped behind; on its head the rack of pigeonholes, every one of them crammed
 // but one, and that one is yours. What found no place lies on top, tied up and leaning. A label on a string comes a breath after.
@@ -40,4 +41,5 @@
     P.arm(g, SACK, C + 4, y + 10, { bob: b, from: C - 6, bend: -3 });
     P.office(g, C - 1, y + 2);
   } };
+}
 }

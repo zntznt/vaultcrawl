@@ -1,4 +1,5 @@
 "use strict";
+{ const P = KIN;
 // The one with the map. A sea chart that was opened once and never went back into its folds. It stands in five leaves on the head, too long
 // behind; the coat is the same sheet in pleats with its shore for a hem; and one end is held out in the hand to be read, with the cross on it.
 // The last leaf behind swings a frame after the rest. When it is glad the end in the hand is pulled open to its third leaf.
@@ -22,3 +23,4 @@ PEOPLE.chart = { draw(g, f, P) {
   const cx = lx + 7, cy = ay + (glad ? 0 : -2); for (let i = 0; i < 5; i++) for (const q of [i, 4 - i]) g.p(cx + q, cy + i, RED[1]);
   P.arm(g, SEA, C + 6, ay + 1, { bob, v: .55 });
 } };
+}

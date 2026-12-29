@@ -1,4 +1,5 @@
 "use strict";
+{ const P = KIN;
 // The porter: a door that got up. Blue paint, a sunk panel, two strap hinges and a kick plate for a hem; on its head the padlock that kept it shut.
 // The lock springs open when he shows the way. The ring with all the keys hangs from his hand and swings a frame late; when he points it slides up the arm.
 PEOPLE.porter = { draw(g, f, P) {
@@ -30,3 +31,4 @@ PEOPLE.porter = { draw(g, f, P) {
   });
   g.r(X + 1, ly + 2, 3, 2, K); g.r(X + 2, ly + 4, 1, 2, K);
 } };
+}

@@ -1,4 +1,5 @@
 "use strict";
+{ const P = KIN;
 // The one with the cage. A birdcage of wicker that got up, with its night cloth drawn back to see out: its dome is the hat, its bars are the body, there is
 // nobody in it, and so it carries a small one like itself, for whoever is found lying about. The cloth hangs down behind and its end comes a frame late.
 PEOPLE.cage = { draw(g, f, P) {
@@ -27,3 +28,4 @@ PEOPLE.cage = { draw(g, f, P) {
     g.r(cx - 7, top + 13, 15, 1, WI[4]); g.r(cx - 7, top + 14, 15, 1, WI[2]); });
   P.arm(g, CL, cx - 1, by, { bob, from: C + 2, bend: 0, v: .75 });
 } };
+}

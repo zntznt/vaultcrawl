@@ -1,4 +1,5 @@
 "use strict";
+{ const P = KIN;
 // A Keeper with a crown of pens. It has got up out of the inkstand: a gown of green blotting paper that has drunk ink from the floor upwards,
 // the glass inkwell itself on its head, half full, and the pens still standing in it, nibs up. One of them is a quill, and its feather comes after.
 {
@@ -29,4 +30,5 @@
     P.arm(g, BLOT, C + 4, y + 10, { bob: b, from: C - 6, bend: -3 });
     P.office(g, C - 1, y + 2);
   } };
+}
 }

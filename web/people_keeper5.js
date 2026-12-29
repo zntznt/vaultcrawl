@@ -1,4 +1,5 @@
 "use strict";
+{ const P = KIN;
 // The Keeper who says you will have some tea. It has got up off the tea table: the iron kettle on its head, still on the boil, its hoop standing up,
 // and for a gown the quilted cosy that kept it warm, let down to the floor. It bows, and the kettle pours into the cup. The steam comes a breath after.
 {
@@ -27,4 +28,5 @@
     if (!at) { puff(g, C + 13, hy - 13 - b, 2, 2); puff(g, C + 10, hy - 17 + b, 3, 2); }
     P.office(g, C - 1, y + 2);
   } };
+}
 }

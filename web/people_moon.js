@@ -1,4 +1,5 @@
 "use strict";
+{ const P = KIN;
 // The paper moon: the one cut out of card that hung before a painted night, for people to have their picture taken with. It got down. The night it hung
 // in is the coat and hood, cut short in front and long behind; the moon goes round the head from behind, flat, with the pale edge of cut card, one horn
 // over the brow and one under the chin. The red ribbon it hung by still trails from it, a frame late. It fills as it pulls: every phase is a figure
@@ -27,4 +28,5 @@ const draw = phase => (g, f) => {
 };
 PEOPLE.moon = { draw: draw(0) };
 for (const n of [1, 2, 3, "B"]) Object.defineProperty(PEOPLE, "moon" + n, { value: { draw: draw(n) } });      // not counted among the people: only there when asked for by name
+}
 }

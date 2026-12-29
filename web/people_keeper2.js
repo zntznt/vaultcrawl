@@ -1,4 +1,5 @@
 "use strict";
+{ const P = KIN;
 // The Keeper who is two. It has got up out of the card index: a tall case in old rose cloth, with an open tray of cards on its head.
 // It has been asleep on its feet for years. The other one lives up there among the cards, leans over the edge, and does the talking for both.
 {
@@ -26,4 +27,5 @@
     P.arm(g, ROSE, C - 6, y + 10, { bob: b, from: C - 6, bend: -1 });
     P.office(g, C - 1, y + 2);
   } };
+}
 }

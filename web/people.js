@@ -1,10 +1,10 @@
 "use strict";
 // The people of this world. They are of your kind: a dark place where a face would be, with two lights in it, and everything else is what
 // they put on. Nobody here is a human being. All of them stand as high as you do, on the same feet, with the same paper hands, and this
-// file is what they have in common. Who each of them is stands in people_NAME.js: PEOPLE.NAME = { draw(g, f, P) {} }.
+// file is what they have in common. Who each of them is stands in people_NAME.js: PEOPLE.NAME = { draw(g, f, P) {} }, P being KIN below.
 // f: 0 and 1 standing (1 is the breath), 2 what they do when they are glad or at it, 3 and 4 the two steps of a walk. More are welcome: how many is `frames`.
 const PEOPLE = {};
-const P = (() => {
+const KIN = (() => {
   const { W, H, G, C, HEAD, FACE, hot, PAPER } = YOU, K = rgb("#0a0d16"), Wd = PAL.wood, Ir = PAL.iron, SH = G - 19;      // SH: where your shoulders are, and theirs
   const at = (r, v, x, y) => Array.isArray(r[0]) ? ramp(r, v, x, y) : r;
   // a flat shape, and its light: v is a number or (u, v, x, y) => number
@@ -30,12 +30,12 @@ const P = (() => {
   // THE BRASS OF OFFICE, on the breast of every Keeper and of nobody else: the label off a drawer with its card, 7 by 6. Last of all, at (g, C - 1, SH + bob + 2)
   const office = (g, x, y) => over(g, () => { const Br = PAL.brass; g.r(x, y, 7, 6, Br[3]); g.r(x, y, 7, 1, Br[4]); g.r(x, y, 1, 5, Br[4]); g.r(x + 1, y + 5, 6, 1, Br[2]); g.r(x + 1, y + 1, 5, 3, PAPER[4]); g.r(x + 2, y + 2, 3, 1, K); });
   // one drawing, finished, cut close with its feet in the middle of the lower edge
-  function cut(name, f) { const p = PEOPLE[name], g = YOU.leaf(); p.draw(g, f, P); g.outline(); let top = G, half = 8; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g.has(x, y)) { top = Math.min(top, y); half = Math.max(half, C - x, x - C + 1); } const low = Math.min(H, G + 2); return { g, w: half * 2, h: low - top, x: C - half, y: top }; }
+  function cut(name, f) { const p = PEOPLE[name], g = YOU.leaf(); p.draw(g, f, KIN); g.outline(); let top = G, half = 8; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g.has(x, y)) { top = Math.min(top, y); half = Math.max(half, C - x, x - C + 1); } const low = Math.min(H, G + 2); return { g, w: half * 2, h: low - top, x: C - half, y: top }; }
   return { W, H, G, C, SH, K, PAPER, hot, R, PAL, poly, ball, over, gait, feet, coat, arm, face, office, cut };
 })();
 // into the atlas: the ten and the porter under the names they had, the Keepers under their own
 MORE.sprites.push(make => { const cast = st.toys.life?.cast; for (const [name, p] of Object.entries(PEOPLE)) { if (!name.startsWith("keeper") && cast && !cast.includes(name)) continue;
-  for (let f = 0; f < (p.frames || 5); f++) { const c = P.cut(name, f); make("pe" + name + f, c.w, c.h, g => { for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) { const i = ((y + c.y) * P.W + x + c.x) * 4; if (c.g.A[i + 3]) g.p(x, y, c.g.A.subarray(i, i + 3), Math.max(...[0, 1, 2].map(n => c.g.E[i + n] / (c.g.A[i + n] || 1)))); } }); } } });
+  for (let f = 0; f < (p.frames || 5); f++) { const c = KIN.cut(name, f); make("pe" + name + f, c.w, c.h, g => { for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) { const i = ((y + c.y) * KIN.W + x + c.x) * 4; if (c.g.A[i + 3]) g.p(x, y, c.g.A.subarray(i, i + 3), Math.max(...[0, 1, 2].map(n => c.g.E[i + n] / (c.g.A[i + n] || 1)))); } }); } } });
 // a Keeper, who is a creature and stands still. Which of the six it is goes by the note it keeps, as before
 { const rest = MORE.body; MORE.body = (w, x, y, b, light) => { if (w.side !== "npc") return rest?.(w, x, y, b, light); const n = "keeper" + (Math.imul(seedOf(w.note || w.name), 0x9e3779b1) >>> 16) % 6; if (!PEOPLE[n]) return rest?.(w, x, y, b, light);
   const f = w.mt < 1 ? 3 + (w.step & 1) : calm ? 0 : Math.sin(time * 1.6 + x) > 0 ? 1 : 0, dx = nigh(at(me)[0] - x, LX), dy = nigh(at(me)[1] - y, LY), near = w.mt >= 1 && Math.hypot(dx, dy) < T * 1.6; spr("pe" + n + (near ? 2 : f), x, y + 1, { z: b, flip: PEOPLE[n].still ? 1 : dx < 0 ? -1 : 1, flash: w.flash }); light(x, y + 6, 26, 90, [1, .8, .5], .42); PEOPLE[n].show?.(w, x, y, light); return true; }; }

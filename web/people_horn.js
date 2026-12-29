@@ -1,4 +1,5 @@
 "use strict";
+{ const P = KIN;
 // The horn player. A horn that got up out of its case: the brass pipe is wound into its body, goes up behind the nape and opens over the head,
 // and what it wears under it is the green felt it lay in. The mouthpiece stands off while it listens, and is at the dark when it plays.
 // The red cord on the pipe swings a frame late, and the bell opens wider when it is glad.
@@ -27,3 +28,4 @@ PEOPLE.horn = { draw(g, f, P) {
   P.over(g, () => { g.line(X + 9, y + 3, px, my + 3, BR[2], 2); g.r(px, my + 1, 2, 3, BR[3]); g.r(px - 1, my, 3, 2, BR[3]); g.r(px - 3, my - 1, 2, 4, BR[4]); });
   P.arm(g, FE, glad ? C + 9 : X + 2, glad ? y : y + 4, { bob, from: C - 4, v: .8 });
 } };
+}
