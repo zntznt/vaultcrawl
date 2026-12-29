@@ -24,6 +24,7 @@ from contextlib import contextmanager
 from runtime.entities import Actor
 from runtime.game import Game, _spend_matter
 from runtime.play import bfs_step
+from runtime.reactions import BURN_DAMAGE
 from runtime.systems import System
 from web.ground import disc, hall, lap, lay
 from web.figures import CLOCK, KNOTS, LEAPS, OWN, REACH, SMALL, WIDE
@@ -195,6 +196,8 @@ class Relit(Game):
         if chem is not None:                       # and what lies about after it, charged puddles and embers, takes no life of yours: only what was marked does
             def settle(g, go=chem.on_player_act):
                 hp = self.player.hp
+                if hp <= BURN_DAMAGE:              # nor by burning on: the engine would call it a death first
+                    self.player._burning = 0
                 go(g)
                 self.player.hp = max(hp, self.player.hp)
             chem.on_player_act = settle
