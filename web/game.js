@@ -167,7 +167,7 @@ const menu = $("menu"); let ask = null;
 function panel(m) { ask = m; menu.hidden = !m; menu.className = ""; $("c").classList.toggle("back", !!m); if (!m) return reach(); held.clear(); run = null; menu.innerHTML = ""; const add = (t, c, k) => { const e = document.createElement(t); e.textContent = c; if (k) e.className = k; menu.append(e); return e; };
   menu.setAttribute("aria-label", m.title); add("h2", m.title); m.lines.forEach(l => l && add("p", l, /^> \w/.test(l) ? "mine" : "")); m.options.forEach((o, i) => { const b = add("button", o); b.dataset.n = "123456789"[i] || ""; b.onclick = () => choose(i); });
   if (m.do !== "new") { const b = add("button", m.options.length ? "Leave it" : "Close", "quiet"); b.onclick = () => choose(-1); } menu.scrollTop = m.do === "talk" || m.title === "What has happened" ? 1e6 : 0; menu.querySelector("button").focus({ preventScroll: true }); reach(); }
-function choose(i) { const m = ask; panel(null); if (m.pick) return i >= 0 && m.pick(i); if (i >= 0 || m.do === "talk" || m.do === "act") send(m.do, i); }
+function choose(i) { const m = ask; panel(null); if (m.back) return m.back(); if (m.pick) return i >= 0 && m.pick(i); if (i >= 0 || m.do === "talk" || m.do === "act") send(m.do, i); }
 
 // ================================================================ things in the air
 const bits = []; let shake = 0, stop = 0, hurt = 0, pulse = null; const flashes = [];
@@ -179,7 +179,7 @@ const leaves = Array.from({ length: INDOORS ? 0 : 50 }, (_, i) => ({ s: i * 7.3,
 // ================================================================ acting it out
 let busy = false, soon = [], alarm = false; const later = (t, f) => soon.push([time + t, f]);
 const find = id => id === me.id ? me : who.find(w => w.id === id);
-async function send(verb, arg) { if (busy) return null; busy = true; let r;
+async function send(verb, arg) { if (busy || looking) return null; busy = true; let r;
   try { const q = await fetch("/act", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ do: verb, arg, realm: S.id }) }); if (!q.ok) throw 0; r = await q.json(); }
   catch { held.clear(); run = null; say("The archive does not answer. Reload the page to go on from here."); return null; } finally { busy = false; }
   // ponytail: new ground means a fresh page. The engine remembers everything, so nothing is lost but a blink.
@@ -194,7 +194,7 @@ let strides = +(getHere("strides") || 0), stirred = 0;
 function quiet() { const q = strides > 3 && !ask && !aim && time - stirred < 9 && !(mouse.on && mouse.y > innerHeight - 130 && time - mouse.at < 3); document.body.classList.toggle("quiet", q); }
 function hear(s) { if (!s.fx.some(f => f.t === "door")) return take(s); busy = true; document.body.classList.add("dark");      // through a door: the eye shuts, and opens somewhere else
   setTimeout(() => { busy = false; Object.assign(me, { x: s.me.x * 2, y: s.me.y * 2, fx: s.me.x * 2, fy: s.me.y * 2, mt: 1 }); strides++; stirred = time; if (run?.do === "goto") run = null; take(s); cam.set = 0; document.body.classList.remove("dark"); }, calm ? 0 : 420); }
-function take(s) { st = s; alarm = s.fx.some(f => f.t === "hit" && f.b === me.id);
+function take(s) { if (st.alive && !s.alive) parting(st, s); st = s; alarm = s.fx.some(f => f.t === "hit" && f.b === me.id);
   if (s.me.x * 2 !== me.x || s.me.y * 2 !== me.y) { strides++; stirred = time; } if (s.marks.length || s.me.hp < s.me.max * .6 || s.actors.some(a => a.foe && !a.asleep) || s.fx.some(f => f.t === "hit" || f.t === "relit" || f.t === "open")) strides = 0;
   me.was = at(me); me.ride = null; const ride = !calm && s.fx.find(f => f.t === "ride" && f.me); if (ride) { board(ride); Object.assign(me, { x: s.me.x * 2, y: s.me.y * 2, fx: s.me.x * 2, fy: s.me.y * 2, mt: 1 }); } else go2(me, s.me.x * 2, s.me.y * 2); me.hp = s.me.hp; me.max = s.me.max;
   const here = new Set(s.actors.map(a => a.id)), slain = new Set(s.fx.filter(f => f.t === "die").map(f => f.b));
@@ -203,8 +203,8 @@ function take(s) { st = s; alarm = s.fx.some(f => f.t === "hit" && f.b === me.id
   let t = 0; for (const f of s.fx) { if (f.t === "hit") { later(t, () => strike(f)); t += f.a === me.id ? .10 : .07; } else if (f.t === "die") later(t, () => fall(f)); else if (f.t === "bolt") later(t + Math.random() * .2, () => bolt(f)); else if (ACT[f.t]) { const T0 = t; later(t, () => ACT[f.t](f, T0)); if (f.t === "swing") t += .03; } else later(t, () => mark(f)); }
   for (const [m, tag] of s.log) say(m, tag === "ambient");
   sight(); spillage(); rooted(); footing(); carry(); hud();
-  if (!s.alive || s.won) { const k = "lit:" + S.world, was = +(getKept(k) || 0), n = s.score, room = c => `${c} room${c === 1 ? "" : "s"}`; if (n > was) setKept(k, n);
-    setTimeout(() => panel({ do: "new", title: s.won ? "The archive is lit" : "Your candle goes out", lines: [`You lit ${room(n)}${s.won ? " and the heart of it all" : ""}.`, n > was && was ? `The furthest anyone has come. It was ${was}.` : was > n ? `The furthest anyone has come is ${room(was)}.` : ""], options: ["Begin again"] }), s.won ? 5200 : 1500); } }
+  if ((!s.alive || s.won) && !s.again) { const k = "lit:" + S.world, was = +(getKept(k) || 0), n = s.score, room = c => `${c} room${c === 1 ? "" : "s"}`; if (n > was) setKept(k, n);
+    over = { do: "new", title: s.won ? "The archive is lit" : "Your candle goes out", lines: [`You lit ${room(n)}${s.won ? " and the heart of it all" : ""}.`, n > was && was ? `The furthest anyone has come. It was ${was}.` : was > n ? `The furthest anyone has come is ${room(was)}.` : ""], options: before && !s.won ? ["Begin again", "Look back one turn"] : ["Begin again"], pick: i => i ? lookBack() : send("new") }; setTimeout(() => panel(over), s.won ? 5200 : 1500); } }
 function strike(f) { const a = find(f.a), b = find(f.b), [x, y] = b ? at(b) : [(f.at[0] * 2 + .5) * T, (f.at[1] * 2 + .5) * T]; if (!seen[idx(f.at[0] * 2, f.at[1] * 2)]) return;
   if (a) { const dx = f.at[0] * 2 - a.x, dy = f.at[1] * 2 - a.y; a.lx = Math.sign(dx); a.ly = Math.sign(dy); a.lt = 0; if (dx) a.face = Math.sign(dx); }
   if (b) b.flash = 1; if (b === me) { hurt = 1; shake = 5; burst(x, y, "", 9, [1, .25, .15]); return number(x, y, f.n, [1, .34, .22]); }
@@ -216,8 +216,9 @@ function mark(f) { const o = find(f.b); if (!o) return; const [x, y] = at(o); if
   else if (f.t === "cast") cast(f.what.toLowerCase(), x, y, f.broke); else if (f.t === "forge") forging(f.what.toLowerCase(), x, y, f.tier);
   else if (f.t === "fray") { const c = hueOf(f.what.toLowerCase()); burst(x, y, "", 12, [.5, .7, 1], .8); if (f.broke) shatter(x, y, c); } }
 // ---- the point of it all: words taken, and words brought home
-const home = new Set(st.lit), heldNow = new Float32Array(M.W * M.H), heldAt = new Float32Array(M.W * M.H), heldTex = new Uint8Array(M.W * M.H); let glance = null, dusky = true;
-for (let k = 0; k < heldNow.length; k++) { const p = S.places[M.room[k] - 1]; heldNow[k] = !p || !p.title || (S.depths && !p.heart) ? .5 : home.has(p.id) ? 1 : 0; heldTex[k] = heldNow[k] * 255; }
+const home = new Set(), heldNow = new Float32Array(M.W * M.H), heldAt = new Float32Array(M.W * M.H), heldTex = new Uint8Array(M.W * M.H); let glance = null, dusky = true;
+function glow(lit) { home.clear(); for (const n of lit) home.add(n); for (let k = 0; k < heldNow.length; k++) { const p = S.places[M.room[k] - 1]; heldNow[k] = !p || !p.title || (S.depths && !p.heart) ? .5 : home.has(p.id) ? 1 : 0; heldTex[k] = heldNow[k] * 255; heldAt[k] = 0; } dusky = true; }
+glow(st.lit);
 function warm(dt) { if (!dusky) return; dusky = false; for (let k = 0; k < heldNow.length; k++) if (heldAt[k]) { dusky = true; if (time < heldAt[k]) continue; heldNow[k] += dt * 1.9; if (heldNow[k] >= 1) { heldNow[k] = 1; heldAt[k] = 0; } heldTex[k] = heldNow[k] * 255; }
   gl.bindTexture(gl.TEXTURE_2D, tx.held); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, M.W, M.H, gl.RED, gl.UNSIGNED_BYTE, heldTex); }
 const cry = (w, x, y, c, h = 34) => [...w].forEach((d, i) => d !== " " && bit({ x: x + (i - (w.length - 1) / 2) * 6, y: y + 3, h, vh: 20, g: 12, life: 1.25, ch: d.charCodeAt(0), c, k: 1.4 }));
@@ -556,7 +557,7 @@ function extras(q, c) { const x = q.x, y = q.y, [ix, iy] = image(x, y); if (ix <
 }
 // ---- captions: point at a thing and it tells you what it is
 function words(ptr) {
-  let t = uiTip; if (!t && mouse.on && !ask) { const near = (X, Y, r) => { const [x, y] = image(X, Y); return Math.hypot(ptr[0] - x, (ptr[1] - y) * 1.1) < r; }; const w = who.find(w => { const [x, y] = at(w); return seen[idx(w.x, w.y)] && near(x, y - 14, 18); });
+  let t = uiTip; if (!t && mouse.on && (!ask || looking)) { const near = (X, Y, r) => { const [x, y] = image(X, Y); return Math.hypot(ptr[0] - x, (ptr[1] - y) * 1.1) < r; }; const w = who.find(w => { const [x, y] = at(w); return seen[idx(w.x, w.y)] && near(x, y - 14, 18); });
     if (w) t = [w.name, w.foe ? `${w.hp} of ${w.max} life, hits for ${w.hits}${w.asleep ? w.stands ? ". Its house stands with you" : ". It has not noticed you" : w.open ? ". Wide open" : ""}${w.score.length ? `. ${w.score.map(([s, e]) => `${e} ${SHAPED[s]}`).join(", then ")}` : ""}` : w.look.join(", ")]; else if (t = MORE.tips.map(f => f(...cellAt(ptr[0], ptr[1]))).find(Boolean)); else { const [cx, cy] = cellAt(ptr[0], ptr[1]), hit = (peek || st.marks).find(m => m[0] === cx && m[1] === cy); const o = st.things.find(o => NAMED(o[0]) && near((2 * o[1] + .5) * T, (2 * o[2] + .5) * T, 15)); const p = !o && props.find(p => vis[idx(p.x / T | 0, p.y / T - .5 | 0)] > .5 && near(p.x, p.y - 14, 22)); const rig = st.rigs.find(r => near((2 * r[0] + .5) * T, (2 * r[1] + .5) * T, 17)); if (hit) t = sum(hit); else if (rig) t = [S.rigs[rig[2]][0], rig[3] ? `It needs ${rig[3]} more turn${rig[3] > 1 ? "s" : ""}.` : `Walk into it: ${S.rigs[rig[2]][1]}. A blast beside it sets it off too.`]; else if (o) t = [named(o), todo(o)]; else if (p) t = [p.name, p.dim && p.gives && !home.has(p.note) ? `Dark. Light it for ${p.gives[0]}: ${p.gives[1]}` : p.say]; } }
   if (t && !t[0]) t = null; if (t) { if (tip.dataset.k !== t.join()) { tip.dataset.k = t.join(); tip.innerHTML = "<b></b><span></span>"; tip.firstChild.textContent = t[0]; tip.lastChild.textContent = t[1]; } tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, mouse.x + 22) + "px"; tip.style.top = (t[2] ? $("can").getBoundingClientRect().top - tip.offsetHeight - 10 : mouse.y > innerHeight * .7 ? mouse.y - tip.offsetHeight - 26 : mouse.y + 14) + "px"; }
   tip.style.opacity = t ? 1 : 0; desk();

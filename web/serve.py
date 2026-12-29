@@ -41,6 +41,9 @@ from web.worlds import plan as plan_worlds
 
 HERE = Path(__file__).parent
 FILES = {"/": ("index.html", "text/html"), **{f"/{p.name}": (p.name, "text/javascript") for p in sorted(HERE.glob("*.js"))}}
+# what the engine says as it takes life from you by its own means, which is no blow and no mark
+BITES = re.compile(r"^(Spikes|Its ward bites|You bleed|You burn|The blast tears|The warded cache)")
+WAY = dict(h="left", l="right", k="up", j="down", y="up and left", u="up and right", b="down and left", n="down and right")
 TALK = ("Speak with it", "Ask its history", "Offer matter", "Confide a truth", "Seek a truce")
 # While you walk and fight, only what changes your fortunes is worth reading. The log (m) keeps it all.
 WALKING = {"", "new", "move", "goto", "explore", "wait", "dream"}
@@ -159,6 +162,7 @@ class Session:
         self.stood = {}          # where furniture stood at first sight, so opening a chest moves nothing
         self.talk = self.parley = None
         self.heard, self.last, self.verb = 0, "", ""
+        self.had, self.end = {}, None      # what the page was last given to show, and how the last turn of a lost run went
         root = vault or (m.get("generatedFrom") or {}).get("vaultPath") or ""
         self.notes, self.scrub = {}, str
         if root and Path(root).is_dir():
@@ -349,7 +353,9 @@ class Session:
             boons=[[k, n, BOONS[k][0], boon_line(k, n)] for k, n in g.boons.items()],
             marks=self.marks(ahead), kinds=g.law.kinds, steam=[[*c, n] for c, n in g.steam.items()], sparks=g.sparks, most=g.most(),
             arts=self.arts(), can=self.can(ahead), shoves=self.shoves(), throws=self.throws(), builds=self.builds(), goal=self.goal(), safe=self.safe(ahead), knot=self.knot(), held="" if g.held is None else ELEMENTS[g.held], spare=g.spare, alive=g.alive, won=g.won, fx=g.fx)
-        g.fx = []
+        if self.end and not g.alive:
+            out["end"] = self.end
+        g.fx, self.had = [], out
         return out
 
     def marks(self, ahead) -> list:
@@ -698,7 +704,8 @@ class Session:
         if self.talk is not None and do != "talk":
             self.talk = self.parley = None
         fn = self.converse if self.talk is not None else getattr(self, "do_" + do, None)
-        hp = {tag(a): a.hp for a in [g.player, *g.actors]}
+        hp, at, said = {tag(a): a.hp for a in [g.player, *g.actors]}, (g.player.x, g.player.y), len(g.messages)
+        who, land = {tag(a): a.name for a in g.actors}, g._realm
         out = (fn(arg) if fn else None) or {}
         # wounds nobody struck: fire, thorns, bad air. Report what the blows do not explain.
         struck = {}
@@ -709,7 +716,50 @@ class Session:
             d = a.hp - hp.get(tag(a), a.hp) + struck.get(tag(a), 0)
             if d:
                 g.fx.append(dict(t="hurt" if d < 0 else "mend", b=tag(a), at=[a.x, a.y], n=abs(d)))
+        if not g.alive:
+            self.end = dict(life=hp[tag(g.player)], did=self.did(do, arg, at, land, who), came=self.came(who, g.messages[said:]))
         return out
+
+    def did(self, do, arg, at, land, who) -> str:
+        """What you did in the turn that was your last: in the words it was offered in, or by where it took you."""
+        g, p = self.game, self.game.player
+        dx, dy = g.off(at, (p.x, p.y)) if g._realm == land else (0, 0)
+        far, way = max(abs(dx), abs(dy)), next((WAY[k] for k, d in DIRS.items() if d == (dx, dy)), "")
+        went = f"You went {way}" if way else f"You ended the turn {far} squares away" if far else ""
+        if do in ("move", "goto", "explore"):
+            blow = next((f for f in g.fx if f["t"] == "hit" and f["a"] == tag(p) and f["b"] in who), None)
+            if blow:
+                return f"You struck {who[blow['b']]}" + (f" for {blow['n']}" if blow["n"] else ", which did nothing") + "."
+            rig = next((RIGS[f["what"]][0] for f in g.fx if f["t"] == "rig"), "") if do != "explore" else ""
+            if rig:
+                return f"You chose: {rig}."
+            if do != "move":
+                return (went or "You ended the turn on the same square") + (", one step of a walk." if do == "explore" or arg != [p.x, p.y] else ".")
+            return "You went " + WAY.get(arg, "nowhere") + ("." if (dx, dy) == DIRS.get(arg) else f", and ended the turn {far} squares away." if far > 1 else ", and ended the turn beside where you began." if far else ", and ended the turn on the same square.")
+        if do == "wait":
+            return "You waited."
+        words = next((w[1] for w in self.had.get({"shove": "shoves", "toss": "throws", "build": "builds"}.get(do), ()) if w[0] == arg), "") or next(
+            (o[3] for o in self.had.get("can", ()) if o[1] == do and o[2] == arg), "")
+        if do == "art" and isinstance(arg, list):
+            words = arg[0]
+        return (f"You chose: {words}." if words else "You did something with what you carry.") + (f" {went}." if went else "")
+
+    def came(self, who, said) -> list:
+        """What came of it, in the order it came: every wound, whose it was and how much. No word on what caused what."""
+        g, me, out = self.game, tag(self.game.player), []
+        for f in g.fx:
+            if f["t"] == "hit" and f["b"] == me:
+                of = " and ".join(e for i, e in enumerate(ELEMENTS) if f["what"] >> i & 1)
+                out.append({"blow": f"{f['by']} hit you for {f['n']}.", "throw": f"{f['by']} threw you out, for {f['n']}.",
+                            "own": f"A blast of your own went off under you: {of}, for {f['n']}."}.get(
+                    f["how"], f"A mark went off under you: {of}, for {f['n']}." + (f" {f['by']} had laid it." if f["by"] else "")))
+            elif f["t"] == "hurt" and f["b"] == me:
+                out.append(" ".join([*(m for m in said if BITES.match(m)), f"That took {f['n']}."]))
+            elif f["t"] == "boon" and f["what"] == "rack":
+                out.append("A spare candle took over, with 10 life.")
+            elif f["t"] == "die" and f["b"] in who and any(a["id"] == f["b"] for a in self.had.get("actors", ())):
+                out.append(f"{who[f['b']]} fell.")
+        return [re.sub(r"(?:^|(?<=\. ))[a-z]", lambda c: c[0].upper(), line) for line in out]
 
     @staticmethod
     def ask(do, title, options, lines=()):

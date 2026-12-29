@@ -148,7 +148,7 @@ class Heavy(Toy):
         """It has had enough of you. You lie before its room, and it is back in its bed, whole."""
         p, door, name = g.player, self.at(g).get("doors", {}).get(a.source), a.name.split(" of ")[0]
         g.fx.append(dict(t="heavy", what="out", at=[p.x, p.y], say=f"{name} throws you out. Nothing you did to it has held: get something ready, or leave it be."))
-        g._wound(a, THROW)
+        g._wound(a, THROW, how="throw")
         if not g.alive:
             return
         if door and g.holders.get(a.source) is a and (a.x, a.y) in (room := set(g._room(a.source))):
