@@ -7,7 +7,7 @@ from tests.test_relight import play  # noqa: F401
 from web.folk import PEOPLE
 from web.puzzles import PUZZLES
 from web.puzzles.scarf import MOST, Paper, gap, her
-from web.toys import TOYS
+from web.toys import TOYS, life
 
 LIFE, TAIL = next(t for t in TOYS if t.name == "life"), PUZZLES["scarf"]
 
@@ -132,3 +132,17 @@ def test_the_cord_is_pulled_even_with_somebody_beside_you_who_would_talk(laid, m
     said = [q[3] for t in TOYS for q in t.can(g) if q[0] == "a"]
     assert said == ["Pull the cord: all of this goes back to how it was"]
     assert any(t.act(g) for t in TOYS) and any(d["id"] == o["page"] for d in LIFE.at(g)["drops"])
+
+
+def test_a_silverfish_eats_one_page_and_leaves_you_the_next(laid):
+    g, o = next(q for q in map(laid, range(4)) if q[1])
+    s = LIFE.at(g)
+    fish = life.add(s, "silverfish", o["start"], want=None)
+    g.player.x, g.player.y = o["cord"]
+    step(g)
+    assert TAIL.lies(g, o) is None
+    TAIL.undo(g, o)
+    her(g)["at"] = o["home"]
+    fish["at"] = fish["home"] = o["start"]
+    step(g)
+    assert TAIL.lies(g, o)

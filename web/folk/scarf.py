@@ -123,8 +123,8 @@ class Scarf(Person):
             return self.play(w, f)
         f["rest"] = max(0, f.get("rest", 0) - 1)
         tailor = w.person("tailor")
-        if f["rest"]:                          # she tells him all about it
-            if not (tailor and 1 < w.gap(tailor["at"], f["at"]) <= FAR and w.to(f, tailor["at"], 2)):
+        if f["rest"]:                          # she tells him all about it, unless there is a page to run with
+            if not (tailor and not self.game(w)[2] and 1 < w.gap(tailor["at"], f["at"]) <= FAR and w.to(f, tailor["at"], 2)):
                 w.wander(f, .7)
             return True
         if self.seek(w, f) or self.tease(w, f):

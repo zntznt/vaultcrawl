@@ -222,6 +222,8 @@ class Tail(Puzzle):
             how += " The girl with the scarf has hurt her knee and is not playing."
         elif f["pose"] == "walk":
             how += " The girl with the scarf is walking with you, and not playing."
+        elif gap(f["at"], o["start"]) > 16:
+            how += " The girl with the scarf is too far off just now to see it."
         elif mind(g, "scarf")["you"] < -1:
             how += " The girl with the scarf does not play with you any more."
         return f"The page has to pass over {'both' if n == 2 else f'all {n}'} stamps. {how}"
