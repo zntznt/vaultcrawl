@@ -6,7 +6,7 @@ import pytest
 from tests.test_relight import play  # noqa: F401
 from web.heavy.scale import NEAR
 from web.marks import CHARGE, add
-from web.relight import BLOW, LIFE, gap
+from web.relight import BLOW, LIFE, MEND, gap
 from web.toys import TOYS
 
 HEAVY = next(t for t in TOYS if t.name == "heavy")
@@ -149,6 +149,42 @@ def test_the_same_moves_come_to_the_same_end(play):  # noqa: F811
                 break
         ends.append((g.player.hp, a.hp, b.hp, (a.x, a.y), g.turn))
     assert ends[0] == ends[1]
+
+
+def test_one_way_fell_whoever_stands_beside_it(play):  # noqa: F811
+    g = play().game
+    a, b = even(g, "beast")
+    b.hp = b.max_hp = a.max_hp = a.hp = 26
+    g.wait(False)
+    for _ in range(12):
+        a._staggered = b._staggered = 9
+        if b in g.actors:
+            strike(g, b)
+    assert b not in g.actors and a not in g.actors and a.source in g.lit
+
+
+def test_another_way_pay_with_your_own(play):  # noqa: F811
+    g = play().game
+    a, _ = even(g, "beast", other=False)
+    a.temper = ""
+    for _ in range(3):
+        a._staggered = 9
+        add(g.marks, (g.player.x, g.player.y), CHARGE, 9, 1)
+        g.wait(False)
+    assert g.alive and a not in g.actors and g.player.hp == 3 + MEND      # and a lit room gives a little back
+
+
+def test_you_can_leave(play):  # noqa: F811
+    g = play().game
+    a, _ = even(g, "beast", other=False)
+    a._staggered = 0
+    for _ in range(80):
+        me, far = (g.player.x, g.player.y), g._reach((a.x, a.y))
+        ways = [(i, j) for i in (-1, 0, 1) for j in (-1, 0, 1) if (i or j) and (c := (me[0] + i, me[1] + j)) not in g.steps and c not in g._gates and g.haven(c)]
+        if not a.awake:
+            break
+        g.try_move(*max(ways, key=lambda d: (far.get((me[0] + d[0], me[1] + d[1]), 0), d))) if ways else g.wait(False)
+    assert g.alive and g.player.hp >= g.player.max_hp // 2
 
 
 from web.heavy import BURDENS  # noqa: E402
