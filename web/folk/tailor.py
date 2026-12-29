@@ -90,6 +90,11 @@ class Tailor(Person):
                 w.did(f, "shy", cry="mm!")
             f["shy"] = g.turn + 12
             return True
+        return self.work(w, f) or self.thread(w, f) or self.again(w, f, self.seams(g))
+
+    def work(self, w, f) -> bool:
+        """What he has sewn, and what he has yet to."""
+        g, cuts = w.g, w.person("chart")
         loads, seams = g.loads, self.seams(g)
         f["held"] = [c for c in f.get("held", ()) if any(c in s for s in seams)]
         loose = next(((c, s) for s in seams for c in s if c in f["held"] and c not in loads and c != w.me and w.gap(c, f["at"]) <= 16), None)
@@ -106,7 +111,15 @@ class Tailor(Person):
                     sway(g, "tailor", "chart", -1)
                 w.did(f, "unpick", to=[*c], cry="mm!!" if blame else "mm?")
                 return True
-        return self.seam(w, f, loads, seams) or self.thread(w, f) or self.again(w, f, seams)
+        return self.seam(w, f, loads, seams)
+
+    @staticmethod
+    def pick(gap, at, things, seams, doors=(), no=None):
+        """Which two he would sew together next, standing here: two things sooner than a thing and a doorstep, of two kinds sooner than of one, and then
+        whatever is the least walk. Nothing beside a seam that is there already. Whoever wants to know beforehand asks this."""
+        ends = sorted((gap(c, at), c) for c in {*things, *doors} if not any(gap(c, e) < 3 for s in seams for e in s))
+        pairs = [((b not in things) + (c not in things), things.get(b) == things.get(c), n + gap(b, c), b, c) for n, b in ends for _, c in ends if gap(b, c) in LONG and no not in (b, c)]
+        return min(pairs)[3:] if pairs else None
 
     def seam(self, w, f, loads, seams) -> bool:
         """From one loose thing to another. He walks it, and the thread runs out behind him."""
@@ -121,16 +134,14 @@ class Tailor(Person):
             if g.turn % 3:
                 return False
             walk, far = [c for c in w.field(f["at"]) if c != w.me and w.gap(c, w.me) <= REACH - 2], lambda c: w.gap(c, f["at"])
-            sewn = lambda c: any(w.gap(c, e) < 3 for s in seams for e in s)
-            things = [c for c in loads if c in walk and far(c) <= REACH and not sewn(c)]
+            things = {c: e for c, e in loads.items() if c in walk and far(c) <= REACH}
             inside = w.s["dark"] | {*g.steps, *g._gates}
-            doors = [c for c in walk if far(c) <= REACH and not sewn(c) and any((c[0] + i, c[1] + j) in inside for i, j in ORTH)]
-            ends = sorted((far(c), c) for c in {*things, *doors})      # two things of two kinds, a thing and a doorstep, two doorsteps
-            pairs = [((b not in loads) + (c not in loads), loads.get(b) == loads.get(c), n + w.gap(b, c), b, c) for n, b in ends for _, c in ends if w.gap(b, c) in LONG and f.get("no") not in (b, c)]
-            if not pairs:
+            doors = [c for c in walk if far(c) <= REACH and any((c[0] + i, c[1] + j) in inside for i, j in ORTH)]
+            two = self.pick(w.gap, f["at"], things, seams, doors, f.get("no"))
+            if not two:
                 f["no"] = None
                 return False
-            f["end"], f["pulls"] = [*min(pairs)[3:]], 0
+            f["end"], f["pulls"] = [*two], 0
             f["ties"], f["stuck"] = [c for c in f["end"] if c in loads], 0
         a, b = map(tuple, f["end"])
         f["at_it"], goal = ["seam"], b if f["pulls"] else a
@@ -211,8 +222,12 @@ class Tailor(Person):
 
     def settled(self, w, f):
         f["at_it"] = None
-        if not self.mends(w, f, 5) and w.g.turn % 20 == 0:
+        if self.mends(w, f, 5):
+            return
+        if w.g.turn % 20 == 0:
             self.reel(f, 1)
+        if not self.work(w, f) and f["at"] != f["home"]:      # he has his lamp now, and goes on with his work
+            w.to(f, f["home"])
 
     # ---------------------------------------------------------------- when something is wrong
     def danger(self, w, f, foes):
