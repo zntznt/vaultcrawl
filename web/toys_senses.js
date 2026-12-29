@@ -21,7 +21,7 @@ function reach1([x, y, n]) { const k = [x, y, n, st.realm].join(); if (k === kep
   for (let i = 0; i < n && edge1.length; i++) { const out = []; for (const [a, b] of edge1) for (let j = -1; j < 2; j++) for (let h = -1; h < 2; h++) { const c = near(a + h, 1, LX), d = near(b + j, 1, LY), q = d * CW + c; if (far.has(q) || rock(c, d)) continue; far.add(q); out.push([c, d]); } edge1 = out; }
   return ring = edge1.filter(c => there(...c)); }
 function noise(o) { const [x, y] = px2(o), beat = calm ? .5 : time * .9 % 1; spr("sncrack", x, y + 8, { m: 6, z: 2 });
-  reach1(o).forEach(([cx, cy], i) => { const [X, Y] = px2([cx, cy]), k = calm ? 1.2 : .8 + .6 * Math.max(0, Math.sin(time * 4 - i * .4)), wide = Math.abs(nigh(X - x, LX)) < Math.abs(nigh(Y - y, LY)); spr(wide ? { w: 24, h: 4 } : { w: 4, h: 24 }, X, Y + (wide ? 5 : 15), { m: 6, z: 1, c: PAPER, k: k * 1.5 }); });
+  reach1(o).forEach(([cx, cy], i) => { const [X, Y] = px2([cx, cy]), k = calm ? 1.2 : .8 + .6 * Math.max(0, Math.sin(time * 4 - i * .4)), wide = Math.abs(nigh(X - x, LX)) < Math.abs(nigh(Y - y, LY)); spr(wide ? { w: 24, h: 4 } : { w: 4, h: 24 }, X, Y + (wide ? 5 : 15), { m: 3, z: 1, c: PAPER, k: k * 1.5 }); });
   if (!calm) for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, r = beat * o[2] * T * 1.6; spr("dot", x + Math.cos(a) * r, y + 4 + Math.sin(a) * r * .8, { m: 3, z: 1, c: PAPER, k: 1.1 * (1 - beat) }); } }
 const lure = () => { const all = aiming?.brew?.filter(w => w[0] === "lure"); if (!all?.length) return null; const [cx, cy] = mouse.on ? cellAt(...toWorld()) : [], w = all.find(w => w[1] === cx && w[2] === cy) || all[0]; return [w[1], w[2], 15]; };
 
