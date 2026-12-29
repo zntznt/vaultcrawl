@@ -17,22 +17,31 @@
 <main><div id="candle"><i></i></div><p id="what" role="status">Finding a candle</p><p id="small">The first visit downloads about 7 MB. After that it is quick.</p><button id="over" hidden>Start over instead</button><p id="small2"><a href="https://github.com/zntznt/vaultcrawl">How it is made</a>, with Python in the page by <a href="https://pyodide.org">Pyodide</a></p></main>
 <script type="module">
   const $ = id => document.getElementById(id), SAYS = ["Finding a candle", "Unpacking the notes", "Putting the rooms in the dark", "Going in"];
-  // what is kept is the list of your moves (web/keep.py). Another version of the game would play them differently, so then only the graves stay
+  // what is kept is the list of your moves (web/keep.py). Other notes or other rules would play them differently, so the worker holds the mark
+  // they were kept under against the game that came. If it is another, the run is not played back, and not written over until you say so: then only the graves stay
   // ponytail: one run a browser. Two tabs write over each other, last one wins
-  const KEPT = "vaultcrawl:run", MADE = "MADE", store = { get() { try { const k = JSON.parse(localStorage.getItem(KEPT)); return !k ? "" : k.made === MADE ? k.run : JSON.stringify({ left: JSON.parse(k.run).left }); } catch { return ""; } }, set(run) { try { localStorage.setItem(KEPT, JSON.stringify({ made: MADE, run })); } catch {} } };
-  const worker = new Worker("worker.js", { type: "module" }), waiting = new Map(); let n = 0, leaving = false;
+  const KEPT = "vaultcrawl:run", store = { get() { try { const { made, run } = JSON.parse(localStorage.getItem(KEPT)); return { was: made, kept: run || "" }; } catch { return { kept: "" }; } }, set(run) { try { localStorage.setItem(KEPT, JSON.stringify({ made, run })); } catch {} }, drop() { try { localStorage.removeItem(KEPT); } catch {} } };
+  let made = "MADE";
+  const worker = new Worker(`worker.js?${made}`, { type: "module" }), waiting = new Map(); let n = 0, leaving = false;
   window.took = [];                                // how long each turn thought, for whoever is measuring
   window.ask = body => new Promise((yes, no) => { waiting.set(++n, [yes, no]); worker.postMessage({ id: n, body }); });
-  const sorry = why => { console.error(why); $("over").hidden = !store.get(); $("what").textContent = "The game could not start in this browser."; $("small").textContent = "It needs a recent version of Chrome, Edge, Firefox or Safari. Reloading sometimes helps."; };
-  $("over").onclick = () => { leaving = true; try { localStorage.removeItem(KEPT); } catch {} location.reload(); };
+  const sorry = why => { console.error(why); $("over").hidden = !store.get().kept; $("what").textContent = "The game could not start in this browser."; $("small").textContent = "It needs a recent version of Chrome, Edge, Firefox or Safari. Reloading sometimes helps."; };
+  $("over").onclick = () => { leaving = true; store.drop(); location.reload(); };
+  const lost = changed => {
+    $("what").textContent = changed ? "The game has changed since you last played." : "Your last run could not be played back.";
+    $("small").textContent = (changed ? `Your ${changed} move${changed > 1 ? "s" : ""} could lead somewhere else now, so that run cannot go on. ` : "") + "It is kept until you begin a new one. The graves of the runs before it stay.";
+    $("over").textContent = "Begin a new run"; $("over").hidden = false;
+    $("over").onclick = () => { let old = {}; try { old = JSON.parse(store.get().kept); } catch {} if (old.moves?.length) store.set(JSON.stringify({ left: old.left })); else store.drop(); location.reload(); };
+  };
   worker.onerror = e => sorry(e.message);
   worker.onmessage = ({ data: d }) => {
     if (d.id) { const [yes, no] = waiting.get(d.id); waiting.delete(d.id); if (d.why) { console.error(d.why); return no(Error(d.why)); } window.took.push(d.ms); if (!leaving) store.set(d.kept); return yes(d.text); }
+    if (d.step === -2) return lost(d.changed);
     if (d.step < 0) return sorry(d.why);
     $("what").textContent = d.of ? "Retracing your steps" : SAYS[d.step]; $("candle").style.setProperty("--lit", d.step + (d.of ? d.done / d.of : 0));
     if (d.of) { $("small").textContent = `${d.done} of ${d.of}`; $("over").hidden = d.of < 100; }
-    if (d.step === 3) { $("over").hidden = true; const f = document.createElement("iframe"); f.title = "Vaultcrawl"; f.src = "room/index.html"; f.onload = () => { f.classList.add("on"); f.contentWindow.focus(); document.querySelector("main").inert = true; }; document.body.append(f); window.inside = performance.now(); }
+    if (d.step === 3) { made = d.made; $("over").hidden = true; const f = document.createElement("iframe"); f.title = "Vaultcrawl"; f.src = "room/index.html"; f.onload = () => { f.classList.add("on"); f.contentWindow.focus(); document.querySelector("main").inert = true; }; document.body.append(f); window.inside = performance.now(); }
   };
-  worker.postMessage({ made: MADE, kept: store.get() });
+  worker.postMessage({ made, ...store.get() });
 </script>
 </html>
