@@ -14,7 +14,7 @@ from web.heavy import Burden
 from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, WATER
 from web.places import KIND, spare
 
-HOLD, HELD, GLOW = 4, 50, 5           # the fuse of a mark that waits, wound up again every turn, and what tells it from others; how many turns light stays on it
+HOLD, HELD, GLOW = 4, 50, 8           # the fuse of a mark that waits, wound up again every turn, and what tells it from others; how many turns light stays on it
 
 BRIGHT = FIRE, CHARGE, LIGHT            # what burns, sparks or shines
 
@@ -97,11 +97,15 @@ class Gloam(Burden):
         if way and a.awake and not self.lit(g, a) and g.lap((p.x + way[0], p.y + way[1])) == (a.x, a.y):
             self.seen(g, a)                        # you struck it, for nothing
         a.glow, a.shone = GLOW if a.shone else max(0, a.glow - 1), False
+        for o in g.actors:                         # nor have the loose lines that come with it
+            if getattr(o, "lord", None) is a and o.score[0][1] in BRIGHT:
+                o.score = [(o.score[0][0], a.kinds[0])]
+                o.kinds = [a.kinds[0]]
         if not self.lit(g, a):
             a.open = a.won = 0
         if not (tiles := self.held(g, a)):
             return
-        if not a.awake:                            # it has let you go, and its marks with you
+        if not a.awake or g.loses(a):              # it has let you go, and its marks with you
             return g._sweep(set(tiles))
         if not self.lit(g, a):
             return self._wait(g, a, tiles)
@@ -112,8 +116,9 @@ class Gloam(Burden):
     def leads(self, g, a) -> bool:
         if self.lit(g, a):
             return False
-        if (t := g.trade(a)) and t.plan(g, a):
-            a.open = 0
+        done = (t := g.trade(a)) and t.plan(g, a)
+        a.open = 0                                 # a Wisp says it is, when its wings are
+        if done:
             return True
         for k in range(len(a.score)):              # one figure a turn, and never the same colour twice on one square
             n = (a.beat + k) % len(a.score)
@@ -125,10 +130,10 @@ class Gloam(Burden):
         if max(map(abs, g.off((a.x, a.y), me := g.prey(a)))) > 1:      # nothing hurts it in the dark, its own marks neither: it comes right across them, and sets them off as it comes
             was, mine = g.marks, set(self.held(g, a))
             g.marks = {c: m for c, m in was.items() if c not in mine}
-            g._walk(a, me)
+            if not g._walk(a, me) and (home := getattr(a, "post", None) or getattr(a, "_home", None)):
+                g._retire(a, home)                 # no way to you
             g.marks = was
-            return (a.x, a.y) in mine
-        return False
+        return True
 
     # ---------------------------------------------------------------- what the page is told
     def says(self, g, a) -> str:
