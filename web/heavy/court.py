@@ -1,9 +1,10 @@
-"""Attended. Small ones of its own kind go where it goes, and keep it between themselves and you. While one of them stands beside it nothing that hits it counts, and while one is
-left another comes in at its door for each that falls. So they go all at once, or not at all, or somebody has to keep the door.
+"""Attended. Small ones of its own kind go where it goes. While one of them stands beside it nothing that hits it counts, and it mends. The last to come in keeps its door,
+and for each that falls the next one comes in there and that one goes to it, while any is left. So: a moment when nobody is beside it, or all of them for good.
 
-They do no harm, and look at nothing but it. They know its own marks and step back from them; anybody else's they do not see. Whatever has a creature's eye instead of you has theirs
-too, and then they leave it. They are creatures like any other: they can be struck, shoved, washed off, frozen, thrown together, shut out. What is left of one is loaded, but it does not last out the turn.
-Whoever stands beside it when something goes off has stood beside it, even if that was the end of them: so one blast never does both, and the next turn it is alone.
+They do no harm, and look at nothing but it. They know its own marks and step back from them; anybody else's they only avoid while there is another place beside it.
+Whatever has a creature's eye instead of you has theirs too, and then they leave it. They are creatures like any other: they can be struck, shoved, frozen, thrown together, shut out.
+What is left of one is loaded, but it does not last out the turn. Whoever stands beside it when something goes off has stood beside it, even if that was the end of them:
+so one blast never does both, and the next turn it is alone.
 """
 from __future__ import annotations
 
@@ -16,7 +17,6 @@ from web.heavy import Burden
 MANY = 3                              # how many are with it, and one more at danger 5
 RUN = 2                               # squares a small one goes in a turn
 LIFE = 1                              # and what it can take
-BARE = 1
 TENDS = 1                             # life it gets back in a turn while one of them is with it
 
 
@@ -26,7 +26,7 @@ def spot(a) -> tuple:
 
 class Court(Burden):
     name, word = "court", "Attended"
-    rule = f"While one of its own stands beside it, nothing that hits it counts, and it mends {TENDS} a turn. While one of them is left, another comes in at its door for each that falls."
+    rule = f"While one of its own stands beside it, nothing that hits it counts, and it mends {TENDS} life a turn. One of them keeps its door: while any is left, another comes in there for each that falls."
     sign = "Many small tracks go in here, and none come out. The floor in there is swept: nothing lies about."
 
     @staticmethod
@@ -52,7 +52,7 @@ class Court(Burden):
         for c in sorted(room & g.system("structures").crystals.keys()):      # they keep its room swept: whatever is to go off in there, somebody has to bring
             del g.system("structures").crystals[c]
             g.level.bodies.pop(c, None)
-        for c in sorted(room & g.rigs.keys()) if BARE else ():
+        for c in sorted(room & g.rigs.keys()):
             del g.rigs[c]
         busy = g._busy() | {*g.steps, *g._gates}
         for c in sorted((c for i, j in CLOCK for c in [(a.x + i, a.y + j)] if c in room and c not in busy and g.level.walkable(*c)), key=lambda c: (-self._far(g, spot(g.player), c), c))[:self.many(a)]:
@@ -63,7 +63,7 @@ class Court(Burden):
         g._arm(o, 1)
         o.hp = o.max_hp = LIFE
         o.atk, o.shape, o.awake, o.lord, o.small, o.guarded = max(2, a.atk // 2), "jab", a.awake, a, True, True
-        e = next(e for e in a.kinds if all(q.score[0][1] != e for q in a.court))      # each its own colour: two alike would go off with each other as they fall
+        e = next((e for e in a.kinds if all(q.score[0][1] != e for q in a.court)), a.kinds[0])      # each its own colour: two alike would go off with each other as they fall
         o.danger, o.score, o._home, o.speed = 5, [("jab", e)], getattr(a, "_home", spot(a)), 0        # as dark as it gets, so nothing arms it anew
         g.actors.append(o)
         a.court.append(o)
@@ -89,7 +89,7 @@ class Court(Burden):
         now = (g.ahead() or [{}])[0]
         them = [o for o in a.court if o.hp > g.takes(o, now.get(spot(o), (0,))[0]) and any(o is q for q in g.actors)]
         own = self._own(g, a, wait) if them else ()
-        return any(self._by(g, a, spot(o)) if getattr(o, "_staggered", 0) else self._by(g, a, self._next(g, a, o, own)) for o in them)
+        return any(self._by(g, a, spot(o)) if getattr(o, "_staggered", 0) or len(them) == len(a.court) and self._keeps(g, a, o) else self._by(g, a, self._next(g, a, o, own)) for o in them)
 
     def _own(self, g, a, wait, every=False) -> set:
         """The squares on which its own marks go off at the end of the turn after they have moved, with all that runs on or splashes from there, and
@@ -108,6 +108,11 @@ class Court(Burden):
         return out
 
     # ---------------------------------------------------------------- where they go
+    def _keeps(self, g, a, o) -> bool:
+        """The last to come in stays by the door until the next one does."""
+        mat = self.at(g, a).get("mat")
+        return bool(mat) and len(a.court) >= self.many(a) and o is a.court[-1] and max(map(abs, g.off(mat, spot(o)))) <= 1
+
     def _walk(self, g, a, o) -> dict:
         """{square: (steps, from where)} for this one, until it has seen every side of the one it belongs to."""
         full = {spot(q) for q in g.actors if q is not o} | {spot(g.player), *g.steps, *g._gates} | (g._town_tiles if spot(o) not in g._town_tiles else set())
@@ -162,8 +167,8 @@ class Court(Burden):
             o.speed = int(bool(astray or getattr(o, "_staggered", 0)))
             if not o.speed:
                 o.open = 0
-                to = self._next(g, a, o, own, due)
-                if to == spot(o) and not self._by(g, a, to) and at["came"] and not any(self._by(g, a, c) for c in self._walk(g, a, o)) and self._free(g, at["came"]):
+                to = spot(o) if self._keeps(g, a, o) else self._next(g, a, o, own, due)
+                if to == spot(o) and not self._keeps(g, a, o) and not self._by(g, a, to) and at["came"] and not any(self._by(g, a, c) for c in self._walk(g, a, o)) and self._free(g, at["came"]):
                     to = at["came"]
                 o.x, o.y = to
         if a.awake and self.beside(g, a) and not getattr(a, "down", 0):
