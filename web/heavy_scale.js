@@ -16,7 +16,7 @@ MORE.heavy.scale = {
     for (const [cx, cy, n] of o.more.near) half(...px2([cx, cy]), 2, 1, n);      // what each of them will have lost when this turn ends
     if (o.more.due) light(x, y, 18, 60, HOT, .35);
   },
-  door(o, x, y, light) { spr("evlies", x - 13, y + 4, { m: 5, c: [1.25, 1.2, 1.1] }); light(x - 13, y, 10, 34, PALE, .3); }      // to one side: you stand in front of the middle,
+  door(o, x, y, light) { spr({ w: 24, h: 8 }, x - 12, y + 4, { m: 3, c: [.03, .03, .06], k: .5 }); spr("evlies", x - 13, y + 14, { m: 6, z: 11, c: [1.25, 1.2, 1.1] }); light(x - 13, y, 10, 34, PALE, .3); }      // to one side: you stand in front of the middle,
 };
 // what they lost runs over to it, and it loses the same
 MORE.acts.even = f => { const [x, y] = px2(f.at), [X, Y] = px2(f.to), dx = nigh(X - x, LX), dy = nigh(Y - y, LY); cry(`-${f.n}`, x + 15, y, HOT, 30);
