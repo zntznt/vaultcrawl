@@ -1559,7 +1559,7 @@ class Relit(Game):
                 self._rouse(a, a.wits)
             return None
         if self.loses(a, me):
-            return self._retire(a, home)
+            return self._retire(a, home or (a.x, a.y))
         if any(toy.leads(self, a) for toy in TOYS):
             return None
         if t and t.plan(self, a) or yours and (self._hurl(a) or self._knot(a)):
@@ -1774,8 +1774,8 @@ class Relit(Game):
     def loses(self, a, me=None) -> bool:
         """Does it let you go? A keeper comes after you as far as you like, as long as it is near you; on a plain it stops well short of the seam."""
         me, here, home = me or (self.player.x, self.player.y), (a.x, a.y), getattr(a, "post", None) or getattr(a, "_home", None)
-        if not home:
-            return False
+        if not home:                               # nowhere to go back to: it lies down where it gives up
+            return SENSE.minds(self, a) and getattr(a, "awake", False) and bool(getattr(a, "wits", None)) and a.wits["lost"]
         if self.holders.get(a.source) is not a and not getattr(a, "abroad", False):      # a warden keeps to its hall, and the loose ones to their lord's room
             return gap(me, home) > LEASH and (gap(here, me) > 2 or bool(self.loop))
         if SENSE.minds(self, a) and (wits := getattr(a, "wits", None)) and wits["pin"] is not None and me == wits["pin"]:

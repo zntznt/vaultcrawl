@@ -137,6 +137,15 @@ def test_a_nose_follows_the_trail_and_wet_ground_holds_none(keeper):
         type(g).wet = wet
 
 
+def test_one_without_a_home_sleeps_where_it_gives_up(keeper):
+    g, a, (x, y) = keeper("golem")
+    a._home = None
+    a.wits.update(pin=spot(a), how="", lost=True)
+    cloud(g)
+    g.wait()
+    assert not a.awake and spot(a) == (x + 5, y)
+
+
 @pytest.mark.parametrize("kind", ["golem", "beast"])
 def test_the_eyes_it_is_said_to_have_see_as_far_as_that(keeper, kind):
     """A nose is not all a beast goes by, and its card says so."""
