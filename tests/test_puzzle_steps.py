@@ -7,7 +7,8 @@ import pytest
 from tests.test_puzzles import P, ground
 from tests.test_relight import play  # noqa: F401
 from web.puzzles import PUZZLES
-from web.puzzles.steps import CLOCK, Mat, WANT, add, gap
+from web.puzzles.steps import CLOCK, WANT, Mat, add, gap
+from web.toys import TOYS
 
 D = PUZZLES["steps"]
 
@@ -21,6 +22,8 @@ def laid(request, play, monkeypatch):  # noqa: F811
     if not o:
         pytest.skip("no room in this world")
     assert o["hard"] == hard
+    monkeypatch.setattr(type(next(t for t in TOYS if t.name == "hunters")), "turn", lambda self, g: None)      # nobody is sent after you
+    g.actors.clear()
     g.player.x, g.player.y = o["cord"]
     return g, o
 
@@ -30,7 +33,7 @@ def mat(g, o):
 
 
 def go(g, o, y):
-    g.actors.clear()                                  # in peace: whoever is sent after you has tests of their own
+    g.actors.clear()
     me = (g.player.x, g.player.y)
     g.wait(False) if y == me else g.try_move(y[0] - me[0], y[1] - me[1])
     assert (g.player.x, g.player.y) == y
@@ -57,9 +60,10 @@ def test_the_sum_is_the_game(laid):
         ways = m.after(s)
         if not ways or o["done"]:
             break
+        was = s
         y, s = dice.choice(ways)
         go(g, o, y)
-        assert o["at"] == s[0]
+        assert o["at"] == s[0], (was, y, s, o)
 
 
 def test_paper_does_no_harm_and_sends_it_back(laid):
@@ -113,7 +117,7 @@ def test_a_creature_steps_the_same_way(laid):
             if m.blow(shape, f, you):
                 a.blow, a.goal, a.foot = shape, you, Feet._way(g, a, shape, you)
                 w = Feet._goes(g, a, a.foot, (-99, -99))
-                to = m.goes(f, m.way(shape, f, you))
+                to = m.goes(f, m.way(shape, f, you), o["cord"])      # where you stand
                 if to != (w or {"to": f})["to"]:
                     assert w["to"] not in o["tiles"]  # a creature is not kept on the mat
                 hits[shape] += 1
