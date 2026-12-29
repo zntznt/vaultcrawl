@@ -36,6 +36,7 @@ from web.trades import TRADES
 from web.worlds import HALL
 
 SENSE = next(t for t in TOYS if isinstance(t, Senses))      # what each keeper knows of you
+BED = next(t for t in TOYS if t.name == "bed")               # where each of them sleeps
 
 HP, ATK = 30, 4                       # the player, before any room is lit
 #        danger: 0  1  2   3   4   5   6
@@ -1073,7 +1074,7 @@ class Relit(Game):
         self.fumes.clear()
         self.run = 0
         for a in [a for a in self.actors if getattr(a, "awake", False)]:
-            self._rest(a)
+            BED.stays_out(self, a, to) or self._rest(a)
         self._turn_back(turned)
         self._comes(after)
         self.show("door", inside=self.indoors)
@@ -1178,7 +1179,7 @@ class Relit(Game):
             n = t.bears(self, n)
         return n
 
-    sense = SENSE
+    sense, bed = SENSE, BED
 
     def knows(self, a) -> bool:
         """Does it know where you are, and not only where it thinks?"""
@@ -1765,7 +1766,7 @@ class Relit(Game):
             if not getattr(a, "abroad", False):
                 a.of = self._realm
         return sorted(((gap((a.x, a.y), me), a) for a in self.actors if getattr(a, "awake", False) and a.allegiance == "monster" and getattr(a, "_home", None)
-                       and (self.holders.get(a.source) is a or getattr(a, "abroad", False)) and not self.loses(a) and self.knows(a) and self.hostile(a, self.player) and not any(t.spares(self, a) for t in TOYS)),
+                       and (self.keeps(a) or getattr(a, "abroad", False)) and not self.loses(a) and self.knows(a) and self.hostile(a, self.player) and not any(t.spares(self, a) for t in TOYS)),
                       key=lambda o: (o[0], o[1].x, o[1].y))
 
     def _comes(self, after):
@@ -1778,7 +1779,7 @@ class Relit(Game):
     def _turn_back(self, them):
         """You are back before they were through: they stand where you left them."""
         for a, _, _, at in them:
-            if self.holders.get(a.source) is a and a in self.actors and self.actor_at(*at) in (None, a) and at != (self.player.x, self.player.y):
+            if self.keeps(a) and a in self.actors and self.actor_at(*at) in (None, a) and at != (self.player.x, self.player.y):
                 (a.x, a.y), a.awake = at, True
                 SENSE.woke(self, a)
 
@@ -1787,11 +1788,15 @@ class Relit(Game):
         me, here, home = me or (self.player.x, self.player.y), (a.x, a.y), getattr(a, "post", None) or getattr(a, "_home", None)
         if not home:                               # nowhere to go back to: it lies down where it gives up
             return SENSE.minds(self, a) and getattr(a, "awake", False) and bool(getattr(a, "wits", None)) and a.wits["lost"]
-        if self.holders.get(a.source) is not a and not getattr(a, "abroad", False):      # a warden keeps to its hall, and the loose ones to their lord's room
+        if not self.keeps(a) and not getattr(a, "abroad", False):      # a warden keeps to its hall, and the loose ones to their lord's room
             return gap(me, home) > LEASH and (gap(here, me) > 2 or bool(self.loop))
         if SENSE.minds(self, a) and (wits := getattr(a, "wits", None)) and wits["pin"] is not None and me == wits["pin"]:
             return wits["lost"] or self._seam(here)      # it goes by what it believes, and lets go when it has looked long enough
         return gap(here, me) > LEASH or self._seam(here)
+
+    def keeps(self, a) -> bool:
+        """Does it hold a room, or did it until you lay in its bed? Such a one comes after you wherever you go."""
+        return self.holders.get(a.source) is a or a.allegiance == "monster" and bool(getattr(a, "bears", None))
 
     def _seam(self, here) -> bool:
         return bool(self.loop) and min(here[0], here[1], self.level.w - 1 - here[0], self.level.h - 1 - here[1]) < 4
@@ -1839,7 +1844,7 @@ class Relit(Game):
         self._unbind(a)
         a.called = a                               # it has given up on help until it has slept
         if gap((a.x, a.y), home) > 1:
-            if not self._walk(a, home) and (a.x, a.y) not in self._eyes and self.holders.get(a.source) is a:
+            if not self._walk(a, home) and (a.x, a.y) not in self._eyes and self.keeps(a):
                 self._go_home(a)                   # no way back on foot, and nobody is looking
         elif not getattr(a, "small", False):
             a.awake, a.called = False, None
