@@ -62,6 +62,9 @@ class Plate(Burden):
     def takes(self, g, a, n, how, wait):
         return n if a.allegiance != "monster" or getattr(a, "down", 0) or self.due(g, a, wait)[0] else 0
 
+    def gains(self, g, a):
+        return bool(a.bare)
+
     def blown(self, g, a, gone):
         """Shut wings, and whoever slips away, keep it off the plate as well. Where the plate lies, it takes what goes off there."""
         c, t = self.at(g, a).get("lies") if a.bare else (a.x, a.y), g.trade(a)

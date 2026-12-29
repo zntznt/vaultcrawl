@@ -84,7 +84,7 @@ def test_it_does_not_go_on_for_ever(play):  # noqa: F811
         for n in range(1, ENOUGH):
             a.open = 3
             HEAVY.over(g, a)
-            assert a.stir == n and a.open == max(0, 3 - n) and bool(HEAVY.warn(g, n)) == (n > 1)
+            assert a.stir == n and a.open == max(1, 3 - n // 2) and bool(HEAVY.warn(g, n)) == (n > 1)
         one = {(a.x + 2, a.y): 0}
         assert len(HEAVY.wider(g, a, one)) > 5 and "none" in g.heavy_known
         a.hp -= 1

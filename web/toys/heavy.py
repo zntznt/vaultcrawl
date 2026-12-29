@@ -110,10 +110,15 @@ class Heavy(Toy):
         if not (b := burden(a)) or a.allegiance != "monster":
             return
         b.over(g, a)
+        self.count(g, a)
+
+    def count(self, g, a):
+        """An attack of its is over. Is it any worse off?"""
+        b = burden(a)
         if g.prey(a) != (g.player.x, g.player.y) or a.hp <= 0:
             return                             # it was after somebody else
         a.stir = 0 if self.worse(a) or b.gains(g, a) else getattr(a, "stir", 0) + 1
-        a.open = max(0, a.open - a.stir)
+        a.open = max(1, a.open - a.stir // 2) if a.open else 0
         if a.stir == ENOUGH // 2:
             know(g, a)                         # so much you have seen by now
         if a.stir >= ENOUGH:

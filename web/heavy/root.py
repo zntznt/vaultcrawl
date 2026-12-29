@@ -12,6 +12,7 @@ from runtime.play import bfs_step
 from web.heavy import Burden
 from web.marks import ORTH
 
+TORN = 3                              # turns it stands still when it has been torn off its ground
 REACH = 10                            # with 8 a careful player got it out by accident in 7 rooms of 23, with 10 in 2 of 19
 OUTSIDE = 15                          # so many squares there must be beyond that
 SHOWN = 7                             # how many roots are drawn
@@ -19,7 +20,7 @@ SHOWN = 7                             # how many roots are drawn
 
 class Root(Burden):
     name, word = "root", "Rooted"
-    rule = f"Within {REACH} steps of where it slept its wounds close every turn and no kindness holds, and it does not walk off that ground by itself."
+    rule = f"Within {REACH} steps of where it slept its wounds close every turn and no kindness holds, and it does not walk off that ground by itself. Torn off it, it stands still for {TORN} turns."
     sign = "A piece of root lies here, torn off. It points back into the room."
 
     def fits(self, g, a, room):
@@ -72,9 +73,15 @@ class Root(Burden):
     def takes(self, g, a, n, how, wait):
         return min(n, a.hp - 1) if self.held(g, a) and not self.lies(a) else n
 
+    def gains(self, g, a):
+        return self.out(g, a)
+
     def world(self, g, a):
+        if self.out(g, a) and getattr(a, "rooted", True) and a.awake:
+            a._staggered = max(getattr(a, "_staggered", 0), TORN)       # its roots have torn: here is your moment
         if held := self.held(g, a):
             self.close(g, a)
+        a.rooted = held
         if held == bool(getattr(a, "temper", "")):     # what would win it over (web/toys/allies.py) is only there, and only offered, off its ground
             a.temper, a.heart = ("", a.temper) if held else (getattr(a, "heart", ""), "")
             a.won, a.trace, a.spot = 0, None, (a.x, a.y)

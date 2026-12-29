@@ -14,6 +14,7 @@ from web.heavy import Burden
 from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, WATER
 from web.places import KIND, spare
 
+ROUND = 5                              # turns in the dark that count as one attack of its that left it no worse off
 HOLD, HELD, GLOW = 4, 50, 8           # the fuse of a mark that waits, wound up again every turn, and what tells it from others; how many turns light stays on it
 
 BRIGHT = FIRE, CHARGE, LIGHT            # what burns, sparks or shines
@@ -52,6 +53,9 @@ class Gloam(Burden):
 
     def takes(self, g, a, n, how, wait):
         return n if self.lit(g, a, wait) else 0
+
+    def gains(self, g, a):
+        return self.lit(g, a)
 
     def over(self, g, a):
         if not self.lit(g, a):
@@ -103,6 +107,12 @@ class Gloam(Burden):
                 o.kinds = [a.kinds[0]]
         if not self.lit(g, a):
             a.open = a.won = 0
+            a.dim = getattr(a, "dim", 0) + 1 if a.awake and not g.loses(a) else 0
+            if a.dim and a.dim % ROUND == 0:       # in the dark no attack of its is ever over: so many turns of it are one
+                from web.toys import TOYS
+                next(t for t in TOYS if t.name == "heavy").count(g, a)
+                if not a.awake:
+                    return g._sweep(set(self.held(g, a)))
         if not (tiles := self.held(g, a)):
             return
         if not a.awake or g.loses(a):              # it has let you go, and its marks with you

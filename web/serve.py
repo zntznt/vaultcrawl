@@ -568,7 +568,7 @@ class Session:
                 out.append(["g", "goto", list(near_[0]), near_[2], False])
             if self.forgeable():
                 out.append(["f", "forge", None, "Forge a sigil, to set down in a fight", False])
-            if (on := self.onward()) and on[0] != me:
+            if (on := self.onward()) and on[0] != me and not (gap(on[0], me) == 1 and (a := g.actor_at(*on[0])) and self.spared(a)):      # the walk ends beside one that leaves you be
                 out.append(["o", "explore", None, f"Walk to {on[1]}", False])
         return [out[i] for i in sorted(sorted(range(len(out)), key=lambda i: not out[i][4])[:5])]       # what presses is never cut
 

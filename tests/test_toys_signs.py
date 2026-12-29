@@ -67,7 +67,8 @@ def test_every_dark_room_has_one_outside_and_it_is_true(play):  # noqa: F811
             for at, door in doors[n]:
                 assert g.level.walkable(*at) and not {tuple(at), tuple(door)} & dark and tuple(at) not in g.steps and SIGNS.gap(g, at, door) <= 3
             o = by(g, n)
-            assert o["kind"] == a.kind and o["hard"] == a.danger and o["e"][:len(a.score)] == [e for _, e in a.score]
+            es = [*dict.fromkeys(e for _, e in a.score)]         # one that is plated strikes twice in one colour
+            assert o["kind"] == a.kind and o["hard"] == a.danger and o["e"][:len(es)] == es
 
 
 def test_it_goes_on_being_true_as_the_dark_thickens(ground):

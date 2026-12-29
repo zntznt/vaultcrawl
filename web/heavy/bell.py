@@ -152,6 +152,9 @@ class Bell(Burden):
             return 0 if rings or a.held and not self._by(g, a, 1) else n
         return 0
 
+    def gains(self, g, a):
+        return not getattr(a, "held", False)
+
     # ---------------------------------------------------------------- the keeper knows its hour
     def meet(self, g, a):
         """(turns it can still spare, turns until it is met, the walk there, when it struck) for the next stroke it can still meet, or None if it cannot get there."""

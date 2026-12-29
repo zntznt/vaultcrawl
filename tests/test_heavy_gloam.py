@@ -20,7 +20,8 @@ def room(play, kind=None, land=0, gap_=3, n=0):  # noqa: F811
     g = play().game
     lands = [r for r in sorted(g.lands) if not g.lands[r]["still"]]
     g._go(LAND + lands[land % len(lands)])
-    a = g.holders[sorted(g.holders)[n % len(g.holders)]]
+    bare = [k for k in sorted(g.holders) if not getattr(g.holders[k], "burden", "")]      # not one that already carries another, and is made for it
+    a = g.holders[bare[n % len(bare)]]
     g.actors[:] = [a]
     for o in g.holders.values():
         o.__dict__.pop("burden", None)
@@ -192,7 +193,8 @@ def fight(g, a, turns=40):
         else:
             far = g._reach(foe)
             ok = [d for d in CLOCK if g.haven(c := (me[0] + d[0], me[1] + d[1])) and c in far and c not in {**g.steps, **g._gates}]
-            g.try_move(*min(ok, key=lambda d: (far[me[0] + d[0], me[1] + d[1]], d))) if ok else g.wait()
+            hot = (g.ahead() + [{}, {}])[1]            # and not onto what would cost too much to strike from
+            g.try_move(*min(ok, key=lambda d: (hot.get(c := (me[0] + d[0], me[1] + d[1]), (0,))[0] >= 7, far[c], d))) if ok else g.wait()
         if g.turn == t:
             g.wait()
     return a.max_hp - a.hp, struck
@@ -202,7 +204,7 @@ def fight(g, a, turns=40):
 @pytest.mark.parametrize("power", (None, "jar", "orrery"))
 def test_striking_it_does_nothing_but_a_spark_or_a_circling_light_does(play, kind, power):  # noqa: F811
     """Two ways. The crystals are in the bench: look/mech/heavy_gloam_ways.py"""
-    g, a = room(play, kind)
+    g, a = room(play, kind, n=1)
     g.wait()                                       # this game gives you three powers as it begins, and one of them shines
     g.boons.clear()
     if power:
