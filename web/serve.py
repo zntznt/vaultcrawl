@@ -600,7 +600,7 @@ class Session:
             name = w["foe"].name.split(" of ")[0] if w["foe"] else ""
             words = {"along": lambda: f"Shove {name} onto the " + (f"spikes: {w['hurt']}" if w["spikes"] else str(w["hurt"])) if w["gain"] > 0 else f"Shove {name} back " + ("a step" if (n := gap(w["to"], (w["foe"].x, w["foe"].y))) == 1 else f"{n} steps"),
                      "wall": lambda: f"Shove {name} into the wall for {w['gain']}" + (": it loses a turn" if w["winds"] else ""),
-                     "pair": lambda: f"Shove {name} into {w['other'].name.split(' of ')[0]}: {g.might()} to each",
+                     "pair": lambda: f"Shove {name} into {w['other'].name.split(' of ')[0]}: " + (f"{g.might()} to each" if (n := [g.takes(a, g.might()) for a in (w["foe"], w["other"])]) == [g.might()] * 2 else f"{n[0]} to it, {n[1]} to the other"),
                      "rig": lambda: f"Shove {name} into the {w['what']}: does {w['gain']}",
                      "pull": lambda: (f"Pull {name} onto the {w['hurt']}" if w["gain"] > 0 else f"Pull {name} along" if name else f"Pull the {g.lying(w['at'])} along")
                      + (f", but step into {w['me']}" if w["me"] else ""),
