@@ -119,10 +119,10 @@ class Gift(Toy):
                 if n in far or n in no or not g.level.walkable(*n):
                     continue
                 far[n] = far[c] + 1
-                n = g.steps.get(n, n)
-                if n not in no:
-                    far.setdefault(n, far[c] + 1)
-                    q.append(n)
+                to = g.steps.get(n, n)
+                if to == n or not g.loop or to not in no:      # no turn ends on the mat behind a house's door: from there you go straight on
+                    far.setdefault(to, far[c] + 1)
+                    q.append(to)
         return far
 
     # ---------------------------------------------------------------- your hand
@@ -211,7 +211,7 @@ class Gift(Toy):
             k = g.last_boon or "sword" if k == "bench" else k
             out.append(dict(note=n, at=[*s["at"]], full=self.full(g, n), quiet=s["quiet"], due=s["due"], id=tag(a), name=BOONS[k][0], line=boon_line(k), by=way(a), up=bool(a.awake)))
             d = max(map(abs, g.off(me, s["at"])))
-            if self.full(g, n) and not a.awake and d <= NEARBY and spot(a) in known:
+            if (self.full(g, n) or s["due"]) and not a.awake and d <= NEARBY and spot(a) in known:      # also on your way out
                 busy.append((d, n, a))
         if busy:
             _, n, a = min(busy, key=lambda o: o[:2])
