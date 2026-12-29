@@ -1033,6 +1033,11 @@ class Life(Toy):
         s = self.at(g)
         return s if s.get("folk") is not None else None
 
+    def aims(self, g, a):
+        """Somebody who lives here can have a creature after them in place of you: `a.baited` = (their name, the last turn of it)."""
+        who, till = getattr(a, "baited", ("", -1))
+        return next((f["at"] for f in (self.ready(g) or {}).get("folk", ()) if f["k"] == who), None) if g.turn <= till else None
+
     # ---------------------------------------------------------------- once a turn
     def entered(self, g, c):
         s = self.ready(g)
