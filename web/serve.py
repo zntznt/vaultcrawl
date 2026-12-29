@@ -225,6 +225,8 @@ class Session:
             if nid:
                 places[-1]["heart"] = nid in g.hearts
                 places[-1]["gives"] = [BOONS[places[-1]["about"]][0], boon_line(places[-1]["about"])]
+                if stand := getattr(g.level, "toys", {}).get("way_gift", {}).get("stands", {}).get(nid):
+                    places[-1]["stand"] = [*stand["at"]]
         here = {p["id"] for p in places}
         lands = [dict(id=r["id"], name=r["name"], element=r.get("element", "inert"), biome=r["biome"], flavor=r.get("flavor", ""), form=r.get("form", ""))
                  for r in (*g.lands.values(), dict(id=HALL, name=g.m["bible"]["worldName"], biome=HALL))]

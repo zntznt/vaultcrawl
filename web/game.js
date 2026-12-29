@@ -60,8 +60,9 @@ S.places.forEach((p, i) => {
   for (let y = 1; y < M.H; y += 2) for (let x = 0; x < M.W; x += 2) { if (M.room[idx(x, y)] !== i + 1) continue; let r = 0;
     grow: for (; r < 6; r++) for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) if (!inMap(x + k, y + j) || M.room[idx(x + k, y + j)] !== i + 1) break grow;
     const v = r * 4 - Math.hypot(x - p.at[0] * 2, y - p.at[1] * 2) * .7 - (taken(x, y, 5) ? 30 : 0) - (taken(x, y, 3.4) ? 30 : 0) - (taken(x, y, 2.6, chests) ? 12 : 0) - (M.wall[idx(x, y + 1)] ? 24 : M.wall[idx(x, Math.min(M.H - 1, y + 2))] ? 9 : 0); if (v > bs) { bs = v; best = [x, y]; } }
+  if (p.stand) best = p.stand.map(v => v * 2);        // the game says where: its power can be lifted from there (web/toys/way_gift.py)
   const [x, y] = p.spot = best || freeSpot(p.at[0] * 2, p.at[1] * 2), k = look(p);
-  if (k.prop && best && !taken(x, y, 2.6)) props.push({ s: k.prop, x: (x + .5) * T, y: TILES[HERE.biome] ? (y >> 1) * 32 + 24 : (y + 1) * T - 2, light: k.light, words: p.text, say: k.say, name: p.title, note: p.id, gives: p.gives, dim: !S.depths || p.heart });
+  if (k.prop && best && (p.stand || !taken(x, y, 2.6))) props.push({ s: k.prop, x: (x + .5) * T, y: TILES[HERE.biome] ? (y >> 1) * 32 + 24 : (y + 1) * T - 2, light: k.light, words: p.text, say: k.say, name: p.title, note: p.id, gives: p.gives, dim: !S.depths || p.heart });
 });
 
 // ---------------------------------------------------------------- links are roads
@@ -424,7 +425,7 @@ function draw(dt) {
   const fl = s => .88 + .12 * vnoise(time * 7, s, 1) + .06 * Math.sin(time * 23 + s);
   heavens(light); light(mx + me.face * 7, my + 1, 15, 214, [1.0, .64, .30], (st.alive ? 1.5 : .25) * fl(1));
   if (mouse.on && !ask) light(ptr[0], ptr[1], 20, 78, [.95, .82, .58], .34);
-  lie(); for (const q of props) { const f = .85 + .15 * Math.sin(time * 1.3 + q.x); const off = q.dim && q.note && !home.has(q.note), turn = off ? 0 : Math.floor(time * 3 + q.x) % 12; MORE.room?.(q, off, light); spr(q.s === "globe" ? "globe" + turn : q.s, q.x, q.y, { m: 1, seed: 1, ...(off ? { c: [.30, .33, .46], k: 0 } : {}) }); if (off) continue; light(q.x, q.y + 4, 22, 168, q.light, f); extras(q, q.light); }
+  lie(); for (const q of props) { const f = .85 + .15 * Math.sin(time * 1.3 + q.x); const off = q.dim && q.note && !home.has(q.note), turn = off ? 0 : Math.floor(time * 3 + q.x) % 12; MORE.room?.(q, off, light); spr(q.s === "globe" ? "globe" + turn : q.s, q.x, q.y, { m: 1, seed: 1, ...(off && !MORE.keeps?.(q) ? { c: [.30, .33, .46], k: 0 } : {}) }); if (off) continue; light(q.x, q.y + 4, 22, 168, q.light, f); extras(q, q.light); }
   shaft = [0, 0, 0]; houses(light); things(light); marks(light);
   for (const l of lamps) { if (l.r && !home.has(l.r.a.id) && !home.has(l.r.b.id)) { spr("lamp", l.x, l.y, { c: [.34, .38, .52], k: 0 }); continue; } spr("lamp", l.x, l.y); light(l.x, l.y + 2, 28, 156, [1.0, .60, .24], 1.15 * fl(l.x)); }
   tend(light);

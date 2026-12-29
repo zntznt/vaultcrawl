@@ -352,7 +352,7 @@ class Senses(Toy):
         if w["pin"] is None:
             return dict(mood="after", by=k, goes=goes, now=HAS.get(w["how"], "It is after you"))
         left, not_ = max(1, LOOK + 1 - w["look"]), dict(sight="It cannot see you", hear="It cannot hear you", smell="It cannot smell you").get(k, "It cannot feel you")
-        does = dict(noise="It heard something there", trail="It is on your trail").get(w["how"], "It looks where it had you last")
+        does = dict(noise="It heard something there", trail="It is on your trail", gift="Its power is gone from there").get(w["how"], "It looks where it had you last")
         return dict(mood="looking", by=k, goes=goes, pin=[*w["pin"]], left=left, now=f"{not_}. {does}" + (f", for {left} more turn{'s' * (left > 1)}" if w["look"] else ""))
 
     def show(self, g, known):
