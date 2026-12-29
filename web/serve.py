@@ -133,6 +133,7 @@ class Stage(Relit):
 
 class Session:
     plain = False                # did the page ask for the facts and no advice? See `can` and `plainly`
+    loud = {}                    # what the acts on offer sound like: `state` begins it anew each time
 
     def __init__(self, world: str, vault: str | None, brain: str, chronicle: bool):
         self.opts = (world, vault, brain, chronicle)
@@ -166,7 +167,6 @@ class Session:
         self.stood = {}          # where furniture stood at first sight, so opening a chest moves nothing
         self.talk = self.parley = None
         self.heard, self.last, self.verb = 0, "", ""
-        self.loud = {}
         self.had, self.end = {}, None      # what the page was last given to show, and how the last turn of a lost run went
         root = vault or (m.get("generatedFrom") or {}).get("vaultPath") or ""
         self.notes, self.scrub = {}, str
