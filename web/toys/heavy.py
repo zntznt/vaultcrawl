@@ -149,8 +149,9 @@ class Heavy(Toy):
         g._go_home(a)
 
     def wider(self, g, a, tiles):
-        """One square further out all round for every two attacks that came to nothing."""
-        for _ in range(getattr(a, "stir", 0) // 2 if burden(a) and a.allegiance == "monster" else 0):
+        """One square further out all round for every two attacks that came to nothing, as long as you are in its room: it wants you out, and you are going."""
+        on = getattr(a, "stir", 0) and burden(a) and a.allegiance == "monster" and (g.player.x, g.player.y) in g._room(a.source)
+        for _ in range(a.stir // 2 if on else 0):
             tiles = {**{(x + i, y + j): late for (x, y), late in sorted(tiles.items()) for i, j in ((0, 1), (1, 0), (0, -1), (-1, 0))
                         if g.level.walkable(x + i, y + j) and (x + i, y + j) != (a.x, a.y) and (x + i, y + j) not in g.steps}, **tiles}
         return tiles

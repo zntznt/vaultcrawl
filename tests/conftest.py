@@ -21,6 +21,19 @@ from pathlib import Path
 
 import pytest
 
+# One rule at a time is tried on whoever holds a room, and a burden (web/heavy/) would answer in its place. The tests of whole floors keep them.
+ALONE = ("test_trade", "test_toys_", "test_nerves", "test_chase", "test_pull", "test_run", "test_relight")
+
+
+@pytest.fixture(autouse=True)
+def _no_burdens(request, monkeypatch):
+    name = request.path.name
+    if name.startswith(ALONE) and name != "test_toys_signs.py":
+        from web.toys import TOYS
+        heavy = next(t for t in TOYS if t.name == "heavy")
+        monkeypatch.setattr(heavy, "place", lambda g, rooms: heavy.at(g).update(doors={}))
+
+
 KNOWN_FAILURES = Path(__file__).parent / "known_failures.txt"
 
 

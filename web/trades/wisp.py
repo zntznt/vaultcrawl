@@ -133,7 +133,7 @@ class Wisp(Trade):
         if a.let and not (g.ahead() or [{}])[0].get((a.x, a.y), (0,))[0]:
             return "Wings open: what went in undid itself in there"
         return "Wings open: " + ("what went in goes off round it now" if a.let else "what is inside stays there until you have a way out" if any(a.inside)
-                                 else "a hit counts" + ". Next turn they are shut" * bool(a.flap))
+                                 else ("a hit counts" if g.takes(a, g.player.atk, "blow") else "nothing stays in there") + ". Next turn they are shut" * bool(a.flap))
 
     def show(self, g, a):
         return dict(shut=not self.wide(a), out=[[x - a.x, y - a.y] for x, y in self.out(g, a)[1:]], n=sum(a.inside), what=ELEMENTS[a.score[0][1]])

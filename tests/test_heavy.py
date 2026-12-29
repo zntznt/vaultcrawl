@@ -86,6 +86,9 @@ def test_it_does_not_go_on_for_ever(play):  # noqa: F811
             HEAVY.over(g, a)
             assert a.stir == n and a.open == max(1, 3 - n // 2) and bool(HEAVY.warn(g, n)) == (n > 1)
         one = {(a.x + 2, a.y): 0}
+        g._room = lambda name: set()
+        assert HEAVY.wider(g, a, one) == one           # you are out of its room: it lets you go
+        g._room = lambda name: {(g.player.x, g.player.y)}
         assert len(HEAVY.wider(g, a, one)) > 5 and "none" in g.heavy_known
         a.hp -= 1
         HEAVY.over(g, a)
@@ -100,3 +103,15 @@ def test_it_does_not_go_on_for_ever(play):  # noqa: F811
         assert g.player.hp == 30 - THROW and not a.awake and a.hp == a.max_hp and a.stir == 0
     finally:
         del BURDENS["none"]
+
+
+def test_the_page_never_says_strike_where_a_blow_does_nothing(play):  # noqa: F811
+    s = play()
+    g = s.game
+    a = next(a for a in g.holders.values() if not getattr(a, "burden", ""))
+    a.awake, a.open, s.due = True, 2, {}
+    assert not s.actor(a)["firm"]
+    H = next(t for t in TOYS if t.name == "heavy")
+    H.load(g, a, "scale", set(g._room(a.source)))
+    a.awake, a.open = True, 2
+    assert s.actor(a)["firm"]
