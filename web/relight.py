@@ -2348,6 +2348,8 @@ class Relit(Game):
         return None
 
     def hostile(self, a, b):
+        if self.dark_rules and "neighbour" in (a.allegiance, b.allegiance):      # it gave its room up (web/toys/way_word.py): it is at peace with all but the creatures
+            return {"monster", "neighbour"} == {a.allegiance, b.allegiance}
         if self.dark_rules and "monster" in (a.allegiance, b.allegiance):
             return a.allegiance != b.allegiance and "npc" not in (a.allegiance, b.allegiance)      # they never fight each other, no house's favour opens a room, and nothing you turn into stops a fight
         return super().hostile(a, b)

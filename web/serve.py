@@ -499,7 +499,8 @@ class Session:
             goals = {(a.x, a.y): "the nearest dark room" for a in g.holders.values() if not self.spared(a) and not getattr(a, "burden", "")} | {
                 pos: "the open way down" for r, pos in g.doors.items() if lamps[r][0] >= lamps[r][1] and r in self.unwon()}
             if not goals and g.land != g.last_region and lamps.get(g.land, (0, 0))[0] < lamps.get(g.land, (0, 0))[1]:
-                goals = {(a.x, a.y): "a dark room whose keeper is too much for you as you are" if getattr(a, "burden", "") else "a dark room whose keeper leaves you be" for a in g.holders.values()}
+                left = [a for a in g.holders.values() if self.spared(a) and not getattr(a, "met", False)] or g.holders.values()      # one after the other, not for ever to the nearest
+                goals = {(a.x, a.y): "a dark room whose keeper is too much for you as you are" if getattr(a, "burden", "") else "a dark room whose keeper leaves you be" for a in left}
             if g.land == HALL and g.came is not None:
                 goals = {at: "the door that was not here before" if self.new_door() else "the door to the last way down" for at, to in g.ways.items() if to == g.last_region}
             if not goals:                          # nothing left here: the door that is fewest doors from something
@@ -873,7 +874,10 @@ class Session:
         g, p = self.game, self.game.player
         awake = any(getattr(a, "awake", False) and g.hostile(p, a) and gap((a.x, a.y), (p.x, p.y)) <= 5 for a in g.actors)
         on = self.onward()
-        if awake or on is None or on[0] == (p.x, p.y) or gap(on[0], (p.x, p.y)) == 1 and (a := g.actor_at(*on[0])) and self.spared(a):
+        if awake or on is None or on[0] == (p.x, p.y):
+            return dict(arrived=True)
+        if gap(on[0], (p.x, p.y)) == 1 and (a := g.actor_at(*on[0])) and self.spared(a):
+            a.met = True
             return dict(arrived=True)
         g.try_move(*(g.route(on[0], g.ways.keys() - {on[0]}) or g.route(on[0])))
 
