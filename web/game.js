@@ -413,7 +413,7 @@ function step(dt) { quiet();
 }
 function draw(dt) {
   const [ux, uy, mb] = at(me), [mx, my] = image(ux, uy), W = LX && !far ? [2 * T, 2 * T, LX, LY] : [0, 0, 0, 0]; const [wx0, wy0] = toWorld(), lean = mouse.on && !far ? .1 : 0, pin = (v, room, size) => W[2] ? v : size < room ? (size - room) / 2 : clamp(v, 0, size - room);
-  if (glance && (time > glance.end || held.size || run)) { glance = null; sight(); } const eye = glance && time > glance.at ? glance : null, [gx, gy] = eye ? image(eye.x, eye.y) : [0, 0], ex = eye ? gx : mx + clamp((wx0 - mx) * lean, -40, 40), ey = eye ? gy : my + clamp((wy0 - my) * lean, -30, 30);
+  if (glance && (time > glance.end || held.size || run)) { glance = null; sight(); } const eye = glance && time > glance.at ? glance : null, [gx, gy] = eye ? image(eye.x, eye.y) : [0, 0], ex = eye ? gx : mx + clamp((wx0 - mx) * lean, -40, 40) - (looking ? 16 : 0), ey = eye ? gy : my + clamp((wy0 - my) * lean, -30, 30);
   const cx = pin(ex - RW / 2, RW, PW), cy = pin(ey + PAD - 14 - RH / 2, RH, PH + PAD);
   const k = cam.set ? 1 - Math.exp(-dt * (eye ? 3.2 : 5)) : 1; cam.set = 1; cam.x += (cx - cam.x) * k; cam.y += (cy - cam.y) * k;
   const sh = calm ? 0 : shake, X = cam.x + Math.sin(time * 71) * sh * .5, Y = cam.y + Math.cos(time * 83) * sh * .5; camI = [Math.floor(X), Math.floor(Y)]; camF = [X - camI[0], Y - camI[1]];
