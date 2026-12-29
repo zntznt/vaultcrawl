@@ -415,9 +415,9 @@ def silverfish(w, f):
         return w.did(f, "eat")
     if body:
         return w.to(f, body, 2)
-    page = next((d for d in w.s["drops"] if d["k"] == "page" and w.gap(d["at"], f["at"]) <= 5), None)
+    page = None if f["rest"] else next((d for d in w.s["drops"] if d["k"] == "page" and w.gap(d["at"], f["at"]) <= 5), None)
     if page and page["at"] == f["at"]:
-        page["k"], page["left"] = "scrap", 40
+        page["k"], page["left"], f["rest"] = "scrap", 40, 40      # one page fills it for a while, as a crumb does the hen
         return w.did(f, "ate")
     if page:
         return w.to(f, page["at"])
