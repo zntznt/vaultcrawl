@@ -121,3 +121,14 @@ def test_out_in_the_open_she_goes_round_you_just_the_same(scene):  # noqa: F811
         PEOPLE["scarf"].play(w, f)
         return was, w.gap(f["at"], w.me)
     assert after(True)[1] >= 2 and after(False)[1] == 1
+
+
+def test_the_cord_is_pulled_even_with_somebody_beside_you_who_would_talk(laid, monkeypatch):
+    g, o = next(q for q in map(laid, range(4)) if q[1])
+    g.player.x, g.player.y = o["cord"]
+    LIFE.at(g)["drops"][:] = []
+    monkeypatch.setattr(PEOPLE["scarf"], "offers", lambda *a: [(9, "Something else altogether", lambda: None)])
+    her(g)["at"] = min((c for c in LIFE.at(g)["floor"] if gap(c, o["cord"]) == 1 and g.level.walkable(*c)))
+    said = [q[3] for t in TOYS for q in t.can(g) if q[0] == "a"]
+    assert said == ["Pull the cord: all of this goes back to how it was"]
+    assert any(t.act(g) for t in TOYS) and any(d["id"] == o["page"] for d in LIFE.at(g)["drops"])
