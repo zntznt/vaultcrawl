@@ -22,7 +22,7 @@ SPARE = 3                             # turns it leaves itself when it sets out 
 
 class Bell(Burden):
     name, word = "bell", "Tolling"
-    rule = f"Every {EVERY}th turn its bell strikes, and the stroke walks out through its room, one step a turn. Where that goes off under it, nothing hurts it and nobody wins it over until the next has gone by."
+    rule = f"Every {EVERY}th turn its bell strikes, and the stroke walks out through its room, one step a turn: where that goes off under it, nothing hurts it and nobody wins it over until the next has gone by."
     sign = "The dust by the door jumps, and lies still, and jumps again: always as many turns apart."
 
     # ---------------------------------------------------------------- where, and when
