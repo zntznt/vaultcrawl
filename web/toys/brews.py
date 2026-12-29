@@ -236,7 +236,7 @@ class Brews(Toy):
     # ---------------------------------------------------------------- the page, and your hand
     def strike(self, g):
         out = {}
-        for kind, x, y, words, hot, good in self.options(g):
+        for kind, x, y, words, hot, good, *_ in self.options(g):
             if good > 0 and len(out) < 2:
                 out.setdefault(kind, ["w", "use", [self.name, [kind, x, y]], f"{MAKES[kind][0]}, {MAKES[kind][1]} matter: {words}", hot])
         return [*out.values()]

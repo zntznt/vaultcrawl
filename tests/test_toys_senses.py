@@ -236,6 +236,7 @@ def test_the_three_that_wait_for_it_do_what_they_say(keeper):
     B, foes = make(g), {(a.x, a.y): a}
     w = B._lure_at(g, (x + 3, y + 1), (x + 1, y), foes, None)
     assert w["who"] == [a]
+    assert [o for o in B.options(g) if o[0] == "lure"] and B.strike(g) is not None and all(o[5] == [tag(a)] for o in B.show(g, set())["ways"] if o[0] == "lure")
     B.do(g, ["lure", x + 3, y + 1])
     assert wits(a)["pin"] == (x + 3, y + 1)
     a._home, g.player.x = (x, y), x + 3
