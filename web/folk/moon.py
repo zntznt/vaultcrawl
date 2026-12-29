@@ -123,7 +123,7 @@ class Moon(Person):
         f["kept"] = [c for c in w.about(f["at"]) if c in w.shards]
 
     def live(self, w, f):
-        f["drew"] = []
+        f["drew"] = f.pop("asked", [])
         if f.get("rest"):
             f["rest"] -= 1
             w.wander(f, .3)
@@ -191,7 +191,7 @@ class Moon(Person):
 
     def danger(self, w, f, foes):
         g, at = w.g, f["at"]
-        f["drew"] = []
+        f["drew"] = f.pop("asked", [])         # what you had it do is still to be seen
         if any(w.gap((a.x, a.y), at) <= 1 for a in foes):
             return False
         hot = [c for c, m in g.marks.items() if m[0][FIRE] and w.gap(c, at) <= 2]
@@ -253,7 +253,7 @@ class Moon(Person):
         if fight and self.reach(w, f) == WIDE and g.marks and (then := self.turned(w, f)):
             def turn():
                 carry(g, *then)
-                f.update(rest=SPENT, drew=[[*c, *n, 2] for c, n in then[1].items()])
+                f.update(rest=SPENT, asked=[[*c, *n, 2] for c, n in then[1].items()])
                 self.leave(w, f)
                 w.did(f, "turned", cry="away")
             n = len(then[1])
@@ -261,7 +261,7 @@ class Moon(Person):
         if not fight and g.held == LIGHT:
             def shine():
                 g.held = None
-                f["rest"], f["drew"] = 0, [m for _ in range(3) for m in wash(w, f)]
+                f["rest"], f["asked"] = 0, [m for _ in range(3) for m in wash(w, f)]
                 f.update(spot=f["at"], t=0)
                 self.full(w, f, "you")
             out.append((6, f"Hold your crystal of light to the moon: it is full at once, and what is loose within {LOOSE} steps comes up to 3 tiles nearer to it. The crystal is gone", shine))
