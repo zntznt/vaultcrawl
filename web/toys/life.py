@@ -1456,8 +1456,9 @@ class Life(Toy):
         return next((c for c, r in doors if waits(r)), None) or next((c for c, r in doors if f"land:{r}" not in g._realms), None)
 
     def act(self, g):
+        from web.toys import TOYS
         do = next((o[5] for o in self.deeds(g) if o[1] == "a"), None)
-        if do is None:
+        if do is None or any(t.name == "puzzles" and t.corded(g) for t in TOYS):      # there the page offers the cord
             return False
         do()
         g.pass_turn()
