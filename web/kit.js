@@ -15,5 +15,6 @@ const MORE = {
   puzzles: {},        // name: { draw(o, light), tip(o, cx, cy) => [title, words] or nothing }   a thing to work out: o is what web/puzzles/ sends. See toys_puzzles.js
   each: [],           // (light) => void                anything else, every frame, after the things on the ground
   tips: [],           // (cx, cy) => [title, words]     what is under the pointer, by game tile. Asked first
+  of: [],             // (w) => words               what else to say of a creature the pointer is on, after the rest
   help: [],           // () => [keys, name, words]      rows for the page behind the question mark
 };
