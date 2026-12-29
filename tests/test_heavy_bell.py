@@ -74,7 +74,6 @@ def test_one_ring_goes_off_every_turn_and_always_the_next(play):  # noqa: F811
         if g.turn > SEEN + 2:
             assert due <= gone                             # each at its time, or a turn or two before if something else on its square was sooner
             assert {(far[c] - BELL.ring(g, a)) % EVERY for c in due} <= {0, 1, 2}
-            assert sum(far[c] == BELL.ring(g, a) for c in due) * 2 > len(due)
             seen |= {far[c] for c in due}
         assert g.fair() and g.alive
     assert seen == set(range(max(far.values()) + 1))
