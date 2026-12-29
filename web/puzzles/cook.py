@@ -90,7 +90,8 @@ class Pot(Puzzle):
             return None                        # next door to a held room it is no place to cook
         if not (dealt := deal(rng, hard)) or not (stock := self.spread(rng, pot, dealt[1])):
             return None
-        box, cord = rng.sample([(at[0] + i, at[1] + j) for i in (-1, size[0]) for j in (-1, size[1])], 2)
+        box = rng.choice([c for i in (-1, 1) if not g.level.walkable((c := (pot[0] + 3 * i, pot[1]))[0] + i, c[1])] or [(pot[0], pot[1] - 3)])      # at the side, so that it is in sight from everywhere on this ground, and not in the way in
+        cord = rng.choice([(at[0] + i, at[1] + j) for i in (-1, size[0]) for j in (-1, size[1])])
         o = dict(box=box, cord=cord, pot=pot, want=dealt[0], stock=stock, last=None, mine=0, yours=[], was=[g.held, {}], tiles=[*self.ring(pot, 3), pot])
         f["at"] = f["home"] = min((c for c in self.ring(pot) if c not in dict(stock)), key=lambda c: (max(abs(c[0] - box[0]), abs(c[1] - box[1])), c))
         self.undo(g, o)

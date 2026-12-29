@@ -147,6 +147,11 @@ def test_nothing_of_a_colour_lies_in_one_line(laid):
     assert not any(e == k and c != d and (c[0] == d[0] or c[1] == d[1]) for c, e in o["stock"] for d, k in o["stock"])
 
 
+def test_what_it_wants_is_in_sight_from_all_of_its_ground(laid):
+    _, o, _ = laid
+    assert all(abs(c[1] - o["box"][1]) <= 3 for c in o["tiles"]) and o["cord"] != o["box"]
+
+
 def test_without_a_cook_it_says_so(laid):
     g, o, f = laid
     mind(g, "cook")["you"] = -2
