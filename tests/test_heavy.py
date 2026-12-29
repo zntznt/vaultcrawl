@@ -115,3 +115,15 @@ def test_the_page_never_says_strike_where_a_blow_does_nothing(play):  # noqa: F8
     H.load(g, a, "scale", set(g._room(a.source)))
     a.awake, a.open = True, 2
     assert s.actor(a)["firm"]
+
+
+def test_a_dog_that_has_walked_with_you_lies_down_again(play):  # noqa: F811
+    """It never barked, so it had no count of how long it is up: that ended the game."""
+    from web.toys import life
+    g = play().game
+    L = next(t for t in TOYS if t.name == "life")
+    s = L.at(g)
+    f = life.add(s, "dog", next(c for c in sorted(s["floor"]) if g.actor_at(*c) is None and c != (g.player.x, g.player.y)), **{"with": 1})
+    for _ in range(4):
+        life.dog(life.Turn(g, s).begin(), f)
+    assert f["pose"] in ("sleep", "")

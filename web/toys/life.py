@@ -525,7 +525,7 @@ def dog(w, f):
         w.startle(f["at"], 7)
         near = [c for c in w.field(f["at"], 400) if 6 <= w.gap(c, f["at"]) <= 11 and w.gap(c, w.me) > 5 and w.free(c)]
         f["home"] = w.rng.choice(near) if near else f["home"]
-    f["t"] -= 1
+    f["t"] = f.get("t", 0) - 1                 # one that has walked with you never barked, and lies down where it is
     if f["at"] == f["home"] or f["t"] < 0 or not w.to(f, f["home"], 2):
         f["pose"], f["home"] = "sleep", f["at"]
         w.did(f, "sleep")
