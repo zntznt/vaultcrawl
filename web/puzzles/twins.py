@@ -111,7 +111,7 @@ def holds(pans, lies, deeds) -> bool:
         seen.add(s)
         lies, hand, pocket, n, met, want = s
         lies, at = dict(lies), lambda c: next((k for k, p in enumerate(pans) if c in p), None)
-        if any(c < d and lies[c] == lies[d] and (c[0] == d[0] or c[1] == d[1]) for c in lies for d in lies):      # two of a kind in line go off (web/toys/lines.py)
+        if any(c < d and lies[c] == lies[d] and at(c) == at(d) and (c[0] == d[0] or c[1] == d[1]) for c in lies for d in lies):      # two of a kind in line go off (web/toys/lines.py); the beam is between the scales
             return False
         lone = [c for c, e in sorted(lies.items()) if not any(goes(e, lies.get((c[0] + i, c[1] + j), e)) for i, j in NEAR)]
         go = [(c, d) for c in lone for d in lone if goes(lies[c], lies[d])] if pocket is None else [(None, d) for d in lone if goes(pocket, lies[d])]
@@ -143,15 +143,16 @@ def holds(pans, lies, deeds) -> bool:
 class Scales(Puzzle):
     name = who = "twins"
     word = "The two scales"
+    sizes = ((7, 5), (5, 5))
 
     def lay(self, g, rng, at, size, hard):
         f = self.two(g)
         if not f or f.get("half"):
             return None
-        (x, y), (w, h), (deeds, twice) = at, size, DEALS[hard]
-        flat, wide = w >= h, max(w, h) == 7
-        spots = [(x + k + i, y + 1 + j) if flat else (x + 1 + j, y + k + i) for k in ((0, 4) if wide else (-1, 3)) for i in range(3) for j in range(3)]
-        pans = [spots[:9], spots[9:]]
+        (x, y), (w, _), (deeds, twice) = at, size, DEALS[hard]
+        wide = w == 7
+        pans = [[(x + k + i, y + 1 + j) for i in range(3) for j in range(3)] for k in ((0, 4) if wide else (-1, 3))]
+        beam = [(x + 2 + wide, y + 1 + j) for j in range(3)]       # stands between them, and the box in it: nothing is shoved straight across
         for _ in range(600):
             es = rng.sample(range(6), 6)
             if rng.random() < twice:
@@ -172,12 +173,15 @@ class Scales(Puzzle):
                     break
             else:
                 continue
-            mid = (x + 2 + wide, y + 2) if flat else (x + 2, y + 2 + wide)
+            mid = beam[0][0], y
             f.update(e=None, found=6, want=None, at=mid, home=mid)      # what lies there came out of their pockets, and this is what they want now
-            o = dict(box=(mid[0], y) if flat else (x, mid[1]), cord=(mid[0], y + h - 1) if flat else (x + w - 1, mid[1]), pans=pans, mid=mid, flat=flat, asks=ASKS, laid=lies, deeds=len(plan), had=None, lent=False, was=lies)
+            o = dict(box=beam[1], cord=(mid[0], y + 4), beam=beam, pans=pans, mid=mid, asks=ASKS, laid=lies, deeds=len(plan), had=None, lent=False, was=lies)
             self.put(g, lies)
             return o
         return None
+
+    def solid(self, g, o):
+        return {*o["beam"]} - {o["box"]}
 
     # ---------------------------------------------------------------- how it lies
     @staticmethod
@@ -237,7 +241,7 @@ class Scales(Puzzle):
     # ---------------------------------------------------------------- what is said and shown
     def says(self, g, o):
         f, (a, b), n = self.two(g), map(reads, self.now(g, o)), o["asks"]
-        out = f"Both scales are to read {n}, and to go on reading it. The {'left' if o['flat'] else 'upper'} one reads {a}, the {'right' if o['flat'] else 'lower'} one {b}. " \
+        out = f"Both scales are to read {n}, and to go on reading it. The left one reads {a}, the right one {b}. " \
               "They read as the ground does: how many lie there, times how many different ones, and what undoes each other is nothing."
         if (a, b) == (n, n):
             out += " Something there does not lie still yet."
@@ -250,5 +254,5 @@ class Scales(Puzzle):
     def shows(self, g, o):
         now, loads = self.now(g, o), g.loads
         gone = [{e for e in p for x in p if (min(e, x), max(e, x)) in ((0, 1), (4, 5))} for p in now]
-        return dict(pans=[[*map(list, p)] for p in o["pans"]], flat=o["flat"], asks=o["asks"], reads=[*map(reads, now)], n=[*map(len, now)], still=self.still(g, o),
+        return dict(pans=[[*map(list, p)] for p in o["pans"]], beam=[*map(list, o["beam"])], asks=o["asks"], reads=[*map(reads, now)], n=[*map(len, now)], still=self.still(g, o),
                     kinds=[[ELEMENTS[e] for e in sorted({*p} - x)] for p, x in zip(now, gone)], void=[[*c] for p, x in zip(o["pans"], gone) for c in p if loads.get(c) in x])

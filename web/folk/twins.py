@@ -70,6 +70,7 @@ class Twins(Person):
         if lone:
             return self.alone(w, f, lone)
         d = w.gap(f["at"], w.me)
+        self.shoo(w, f)
         self.missed(w, f, d)
         if g.turn >= f.get("next", 0) and not self.scales(w, f):     # one of them wants to go to somebody, and the other does not
             for s, names in FOND.items():
@@ -121,6 +122,21 @@ class Twins(Person):
                 elif self.walk(w, f, c):
                     return True
         return False
+
+    def shoo(self, w, f):
+        """Whoever else comes close to what they have laid together, or to their scales while they are at them, is sent off. A word each turn, to one of them."""
+        o = self.theirs(w) if self.scales(w, f) else None
+        ours = [c for p in f.get("pairs", ()) for c in p[:2]] + ([c for c in o["tiles"] if c in w.g.loads] if o else [])
+        far = lambda c: min((w.gap(c, t) for t in ours), default=9)                       # noqa: E731
+        who = next((n for n in w.folk if n["k"] not in ("twins", "birds", "fin") and n["pose"] not in ("walk", "glad", "perch", "tuck", "shut") and far(n["at"]) < 2 and w.gap(n["at"], f["at"]) < 5), None)
+        was = who and who["at"]
+        for _ in range(2) if who else ():
+            c = max((c for c in w.about(who["at"]) if w.free(c)), key=lambda c: (far(c), w.gap(c, f["at"]), c), default=was)
+            if far(c) > far(who["at"]):
+                w.put(who, c)
+        if who and who["at"] != was:
+            w.did(f, "shoo", to=[*who["at"]], **(dict(cry="ours!") if w.g.turn - f.get("said", -9) > 6 else {}))
+            f["said"] = w.g.turn
 
     def scales(self, w, f):
         """Two scales that do not stand level leave them no peace, as long as there is somebody about who might do something for it."""
