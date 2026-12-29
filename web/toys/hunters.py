@@ -189,7 +189,7 @@ class Hunters(Toy):
                 del at["held"][note]
                 if a.allegiance != "monster":
                     self._good(g, self.house(a))
-                elif not theirs.get(getattr(a, "_tag", 0), getattr(a, "quarrel", None)):       # one that fell to another house is not on you
+                elif not g.opened_by.get(note) and not theirs.get(getattr(a, "_tag", 0), getattr(a, "quarrel", None)):       # one that fell to another house is not on you, nor one that gave up its room and lives
                     self._sway(g, self.house(a), 1)
                     self._please(g, self.house(a))
         met = g.__dict__.get("life_met", ())
