@@ -242,12 +242,14 @@ def test_it_goes_home_sleeps_and_mends_and_you_can_walk_past_it(home):
 def test_hurt_it_and_its_house_holds_that_against_you_once(home):
     s, g, a, o = home
     g.actors.remove(o)
-    del g.holders[o.source]
+    del g.holders[o.source], H.at(g)["held"][o.source]
     was = H.mind(g)["hurts"][a.faction]
-    for _ in range(2):
+    for _ in range(3):
+        hp = a.hp
         add(g.marks, spot(a), FIRE, 9, 1)
-        g.enemies_act()
-    assert a.hp < 200 and H.mind(g)["hurts"][a.faction] == was + 1
+        g.wait()
+        assert a.hp <= hp - 8 and H.mind(g)["hurts"][a.faction] == was + 1
+        a.awake = True                             # it has not slept over it
     a.hp = 1
     add(g.marks, spot(a), FIRE, 9, 1)
     g.wait()
@@ -329,16 +331,16 @@ def test_once_its_errand_is_done_a_house_without_rivals_can_be_won_and_no_sooner
 
 def test_the_walk_goes_on_to_the_next_friend_and_not_for_ever_to_the_nearest(play):  # noqa: F811
     s = play()
-    g, met = s.game, set()
+    g, stood = s.game, []
     for a in g.holders.values():
         H.mind(g)["hurts"][H.house(a)] = -STAND
     for _ in range(400):
         if (s.do_explore(None) or {}).get("arrived"):
-            met |= {n for n, a in g.holders.items() if near(g, a, spot(g.player)) == 1}
-            if len(met) > 1:
+            stood.append(spot(g.player))
+            if len(stood) > 1:
                 break
-            g.wait()
-    assert len(met) > 1
+    them = [min(g.holders, key=lambda n: (near(g, g.holders[n], c), n)) for c in stood]
+    assert len(set(them)) == 2 and all(near(g, g.holders[n], c) == 1 for n, c in zip(them, stood))
 
 
 # ================================================================ any notes, any run
