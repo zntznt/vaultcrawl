@@ -82,7 +82,7 @@ def test_it_does_not_go_on_for_ever(play):  # noqa: F811
     try:
         g.player.hp = g.player.max_hp = 30
         for n in range(1, ENOUGH):
-            a.goal, a.open = (g.player.x, g.player.y), 3
+            a.open = 3
             HEAVY.over(g, a)
             assert a.stir == n and a.open == max(0, 3 - n) and bool(HEAVY.warn(g, n)) == (n > 1)
         one = {(a.x + 2, a.y): 0}
