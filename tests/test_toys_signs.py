@@ -107,7 +107,7 @@ def test_standing_still_at_its_door_you_hear_who_and_then_what(ground):
     g._eyes = frozenset()
     SIGNS.settled(g)
     for turn in range(1, RULE + 1):
-        assert SIGNS.can(g)[0][3].startswith(f"Stand still at this door: in {(WHOSE if turn <= WHOSE else RULE) - turn + 1} turn")
+        assert SIGNS.can(g)[0][3].startswith(f"Stand still: in {(WHOSE if turn <= WHOSE else RULE) - turn + 1} turn")
         g.wait()
         assert not a.awake
         assert (n in SIGNS.at(g)["told"]) == (turn >= WHOSE)

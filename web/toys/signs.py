@@ -177,7 +177,7 @@ class Signs(Toy):
         had = s["ear"][1] if s["ear"][0] == n else 0
         soon = WHOSE if had < WHOSE and not self.reads(g, n, g.holders[n]) else need
         left = max(1, soon - had)
-        return [["Space", "wait", None, f"Stand still at this door: in {left} turn{'s' * (left > 1)} you hear {'who holds this room' if soon == WHOSE else 'what is odd about whoever holds it'}", False]]
+        return [["Space", "wait", None, f"Stand still: in {left} turn{'s' * (left > 1)} you hear {'who is in there' if soon == WHOSE else 'what is odd about whoever is in there'}", False]]
 
     # ---------------------------------------------------------------- what the page gets
     def show(self, g, known):

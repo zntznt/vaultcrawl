@@ -34,14 +34,17 @@ MORE.sprites.push(make => {
     for (const [kind, rows] of Object.entries(CUT)) { const { L, C } = Alebrijes.skin("", el, BODY[kind]); lay(`sg${kind}_${el}`, rows, { ...own, L: L[3], l: L[2], C: C[3], c: C[2] }); } }
   lay("sgcut", SLIT, { k: rgb("#0b0818"), p: rgb("#b3a48c") });
 });
-const all = () => st.toys.signs || [], EAR = [1, .92, .74];
-MORE.toys.signs = (list, light) => { for (const { at: c, e, kind, hard, ear, door } of list) { const [x, y] = px2(c), s = `sg${CUT[kind] ? kind : "echo"}_${ELEMENTS[e[0]]}`;
-  spr(s, x - 4, y + 6, { m: 5 });
-  e.slice(1).forEach((v, i) => spr("sgpin" + ELEMENTS[v], x + 8, y - 1 + i * 7, { m: 5 }));
-  for (let i = 0; i < hard; i++) spr("sgcut", x - (hard - 1) * 3 + i * 6, y + 15, { m: 5 });
-  // what is heard is drawn: one more arc out from under the door for every turn you have stood still
-  if (ear) { const [X, Y] = px2(door); for (let i = 0; i < ear; i++) { const r = 9 + i * 7, w = calm ? 1 : .75 + .25 * Math.sin(time * 4 - i); for (let a = -3; a <= 3; a++) spr({ w: 3, h: 2 }, X + Math.sin(a * .3) * r, Y + 6 - 8 + Math.cos(a * .3) * r * .8, { m: 3, c: EAR, k: 1.1 * w }); } light(X, Y, 8, 46, EAR, .25); }
-} };
+const all = () => st.toys.signs || [], EAR = [1, .92, .74]; let was = null;
+// what stands about for its looks alone is not put in front of a scrap
+const clear = list => { for (const { at: c } of list) { const [x, y] = px2(c); for (let i = grown.length; i--;) { const g = grown[i]; if (g.t.mark || Math.abs(g.x - x) > 16 || g.y < y - 9 || g.y > y + 39) continue; grown.splice(i, 1); const k = glows.indexOf(g); if (k >= 0) glows.splice(k, 1); } } };
+MORE.toys.signs = (list, light) => { if (list !== was) clear(was = list);
+  for (const { at: c, e, kind, hard, ear } of list) { const [x, y] = px2(c);
+    spr(`sg${CUT[kind] ? kind : "echo"}_${ELEMENTS[e[0]]}`, x - 4, y + 6, { m: 5 });
+    e.slice(1).forEach((v, i) => spr("sgpin" + ELEMENTS[v], x + 8, y - 1 + i * 7, { m: 5 }));
+    for (let i = 0; i < hard; i++) spr("sgcut", x - (hard - 1) * 3 + i * 6, y + 15, { m: 5 });
+    // what is heard is drawn: one more arc over your head for every turn you have stood still
+    if (ear) { const [X, Y] = at(me); for (let i = 0; i < ear; i++) for (let a = -2; a < 3; a++) spr({ w: 3, h: 3 }, X + Math.sin(a * .4) * (6 + i * 6), Y + 2, { m: 3, z: 50 + Math.cos(a * .4) * (6 + i * 6), c: EAR, k: 1.6 * (calm ? 1 : .75 + .25 * Math.sin(time * 4 - i)) }); } }
+};
 MORE.acts.signs = f => { if (f.say) say(f.say); const [x, y] = px2(f.at); hoop(x, y + 4, 20, 5, .4, EAR, { n: 30 }); };
 MORE.tips.push((cx, cy) => { const o = all().find(o => o.at[0] === cx && o.at[1] === cy); return o && [o.name, o.says]; });
 MORE.help.push(() => ["", "What lies by a dark door", "Whoever holds a dark room has left something outside it: the shape is its kind, the large colour what it strikes with first, the beads what comes next, the cuts in the floor how hard it is. Once you have met a kind you can read it everywhere. Stand still at the door for two turns and you hear who it is, for four and you hear what is odd about it. Whoever shows you the inside of a room from afar tells you as much."]);
