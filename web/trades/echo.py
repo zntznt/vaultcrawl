@@ -64,11 +64,10 @@ class Echo(Trade):
         return did[n] if n < len(did) else None
 
     def _heeds(self, g, a) -> bool:
-        """Does it copy you now? Not when it has lost its turn, cannot see you for steam, or has let you go and is on its way home."""
-        me = g.player.x, g.player.y
+        """Does it copy you now? Not when it has lost its turn, has not heard you, or has let you go and is on its way home."""
         if g.loses(a):
             return False
-        return getattr(a, "_staggered", 0) < 1 and (g.hostile(a, g.player) or a.allegiance == "companion") and me not in g.steam
+        return getattr(a, "_staggered", 0) < 1 and (a.allegiance == "companion" or g.hostile(a, g.player) and (g.knows(a) or not a.wits["lost"] and a.wits["since"] <= self.late(a)))
 
     def _free(self, g, a, to) -> bool:
         return g.level.walkable(*to) and to != (g.player.x, g.player.y) and g.actor_at(*to) in (None, a) and to not in g.steps and to not in g._gates \

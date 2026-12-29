@@ -199,8 +199,9 @@ def test_out_of_its_sight_or_in_steam_the_strong_get_up_where_they_lie(meet):
         a.hp = 0
         g._fell(a)
         assert g.trade(a)._where(g, a) == [(a, (x + 2, y))]
-        if hide == "steam":
-            g.steam[g.player.x, g.player.y] = 9
+        if hide == "steam":                        # it feels you all the same, but there is no getting up beside somebody from out of a cloud
+            g.steam[a.x, a.y] = 9
+            g._look()
         else:
             g._eyes = set()
         assert g.trade(a)._where(g, a) == [(a, (x + 4, y))]

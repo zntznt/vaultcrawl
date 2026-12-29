@@ -33,7 +33,7 @@ def test_it_goes_the_way_you_went_a_turn_later(echo):
     g.wait()
     assert (a.x, a.y) == (x + 3, y)
     g.wait()
-    assert (a.x, a.y) == (x + 3, y) and TRADES["echo"].show(g, a)["next"] == [None]
+    assert (a.x, a.y) == (x + 3, y) and TRADES["echo"].show(g, a) is None      # it hears nothing of you any more
 
 
 def test_from_danger_three_it_is_two_turns_late_and_says_both(echo):
@@ -129,12 +129,17 @@ def test_at_danger_five_whoever_is_near_strikes_with_it(echo):
     assert (x + 6, y) in g.threat() and (b.x, b.y) == (x + 5, y)
 
 
-def test_in_steam_it_does_not_see_what_you_do(echo):
-    g, a, (x, y) = echo()
-    g.steam = {(x + 1 + i, y + j): 9 for i, j in [(0, 0), *CLOCK]}
-    g.try_move(0, 1)
-    g.wait()
-    assert (a.x, a.y) == (x + 3, y) and g.takes(a, 4, "blow") == 4
+def test_it_is_blind_so_steam_does_not_keep_a_step_from_it_and_distance_does(echo):
+    for far, goes in ((0, 1), (4, 0)):
+        g, a, (x, y) = echo()
+        g.steam = {(x + 1 + i, y + j): 9 for i, j in [(0, 0), *CLOCK]}
+        g.player.x = x
+        TRADES["echo"].at(g)["me"] = (x, y)
+        a.x = home = a.x + far
+        g.run = 0
+        g.try_move(0, 1)
+        g.wait()
+        assert (a.x, a.y) == (home, y + goes)
 
 
 def test_it_never_steps_into_your_only_way_out(echo):
