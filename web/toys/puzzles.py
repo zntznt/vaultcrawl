@@ -58,6 +58,7 @@ class Puzzles(Toy):
                 o = {**o, "k": k, "hard": hard, "done": False, "taken": False, "good": rng.choice(GOODS), "tiles": [(i, j) for j in range(y - 1, y + h + 1) for i in range(x - 1, x + w + 1)]}
                 have["list"].append(o)
                 have.update(dict.fromkeys([*o["tiles"], *cut], 1))
+                getattr(g.level, "wild", set()).difference_update([(a + i, b + j) for a, b in cut for i in (-1, 0, 1) for j in (-1, 0, 1)])      # nothing grows on it, or up in front of it
                 if (floor := g.level.toys.get("life", {}).get("floor")) is not None:
                     floor |= set(cut) - self.solid(g)              # and whoever lives here may walk in
                 break
