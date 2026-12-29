@@ -21,8 +21,8 @@ BRIGHT = FIRE, CHARGE, LIGHT            # what burns, sparks or shines
 
 class Gloam(Burden):
     name, word = "gloam", "Unlit"
-    rule = "While no light falls on it neither harm nor kindness reaches it, and its marks do not count down: each waits until somebody stands on it."
-    sign = "Everything in there that burned, sparked or shone has been put out here, by the door."
+    rule = "Until something that burns, sparks or shines goes off where it stands, neither harm nor kindness reaches it, and its marks do not count down: each waits until somebody stands on it."
+    sign = "A lantern, put out. Whatever burned, sparked or shone in there has been carried off, a few steps from here."
 
     def arm(self, g, a):
         """It has no fire, no spark and no light of its own."""
@@ -61,6 +61,14 @@ class Gloam(Burden):
         n, has, *_ = gone.get((a.x, a.y), (0, 0))
         if any(has >> e & 1 for e in BRIGHT):
             a.shone = True
+        waits = len(self.held(g, a))
+        if a.awake and not self.lit(g, a) and (a.x, a.y) in g._eyes and (n or waits > 1 and any(by is a for by in g.went.values())):
+            self.seen(g, a)                        # a blast that did nothing to it, or one mark that went off while the others lay there
+
+    @staticmethod
+    def seen(g, a):
+        from web.toys.heavy import know
+        know(g, a)
 
     @staticmethod
     def held(g, a) -> list:
@@ -85,6 +93,9 @@ class Gloam(Burden):
             self._run(g, on)
 
     def world(self, g, a):
+        way, p = g.struck_way, g.player
+        if way and a.awake and not self.lit(g, a) and g.lap((p.x + way[0], p.y + way[1])) == (a.x, a.y):
+            self.seen(g, a)                        # you struck it, for nothing
         a.glow, a.shone = GLOW if a.shone else max(0, a.glow - 1), False
         if not self.lit(g, a):
             a.open = a.won = 0
@@ -118,3 +129,13 @@ class Gloam(Burden):
             g.marks = was
             return (a.x, a.y) in mine
         return False
+
+    # ---------------------------------------------------------------- what the page is told
+    def says(self, g, a) -> str:
+        n = len(self.held(g, a))
+        if a.glow or self.lit(g, a):
+            return f"There is light on it for {a.glow} more turn{'s' * (a.glow != 1)}." if a.glow else "There is light on it."
+        return "It stands in the dark." + (f" {n} of its marks wait{'s' * (n == 1)}." if n else "")
+
+    def shows(self, g, a) -> dict:
+        return dict(light=a.glow or int(self.lit(g, a)), waits=[[*c, sum(1 << e for e, p in enumerate(g.marks[c][0]) if p)] for c in self.held(g, a)], most=GLOW)
