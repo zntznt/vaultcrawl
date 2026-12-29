@@ -1869,7 +1869,7 @@ class Relit(Game):
         SENSE.woke(self, a, **{k: v for k, v in (knows or dict(pin=(a.x, a.y), how="")).items() if k in ("pin", "how")})
         if a.source in self.holders:
             # the dark thickens as you go: nothing stays easy because you left it for later
-            danger = max(a.danger, min(5, 1 + self.relit // 4) + getattr(a, "sore", 0))      # sore: robbed, see web/toys/way_gift.py
+            danger = max(a.danger, min(5, 1 + self.relit // 4))
             if danger > a.danger and a.hp == a.max_hp:
                 self._arm(a, danger)
                 a.awake = True

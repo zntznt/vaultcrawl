@@ -146,20 +146,3 @@ def test_the_page_is_told_where_it_stands(room):
     d = s.state()["toys"]["way_gift"]
     assert d["near"]["note"] == note and next(o for o in d["list"] if o["note"] == note)["id"] == tag(a)
     assert all(gap(c, spot(a)) <= 4 for c in d["near"]["now"])
-
-
-def test_robbed_it_is_a_step_harder_from_then_on(room):
-    from web.relight import BLOW, LIFE
-    s, g, note, a = room()
-    g._arm(a, 1)
-    lift(s, note)
-    assert a.danger == 1
-    for _ in range(LEAD):
-        a.awake = False
-        g.wait()
-    assert a.danger == 2 and a.hp == a.max_hp == LIFE[2] and a.atk == BLOW[2]
-    a.awake, g.relit = False, 8                    # and so it stays when all of them get harder
-    signs = next(t for t in TOYS if t.name == "signs")
-    assert signs.hard(g, a) == 4
-    g._rouse(a)
-    assert a.danger == 4
