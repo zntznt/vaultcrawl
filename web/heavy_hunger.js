@@ -11,7 +11,8 @@ MORE.sprites.push(make => { for (const [n, rows] of [["hgpocket", POCKET], ["hgs
 const PALE = [1, .92, .74], COLD = [.62, .58, .6], LIE = [[-12, 6, 0], [9, 10, 1], [-2, 14, 0], [13, 1, 0], [-15, 13, 1], [3, 3, 1]];
 
 MORE.heavy.hunger = {
-  draw(o, x, y, light) { const { belly, worth, goes, eats } = o.more, w = find(o.id), n = Math.min(5, belly.length), sway = calm ? 0 : Math.round(Math.sin(time * 1.7) * 1);
+  draw(o, x, y, ...rest) { const light = rest.at(-1), {      // the last one: `at` hands over a lift as well
+      belly, worth, goes, eats } = o.more, w = find(o.id), n = Math.min(5, belly.length), sway = calm ? 0 : Math.round(Math.sin(time * 1.7) * 1);
     if (goes) { const [X, Y] = px2(goes), dx = nigh(X - x, LX), dy = nigh(Y - y, LY), m = Math.max(2, Math.hypot(dx, dy) / 9 | 0);      // crumbs, drawn towards it
       for (let i = 1; i < m; i++) { const u = (i + (calm ? 0 : 1 - time * (eats ? 2.2 : .8) % 1)) / m; if (u < .95) spr({ w: 3, h: 3 }, x + dx * u, y + dy * u + 9, { m: 3, z: eats ? 3 + Math.sin(u * 3.14) * 9 : 1, c: PALE, k: eats ? 1.3 : .7 }); }
       brackets(x + dx, y + dy, PALE, eats ? 1.1 : .55); }
