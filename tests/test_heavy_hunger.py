@@ -221,3 +221,38 @@ def test_shells_by_the_door_and_the_same_end_twice(one):
         return (a.x, a.y), a.hp, a.belly, sorted(g.loads.items()), g.player.hp, B.outside(g, a)
     was = run()
     assert was == run() and 3 <= was[-1]["shells"] <= 6 and all(0 <= e < len(ELEMENTS) for e, _ in was[2])
+
+
+def test_a_mark_of_its_own_caught_in_a_paper_cup_is_food_too(one):
+    g, a, _ = one()
+    fed(g, a, WATER, CHARGE)
+    g.system("salvage").inventory(g).add({"scrap": 9})
+    c = next(c for c in toy("brews").tiles(g, "cup") if max(abs(c[0] - a.x), abs(c[1] - a.y)) <= NEAR and c != (a.x, a.y))
+    add(g.marks, c, ICE, 5, 3)
+    toy("brews").do(g, ["cup", *c])
+    assert g.loads[c] == ICE
+    for _ in range(2):
+        g.wait()
+    assert {e for e, _ in a.belly} == {WATER, CHARGE, ICE} and g.takes(a, 1) >= a.hp
+
+
+def test_striking_alone_never_gets_through(one):
+    g, a, _ = one()
+    fed(g, a, WATER, ICE, CHARGE)
+    g.player.x, hp = a.x - 1, a.hp
+    for _ in range(12):
+        g.try_move(1, 0)
+    assert a.hp == hp and len(a.belly) == 3
+
+
+def test_you_can_walk_away_unhurt(one):
+    """It may come after you, as any keeper does."""
+    g, a, _ = one(acts=True)
+    hp = g.player.hp
+    from tests.test_relight import safe
+    from web.marks import ORTH
+    for _ in range(25):
+        me, far = (g.player.x, g.player.y), g._reach((a.x, a.y))
+        go = [d for d in ORTH if g.level.walkable(me[0] + d[0], me[1] + d[1]) and safe(g, (me[0] + d[0], me[1] + d[1]))]
+        g.try_move(*max(go, key=lambda d: (far.get((me[0] + d[0], me[1] + d[1]), 0), d))) if go else g.wait()
+    assert g.alive and g.player.hp >= hp
