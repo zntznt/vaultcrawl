@@ -35,6 +35,9 @@ class Hunger(Burden):
     rule = f"It eats whatever lies loaded within {NEAR} squares of it and grows by it, and nothing hurts it but what is in its belly, set off by anything that hits it except your own hand."
     sign = "Shells of crystals lie by this door, sucked dry."
 
+    def fits(self, g, a, room):
+        return any(c in g.loads for c in room)      # a larder, or nobody would see it eat
+
     def arm(self, g, a):
         a.belly, a.meals, a.fresh = [], 0, None     # belly: [(element, power)], in the order it went in
 
