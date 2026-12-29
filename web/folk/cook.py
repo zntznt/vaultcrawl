@@ -99,7 +99,11 @@ class Cook(Person):
         if pot and w.gap(pot, f["at"]) > REACH + 4:
             pot = f["pot"] = None              # he went off with somebody, and it came along on his back
         if not pot:
+            f["host"] = 0
             return self.settle(w, f)
+        if f.get("host") and not inn:          # he has laid out for somebody (web/puzzles/cook.py): after you
+            return w.gap(f["at"], pot) > 1 and w.to(f, pot)
+        f["host"] = 0
         if f.get("stage") == "serve":
             return self.serve(w, f)
         if f.get("stage") == "cook":
@@ -360,11 +364,13 @@ class Cook(Person):
         pot = f"In the pot: {listed(inn)}." if inn else "The pot is empty."
         if not f.get("pot"):
             return "Looking for a place to put his pot down."
+        if f.get("host") and not inn:
+            return f"After you: he waits for the first thing in his pot. {pot}"
         if stage == "cook":
             return f"Stirring. {pot}"
         if stage == "serve":
             return f"Soup is ready, {len(inn)} bowl{'s' * (len(inn) != 1)} left, {2 * f['n']} life each."
-        return (f"Bringing a {'crystal of ' * (load not in DULL)}{named(load)} to his pot. " if load is not None else "Looking for something to cook. ") + pot
+        return (f"Bringing a {'crystal of ' * (load not in DULL)}{named(load)} to his pot. " if load is not None else "Looking for something to cook. ") + pot + (" What lies within two steps of you he leaves to you." if mind(w.g, "cook")["you"] > 0 else "")
 
     def show(self, w, f) -> dict:
         pot = f.get("pot")
