@@ -146,3 +146,20 @@ def test_a_silverfish_eats_one_page_and_leaves_you_the_next(laid):
     fish["at"] = fish["home"] = o["start"]
     step(g)
     assert TAIL.lies(g, o)
+
+
+def test_when_somebody_treads_on_it_at_the_start_she_takes_it_again(laid):
+    g, o = next(q for q in map(laid, range(4)) if q[1])
+    g.player.x, g.player.y = o["cord"]
+    f = her(g)
+    f["at"] = on_paper(g, o).steps(o["start"], o["start"])[0]
+    step(g)
+    hen = life.add(LIFE.at(g), "hen", o["start"], want=None)
+    PEOPLE["scarf"].won(life.Turn(g, LIFE.at(g)).begin(), f)
+    LIFE.at(g)["folk"].remove(hen)
+    assert not f["tow"] and not TAIL.moved(g, o)      # so the cord is of no use
+    for _ in range(12):
+        step(g)
+        if f["tow"]:
+            break
+    assert f["tow"]

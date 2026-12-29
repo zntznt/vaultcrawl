@@ -158,7 +158,7 @@ class Scarf(Person):
         """The thing that somebody else would most like to have; and what the cook is after, because he is so slow."""
         cook = w.person("cook")
         page, home, on = self.game(w)          # that one is no fun without you, and with you there is nothing better
-        near = [c for c in self.loose(w, f["at"], 2 * FAR if on else FAR) if c not in f.get("dull", ()) and (c != page or on and w.gap(c, home) > 2)]
+        near = [c for c in self.loose(w, f["at"], 2 * FAR if on else FAR) if (on and w.gap(c, home) > 2 if c == page else c not in f.get("dull", ()))]
         near = [page] if page in near else [c for c in near if w.gap(c, f["at"]) <= FAR]
         fun = lambda c: (sum(1 + (o["k"] == "hen") for o in self.keen(w, c)) + 2 * bool(cook and w.gap(cook["at"], c) <= 5), -w.gap(c, f["at"]), c)
         c = f.get("aim") if f.get("aim") in near else max(near, key=fun, default=None)
