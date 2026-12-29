@@ -184,6 +184,24 @@
 <script src="folk_scarf.js"></script>
 <script src="folk_tailor.js"></script>
 <script src="folk_twins.js"></script>
+<script src="people.js"></script>
+<script src="people_cage.js"></script>
+<script src="people_chart.js"></script>
+<script src="people_cook.js"></script>
+<script src="people_diver.js"></script>
+<script src="people_horn.js"></script>
+<script src="people_moon.js"></script>
+<script src="people_porter.js"></script>
+<script src="people_post.js"></script>
+<script src="people_scarf.js"></script>
+<script src="people_tailor.js"></script>
+<script src="people_twins.js"></script>
+<script src="people_keeper0.js"></script>
+<script src="people_keeper1.js"></script>
+<script src="people_keeper2.js"></script>
+<script src="people_keeper3.js"></script>
+<script src="people_keeper4.js"></script>
+<script src="people_keeper5.js"></script>
 <script>
   fetch("/act", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hello: 1, ...(justFacts && { plain: true }) }) })
     .then(r => r.json()).then(r => { window.FIRST = r; const s = document.createElement("script"); s.src = "game.js"; document.body.append(s); })

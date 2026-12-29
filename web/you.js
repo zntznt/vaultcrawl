@@ -179,7 +179,7 @@ const YOU = (() => {
     if (["strike", "shove", "throw", "work", "build", "recall"].includes(w.act)) m.L = 9 * hump(t, .2, .8) - 4 * hump(t, 0, .25), m.F = hump(t, .2, .6) * 2, m.wide = 1; else if (w.act === "hurt" || w.act === "fall") m.Q = w.act === "fall" ? 1 + t : 1.4 - t * 1.4, m.L = -5 + t * 5, m.eye = w.act === "fall" && t > .5 ? 0 : 3; else if (["phase", "rally", "ward", "echo", "cheer", "become"].includes(w.act)) m.Q = -hump(t, 0, 1), m.F = w.act === "phase" ? 0 : 2, m.wide = 1; else if (w.act === "pickup" || w.act === "sit") m.Q = w.act === "sit" ? .8 : hump(t, 0, .8) * 1.5; else if (w.act === "read" || w.act === "trim") m.Q = .45 + .25 * Math.sin(t * 12), m.nod = 1, m.look ||= [Math.sin(t * 6.28) * .5, .7], m.eye = t > .5 && t < .62 ? 0 : 1; else if (w.act === "hat") m.twitch = hump(t, .1, .5) - hump(t, .5, .9);
     WAY[w.as](g, m); if (m.L && w.v !== "s") { const by = Math.round(m.L * .5) * (w.v === "f" ? 1 : -1) * g.w * 4; for (const a of [g.A, g.E]) { a.copyWithin(Math.max(0, by), Math.max(0, -by), a.length - Math.max(0, by)); if (by) by > 0 ? a.fill(0, 0, by) : a.fill(0, by); } } weather(g, w.mark, w.lv); after(g, w.act === "phase" ? { split: Math.round(hump(t, 0, 1) * 7) } : {}); return g; }
 
-  return { leaf, pose, person, after, heap, weather, DO, WAY, LASTS, MARKS, W, H, G, C, gem, lamp, TINTS, PAPER, COVER, RIBBON };
+  return { leaf, pose, person, after, heap, weather, DO, WAY, LASTS, MARKS, W, H, G, C, gem, lamp, TINTS, PAPER, COVER, RIBBON, HEAD, FACE, hot };
 })();
 
 // ---- which pose it is, from what the engine said last
