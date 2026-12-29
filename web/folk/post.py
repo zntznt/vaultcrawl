@@ -129,7 +129,7 @@ class Post(Person):
     def called(self, w, k) -> str:
         from web.toys.life import CALLED, WHO
         if isinstance(k, tuple) and k[0] == "box":
-            return f"the letterbox for {ELEMENTS[post['wants'][k[1]]]}" if (post := letters(w)) else "a letterbox"
+            return f"the letterbox for {ELEMENTS[post['wants'][k[1]]]}" if (post := letters(w)) and k[1] < len(post["wants"]) else "a letterbox"
         return {"you": "you", "foe": "whatever is in his way"}.get(k) or WHO.get(k) or (w.g.holders[k].name if k in w.g.holders else next((CALLED[o["k"]] for o in w.folk if o["id"] == k), "nobody"))
 
     # ---------------------------------------------------------------- the round
@@ -151,13 +151,14 @@ class Post(Person):
             box = trays.get(tuple(get))
             if box is not None:
                 e, post["tray"][box] = post["tray"][box], None
-                post["at"] = tuple(get)
             elif f["at"] in w.shards:
                 e = w.lift(f["at"])
             else:
                 w.s["drops"].remove(lying[f["at"]])
                 e = lying[f["at"]]["k"]
             near = min(((w.gap(o["at"], f["at"]), o["k"]) for o in w.folk if o["k"] in folk.PEOPLE and o is not f), default=(99, None))
+            if post and post["on"] is not None:
+                post["at"] = tuple(get)
             f["get"] = None
             self.pack(w, f, e, by=("box", box) if box is not None else near[1] if near[0] <= 6 else None)      # it lay by them, so it is from them
             w.did(f, "stow", **(dict(e=e) if e in range(6) else {}))

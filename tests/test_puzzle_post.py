@@ -121,6 +121,13 @@ def test_what_lies_loose_there_is_taken_back_once_and_the_rest_is_left(laid):
     assert o["tray"] == o["start"] and sum(c in g.loads for c in free) == 1
 
 
+def test_a_parcel_from_a_letterbox_can_be_named_in_any_world(laid):
+    g, o = laid()
+    him, w = ROUND.him(g), ROUND.look(g)
+    g.folk_post = dict(e=ICE, by=("box", 9), to=None, heard=[])
+    assert "from a letterbox" in PEOPLE["post"].says(w, him)
+
+
 def test_nonsense_from_a_page_does_nothing(laid):
     g, o = laid()
     for arg in (None, "0", 99, -1, [], {}, 1.0, True):
