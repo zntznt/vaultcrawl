@@ -31,14 +31,17 @@ from web.figures import CLOCK, KNOTS, LEAPS, OWN, REACH, SMALL, WIDE
 from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, ORTH, WATER, PLAIN, Floor, Law, add, beside, borne, forecast, moved, pair, pile, sent, step, survivable
 from web.places import COOL, KIND, PLACES, blown, printed, reach, spare
 from web.toys import TOYS, Toy
+from web.toys.senses import Senses
 from web.trades import TRADES
 from web.worlds import HALL
+
+SENSE = next(t for t in TOYS if isinstance(t, Senses))      # what each keeper knows of you
 
 HP, ATK = 30, 4                       # the player, before any room is lit
 #        danger: 0  1  2   3   4   5   6
 LIFE = (0, 12, 18, 26, 38, 52, 70)
 BLOW = (0, 4, 6, 8, 10, 13, 15)
-WAKE, LEASH = 4, 9                    # it notices you this close, and follows you until you are this far from it
+LEASH = 9                             # as far as a keeper that knows where you are comes after you. When it wakes, and when it loses you: web/toys/senses.py
 BEHIND = 3                            # whoever is after you when you go through a door comes out of it as many turns later as it was steps behind, and never sooner than this
 LAMPS = 4                             # rooms that open a region's way down; wardens that open the last
 SNAP = 3                              # turns the one left standing is open, when what it was bound to falls
@@ -188,9 +191,10 @@ class Relit(Game):
         self.system("dialogue")._try_offering = lambda g, npc: False      # what it took for a word nobody here gives anything for
         know = self.system("knowledge")
         blind = know._occludes                     # you see over a house. It is small, and there is nobody on the roof
-        know._occludes = lambda g, x, y: (c := g.lap((x, y))) not in getattr(g.level, "low", ()) and blind(g, *c)
+        fog = lambda g, c: c in g.steam and max(map(abs, g.off((g.player.x, g.player.y), c))) > 1      # steam hides what is in it and behind it. Out of your own you can look
+        know._occludes = lambda g, x, y: (c := g.lap((x, y))) not in getattr(g.level, "low", ()) and blind(g, *c) or fog(g, c)
         look = know._visible                       # and a plain goes on past where it repeats
-        know._visible = lambda g, x, y, r: {*map(g.lap, look(g, x, y, r))}
+        know._visible = lambda g, x, y, r: {c for c in map(g.lap, look(g, x, y, r)) if not fog(g, c)}
         for own in (sky, self.system("reactions")):  # the world holds its breath while anything is marked, so that
             if own is not None:                      # what the marks say will happen is what happens
                 own.on_player_act = lambda g, go=own.on_player_act: None if self.marks else go(g)
@@ -1164,6 +1168,17 @@ class Relit(Game):
             n = t.bears(self, n)
         return n
 
+    sense = SENSE
+
+    def knows(self, a) -> bool:
+        """Does it know where you are, and not only where it thinks?"""
+        return SENSE.knows(self, a)
+
+    def _look(self):
+        """What you can see from here. No creature sees you from anywhere else."""
+        know = self.system("knowledge")
+        self._eyes = know._visible(self, self.player.x, self.player.y, know._sight(self))
+
     def _sees(self, a, b) -> bool:
         """Nothing solid stands between two tiles."""
         n = gap(a, b)
@@ -1525,7 +1540,7 @@ class Relit(Game):
         a.slammed = False
         self._call(a)
         here, me = (a.x, a.y), self.prey(a)
-        yours = me == (self.player.x, self.player.y)
+        yours = me == (self.player.x, self.player.y) and self.knows(a)
         if a.wind:
             a.commit -= 1
             if a.commit < 1 or not any(c in self.marks for c in a.wind):
@@ -1539,16 +1554,13 @@ class Relit(Game):
         home = getattr(a, "post", None) or getattr(a, "_home", None)
         if not self.hostile(a, self.player):       # nothing is afraid of what you are now, or it has not seen you
             return self._retire(a, home) if a.awake and home else None
-        if a.awake and me in self.steam:           # it has lost you
-            return None
         if not a.awake:
             # one room at a time: while another is fighting you, it stirs only if you walk right up to it
-            busy = any(getattr(o, "awake", False) and self.holders.get(o.source) is o for o in self.actors)
-            if gap(here, me) <= (2 if busy else WAKE) and here in self._eyes:
-                self._rouse(a)
+            if SENSE.wakes(self, a, any(getattr(o, "awake", False) and self.holders.get(o.source) is o for o in self.actors)):
+                self._rouse(a, a.wits)
             return None
         if self.loses(a, me):
-            return self._retire(a, home)
+            return self._retire(a, home or (a.x, a.y))
         if any(toy.leads(self, a) for toy in TOYS):
             return None
         if t and t.plan(self, a) or yours and (self._hurl(a) or self._knot(a)):
@@ -1574,7 +1586,7 @@ class Relit(Game):
     def _hurl(self, a) -> bool:
         """Whatever you can do with a body, so can they: one lying beside it comes at you, wherever it can see you."""
         me = (self.player.x, self.player.y)
-        if getattr(a, "small", False) or me in self.steam:
+        if getattr(a, "small", False) or not self.knows(a):
             return False
         for (x, y), e in sorted(self.loads.items()):
             if gap((x, y), (a.x, a.y)) > 1 or not 1 < gap((x, y), me) <= SLIDE or not self._sees((x, y), me):
@@ -1621,7 +1633,7 @@ class Relit(Game):
         shape, element = knot
         shut = lambda e: {c for toy in TOYS for c in toy.closes(self, e)}
         no, lent = shut(element), self.lent(a, element)
-        tiles = {} if self.prey(a) in self.steam else {c: late for c, late in self._drawn(a, shape).items() if c not in no}
+        tiles = {c: late for c, late in self._drawn(a, shape).items() if c not in no}
         for toy in TOYS if tiles else ():
             tiles = {c: late for c, late in toy.wider(self, a, tiles).items() if c not in no}
         bare = () if lent is None else tiles.keys() - shut(lent)
@@ -1710,7 +1722,7 @@ class Relit(Game):
             return False
         b.stood, b.post, b.kept = was, a._home, getattr(b, "guarded", False)
         b.guarded, b._acted_turn = True, self.turn     # it comes alone
-        self._rouse(b)
+        self._rouse(b, dict(pin=None if self.knows(a) else self.prey(a), how="call"))      # it knows what the one that called it knows
         a.bound, b.bound, a.hp = b, a, a.max_hp        # help is here, and it has its life back
         self.fx.append(dict(t="answer", a=tag(a), b=tag(b), at=[b.x, b.y], what=self._title(b.source)))
         return True
@@ -1743,7 +1755,7 @@ class Relit(Game):
             if not getattr(a, "abroad", False):
                 a.of = self._realm
         return sorted(((gap((a.x, a.y), me), a) for a in self.actors if getattr(a, "awake", False) and a.allegiance == "monster" and getattr(a, "_home", None)
-                       and (self.holders.get(a.source) is a or getattr(a, "abroad", False)) and not self.loses(a) and self.hostile(a, self.player) and not any(t.spares(self, a) for t in TOYS)),
+                       and (self.holders.get(a.source) is a or getattr(a, "abroad", False)) and not self.loses(a) and self.knows(a) and self.hostile(a, self.player) and not any(t.spares(self, a) for t in TOYS)),
                       key=lambda o: (o[0], o[1].x, o[1].y))
 
     def _comes(self, after):
@@ -1758,15 +1770,21 @@ class Relit(Game):
         for a, _, _, at in them:
             if self.holders.get(a.source) is a and a in self.actors and self.actor_at(*at) in (None, a) and at != (self.player.x, self.player.y):
                 (a.x, a.y), a.awake = at, True
+                SENSE.woke(self, a)
 
     def loses(self, a, me=None) -> bool:
         """Does it let you go? A keeper comes after you as far as you like, as long as it is near you; on a plain it stops well short of the seam."""
         me, here, home = me or (self.player.x, self.player.y), (a.x, a.y), getattr(a, "post", None) or getattr(a, "_home", None)
-        if not home:
-            return False
+        if not home:                               # nowhere to go back to: it lies down where it gives up
+            return SENSE.minds(self, a) and getattr(a, "awake", False) and bool(getattr(a, "wits", None)) and a.wits["lost"]
         if self.holders.get(a.source) is not a and not getattr(a, "abroad", False):      # a warden keeps to its hall, and the loose ones to their lord's room
             return gap(me, home) > LEASH and (gap(here, me) > 2 or bool(self.loop))
-        return gap(here, me) > LEASH or bool(self.loop) and min(here[0], here[1], self.level.w - 1 - here[0], self.level.h - 1 - here[1]) < 4
+        if SENSE.minds(self, a) and (wits := getattr(a, "wits", None)) and wits["pin"] is not None and me == wits["pin"]:
+            return wits["lost"] or self._seam(here)      # it goes by what it believes, and lets go when it has looked long enough
+        return gap(here, me) > LEASH or self._seam(here)
+
+    def _seam(self, here) -> bool:
+        return bool(self.loop) and min(here[0], here[1], self.level.w - 1 - here[0], self.level.h - 1 - here[1]) < 4
 
     def _come_through(self):
         """Who was at your heels comes out of the door you came by, and stands open that turn. While somebody is on that square it waits."""
@@ -1790,6 +1808,7 @@ class Relit(Game):
                 if far:
                     here[:], a.abroad = [o for o in here if o is not a], True
                 a.awake, a.open = True, 2
+                SENSE.woke(self, a)                # it came the way you went
                 self.fx.append(dict(t="behind", b=tag(a), at=list(at)))
                 self.log(f"{a.name} comes through the door after you.")
 
@@ -1832,10 +1851,12 @@ class Relit(Game):
         a._acted_turn = self.turn
         return True
 
-    def _rouse(self, a):
+    def _rouse(self, a, knows=None):
+        """It is awake. Unless told what it knows, it only knows that something was here."""
         if getattr(a, "awake", True):              # one the engine sent has no such thing
             return
         a.awake = True
+        SENSE.woke(self, a, **{k: v for k, v in (knows or dict(pin=(a.x, a.y), how="")).items() if k in ("pin", "how")})
         if a.source in self.holders:
             # the dark thickens as you go: nothing stays easy because you left it for later
             danger = max(a.danger, min(5, 1 + self.relit // 4))
@@ -2243,11 +2264,11 @@ class Relit(Game):
 
     def _others_act(self):
         self._come_round()
-        know, p, burn = self.system("knowledge"), self.player, self.system("reactions")
+        p, burn = self.player, self.system("reactions")
         for c in () if self.marks else burn.props.keys() & self._town_tiles:      # lit ground is safe: nothing lies on it for long
             burn.props.pop(c)
             burn.fire_life.pop(c, None)
-        self._eyes = know._visible(self, p.x, p.y, know._sight(self))
+        self._look()
         if not self.trail or self.trail[-1] != (p.x, p.y):
             self.trail.append((p.x, p.y))
         else:                                      # whatever you did, it was no step
@@ -2257,6 +2278,8 @@ class Relit(Game):
             if a.allegiance == "monster" and not getattr(a, "awake", True) and 0 < a.hp < a.max_hp:
                 a.hp += 1
         self._tick()
+        if self.steam:
+            self._look()                           # some of it has only just come up
         for rig in self.rigs.values():
             rig[1] = max(0, rig[1] - 1)
         if not self.alive:

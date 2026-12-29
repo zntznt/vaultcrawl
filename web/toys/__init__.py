@@ -144,7 +144,8 @@ from web.toys.life import TOYS as LIFE  # noqa: E402
 from web.toys.lines import TOYS as LINES  # noqa: E402
 from web.toys.locks import TOYS as LOCKS  # noqa: E402
 from web.toys.puzzles import TOYS as PUZZLE  # noqa: E402
+from web.toys.senses import TOYS as SENSES  # noqa: E402
 from web.toys.sigils import TOYS as SIGILS  # noqa: E402
 from web.toys.signs import TOYS as SIGNS  # noqa: E402
 
-TOYS = [t() for t in (*COUNTRY, *LOCKS, *GROWTH, *LIFE, *BEINGS, *SIGILS, *ALLIES, *HUNTERS, *BREWS, *GROUND, *HAND, *LINES, *FEET, *CORNERS, *FATES, *HEAVY, *SIGNS, *PUZZLE, *ERRANDS)]
+TOYS = [t() for t in (*COUNTRY, *LOCKS, *GROWTH, *LIFE, *BEINGS, *SIGILS, *ALLIES, *HUNTERS, *BREWS, *GROUND, *HAND, *LINES, *FEET, *CORNERS, *FATES, *HEAVY, *SIGNS, *PUZZLE, *ERRANDS, *SENSES)]

@@ -10,9 +10,10 @@ rival) draws this one too, and then that is what it listens to. After a few turn
 from __future__ import annotations
 
 from web.heavy import Burden
+from web.toys.senses import LOUD
 
 HEARS, QUIET = 4, 4                   # from how far it hears, and the turns of silence after which it goes home
-LANDS = {"burst": "at", "rig": "at", "build": "at", "bell": "at", "life": "at", "call": "at", "throw": "to", "shove": "to", "fly": "into"}     # where a thing that happened was heard
+LANDS = {**{t: at for t, (at, _) in LOUD.items()}, "life": "at", "call": "at"}     # where a thing that happened was heard. To this one all of it is equally loud
 
 
 def far(g, a, c) -> int:

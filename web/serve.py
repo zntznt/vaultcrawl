@@ -36,6 +36,7 @@ from web.relight import ARTS, BOONS, BUILD, LAND, ROLE, Relit, boon_line, gap, t
 from web.toys import TOYS
 from web.toys.beings import NAMES
 from web.toys.heavy import told, untold
+from web.toys.senses import LOUD
 from web.worlds import HALL
 from web.worlds import plan as plan_worlds
 
@@ -132,6 +133,7 @@ class Stage(Relit):
 
 class Session:
     plain = False                # did the page ask for the facts and no advice? See `can` and `plainly`
+    loud = {}                    # what the acts on offer sound like: `state` begins it anew each time
 
     def __init__(self, world: str, vault: str | None, brain: str, chronicle: bool):
         self.opts = (world, vault, brain, chronicle)
@@ -324,6 +326,7 @@ class Session:
                     calls=self.game._title(a.called.source) if getattr(a, "calling", 0) else "", called=a.called.source if getattr(a, "calling", 0) else "",
                     bound=tag(a.bound) if getattr(a, "bound", None) else 0, title=self.game._title(a.source), chain=getattr(a, "chain", 0),
                     lent=ELEMENTS[e] if getattr(a, "bound", None) and (e := self.game.lent(a, a.score[0][1])) is not None else "",      # two of one single colour have nothing to lend
+                    mind=self.game.sense.says(self.game, a),
                     **(dict(says=t.says(self.game, a), trade=t.show(self.game, a)) if (t := self.game.trade(a)) and getattr(a, "awake", False) else {}))
 
     def state(self) -> dict:
@@ -339,6 +342,7 @@ class Session:
         sig, salv = g.system("sigils"), g.system("salvage")
         wp = getattr(g, "_ow_waypoint", None)
         ahead, pools = g.ahead(), getattr(g.level, "pools", set())
+        self.loud = {}                              # what offered here makes a noise: where, and how loud
         self.due = {}                               # when the next mark of each foe goes off
         for n, gone in reversed(list(enumerate(ahead, 1))):
             by = g.whose(n)
@@ -363,6 +367,7 @@ class Session:
             boons=[[k, n, BOONS[k][0], boon_line(k, n)] for k, n in g.boons.items()],
             marks=self.marks(ahead), kinds=g.law.kinds, steam=[[*c, n] for c, n in g.steam.items()], sparks=g.sparks, most=g.most(),
             arts=self.arts(), can=self.can(ahead), shoves=self.shoves(), throws=self.throws(), builds=self.builds(), goal=self.goal(), safe=self.safe(ahead), knot=self.knot(), held="" if g.held is None else ELEMENTS[g.held], spare=g.spare, alive=g.alive, won=g.won, fx=g.fx)
+        out["noise"] = self.carries(out)
         if self.end and not g.alive:
             out["end"] = self.end
         g.fx, self.had = [], out
@@ -643,6 +648,8 @@ class Session:
         for k, d in DIRS.items():
             if not (w := g.heft(*d)):
                 continue
+            if w["kind"] != "pull":
+                self.loud["shove", k] = w.get("to") or w.get("at") or (w["foe"].x, w["foe"].y), LOUD["burst" if w["kind"] == "body" and w["foe"] else "rig" if w["kind"] == "rig" else "shove"][1]
             name = w["foe"].name.split(" of ")[0] if w["foe"] else ""
             words = {"along": lambda: f"Shove {name} onto the " + (f"spikes: {w['hurt']}" if w["spikes"] else str(w["hurt"])) if w["gain"] > 0 else f"Shove {name} back " + ("a step" if (n := gap(w["to"], (w["foe"].x, w["foe"].y))) == 1 else f"{n} steps"),
                      "wall": lambda: f"Shove {name} into the wall for {w['gain']}" + (": it loses a turn" if w["winds"] else ""),
@@ -689,6 +696,7 @@ class Session:
         for k, d in DIRS.items():
             if w := g.flung(*d):
                 n = w["gain"]
+                self.loud["toss", k] = w["at"], LOUD[{"foe": "throw", "rig": "rig"}.get(w["kind"], "burst")][1]
                 foe = w.get("foe") and w["foe"].name.split(" of ")[0]
                 words = f"Throw scrap at {foe} for {n}" + self.more((w["foe"], n)) if w["kind"] == "foe" else \
                     ("Throw your crystal" + (f" at {foe}" if foe else "") if w["kind"] == "held" else f"Throw scrap at the {w['what']}") + ": " + self.tale(w)
@@ -701,6 +709,28 @@ class Session:
         have = g.system("salvage").inventory(g).total()
         return [[k, f"Build {'an' if w['kind'] == 'urn' else 'a'} {w['kind']}, {BUILD} of {have} matter" + (f": working it does {w['hurt']}" if w["hurt"] else ""), w["hurt"]]
                 for k, d in (DIRS.items() if have >= BUILD else ()) if (w := g.planned(*d))]
+
+    def carries(self, out) -> dict:
+        """What is offered and makes a noise: who would hear it is said with it, and the page draws how far off: {"verb way": [x, y, steps]}."""
+        g, rings, told = self.game, {}, {}
+        self.loud.update({("move", k): ((g.player.x + DIRS[k][0], g.player.y + DIRS[k][1]), LOUD["rig"][1]) for k in out["push"]})
+        self.loud.update({("build", b[0]): ((g.player.x + DIRS[b[0]][0], g.player.y + DIRS[b[0]][1]), LOUD["build"][1]) for b in out["builds"]})
+        for (verb, k), (c, n) in self.loud.items():
+            if (c, n) not in told:
+                wakes, comes = g.sense.heard(g, c, n)
+                name = lambda a: a.name.split(" of ")[0]
+                told[c, n] = [*c, n], (f". It wakes {name(wakes[0])}" + (f" and {len(wakes) - 1} more" if len(wakes) > 1 else "") if wakes else "") \
+                    + (f". {name(comes[0])[0].upper()}{name(comes[0])[1:]} goes there to look" if comes else "")
+            rings[f"{verb} {k}"], say = told[c, n]
+            for o in out["can"]:
+                if o[1] == verb and o[2] == k:
+                    o[3] += say
+            for o in {"shove": out["shoves"], "toss": out["throws"], "build": out["builds"]}.get(verb, ()):
+                if o[0] == k:
+                    o[1] += say
+            if verb == "move":
+                out["push"][k]["say"] += say
+        return rings
 
     def lamps(self) -> list:
         """The sealed ways down: where, how many lamps burn, how many it takes, whose region, which rooms count."""

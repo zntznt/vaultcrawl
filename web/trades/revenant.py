@@ -96,10 +96,9 @@ class Revenant(Trade):
 
     def _where(self, g, a) -> list:
         """Who will stand where when it gets up, if you stay where you are: itself first. If it has lost sight of you, where it lies."""
-        from web.relight import LEASH
         me, own = (g.player.x, g.player.y), (a.x, a.y)
         near = lambda s, t: max(map(abs, g.off(s, t)))
-        if not self.rank(a) or me in g.steam or own not in g._eyes or near(own, me) > LEASH:
+        if not self.rank(a) or not g.knows(a) or own not in g._eyes:
             return [(a, own)]
         friends = sorted((o for o in g.actors if o is not a and o.allegiance == "monster" and getattr(o, "awake", False) and not o.is_boss
                           and not o.wind and near((o.x, o.y), own) == 1), key=lambda o: (o.x, o.y)) if self.rank(a) > 1 else []

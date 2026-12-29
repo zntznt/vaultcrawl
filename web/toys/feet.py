@@ -189,7 +189,7 @@ class Feet(Toy):
         with self._after(g, me) as then:
             left = g.marks
             for a in who:
-                if a not in g.actors or id(a) in then.stray | then.held or not any(c in left for c in a.wind):
+                if a not in g.actors or id(a) in then.stray | then.held or not any(c in left for c in a.wind) or not g.sense.sure(g, a):
                     continue
                 marks, way = g._inked(a, a.score[-1], 1), self._way(g, a, a.score[-1][0], g.prey(a))
                 if not marks or not g.fair(marks):

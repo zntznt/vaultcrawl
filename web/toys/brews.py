@@ -1,5 +1,6 @@
 """A few strong things to make out of matter. Each is one thing on one tile you choose, used once, and each does one thing to the marks:
 aim them (a paper double), take one (a cup), draw them together (a drawstring), hold them (a paperweight), join two tiles (a stitch).
+Three more came over from the first game (runtime/recipes.py), and work on what a creature knows of you (web/toys/senses.py): a noise, no trail, and forgetting.
 
 None of them does harm by itself. You pay, it takes your turn, and it is only ever offered where it leaves you unhurt this turn with a way
 through the rest, counted from the ground as it will then lie. So what the page says it does is what happens.
@@ -13,13 +14,18 @@ from web.toys import Toy
 FAR = 4                               # how many tiles away you can set one down, if you can see the tile
 STAYS = 3                             # turns a double stands and a stitch holds
 HOLD = 2                              # turns a paperweight adds
+CRACK = 15                            # steps a cracker is heard, as loud as the first game's lure
+MASKS, BLANK = 10, 3                  # turns you leave no trail, and turns in which nothing of you reaches one that has forgotten
 START = 3                             # matter you set out with, so that there is something to make in the first fight
 # what it is called, its price, the rooms lit before you know it, and what it does
 MAKES = {"double": ("Paper double", 2, 0, f"Whoever is after you goes for it instead, and its marks land there. It lasts {STAYS} turns, or until something goes off on it."),
          "cup": ("Paper cup", 2, 0, "Takes the mark off one tile. Next turn it is a crystal of that element, to shove, throw or carry."),
          "string": ("Drawstring", 4, 2, "Draws the marks on the four tiles beside a tile together onto it, where they add up."),
          "weight": ("Paperweight", 2, 4, f"The marks on a tile and all round it wait {HOLD} turns longer. Whoever laid them stays open until they go off."),
-         "stitch": ("Stitch", 3, 6, f"Sews the tile you stand on to a creature's. What goes off at one end goes off at both, once, within {STAYS} turns.")}
+         "stitch": ("Stitch", 3, 6, f"Sews the tile you stand on to a creature's. What goes off at one end goes off at both, once, within {STAYS} turns."),
+         "lure": ("Cracker", 2, 0, f"A crack where you throw it, heard {CRACK} steps along the ground. Whoever hears it and does not see or feel you goes there to look. It wakes sleepers half as far off."),
+         "mask": ("Scent mask", 2, 0, f"Your trail is gone, and for {MASKS} turns you leave none and smell of nothing. For whatever goes by its nose."),
+         "dust": ("Forgetting dust", 3, 2, f"One creature forgets you and goes home. For {BLANK} turns nothing of you reaches it, and until it sleeps it notices you only from near by. What it has marked still goes off.")}
 
 
 def short(a) -> str:
@@ -141,6 +147,35 @@ class Brews(Toy):
         held = {t: 1 for t in sorted(g.marks) if gap(t, c) < 2}
         return dict(marks={t: (v, fuse + HOLD * (t in held), waited) for t, (v, fuse, waited) in g.marks.items()}, held=held) if held else None
 
+    # ---- what they know of you
+    @staticmethod
+    def _ears(g) -> list:
+        """Those in sight who would go for a crack, asleep or awake, and from which squares: [(who, {square: steps})]. The same all through one look at the page."""
+        from web.toys.senses import ears, spot, wits
+        sense, me, kept = g.sense, (g.player.x, g.player.y), g.__dict__.get("_ears")
+        key = (g.turn, me, g.land)
+        if kept and kept[0] == key and g.still is not None:
+            return kept[1]
+        busy, out = any(a.awake for a in g.holders.values()), []
+        for a in sorted((a for a in g.actors if sense.minds(g, a) and spot(a) in g._eyes), key=lambda a: (gap(spot(a), me), a.x, a.y))[:4]:
+            part = 1 if a.awake and not wits(a)["lost"] else 2 if a.awake or not busy else 4
+            if (n := ears(a, CRACK, part)) and not (a.awake and sense.senses(g, a, part)):
+                out.append((a, sense.carry(g, spot(a), min(n, gap(spot(a), me) + FAR + 2))))
+        g._ears = (key, out)
+        return out
+
+    def _lure_at(self, g, c, me, foes, first):
+        who = [a for a, far in self._ears(g) if 0 < far.get(c, 0)]
+        return dict(who=who, hot=any(a.awake for a in who)) if who else None
+
+    def _mask_at(self, g, c, me, foes, first):
+        who = [a for _, a in sorted(foes.items()) if a.awake and g.sense.minds(g, a) and a.__dict__.get("wits", {}).get("how") in ("smell", "trail")]
+        return dict(who=who, hot=bool(who)) if c == me and not g.sense.masked(g) else None
+
+    def _dust_at(self, g, c, me, foes, first):
+        a = foes.get(c)
+        return dict(who=[a], hot=g.player.hp * 3 < g.player.max_hp) if a is not None and a.awake and not a.is_boss and g.sense.minds(g, a) and not a.__dict__.get("wits", {}).get("lost") else None
+
     def _stitch_at(self, g, c, me, foes, first):
         return {} if c in foes and not self.at(g).get("stitch") else None
 
@@ -153,6 +188,13 @@ class Brews(Toy):
         if kind == "double":
             who = w["who"]
             return f"{short(who[0])}{f' and {len(who) - 1} more go' if len(who) > 1 else ' goes'} for it, not you"
+        if kind == "lure":
+            who = w["who"]
+            return f"a crack, heard {CRACK} steps off. {short(who[0])[0].upper()}{short(who[0])[1:]}{f' and {len(who) - 1} more go' if len(who) > 1 else ' goes'} there"
+        if kind == "mask":
+            return f"no trail for {MASKS} turns" + (f". {short(w['who'][0])} loses yours" if w["who"] else "")
+        if kind == "dust":
+            return f"{short(w['who'][0])} forgets you and goes home"
         if kind == "cup":
             return f"catch the {ELEMENTS[w['holds']]}{clear}. Next turn it is a crystal"
         if kind == "string":
@@ -168,17 +210,19 @@ class Brews(Toy):
         # a step off your tile is free: staying is worth paying for if there is no such step, or somebody beside you to strike
         stay = bool(ahead) and ahead[0].get(me, (0,))[0] > 0 and (any(gap((a.x, a.y), me) == 1 for a in up) or not any(g.haven((me[0] + i, me[1] + j)) for i, j in CLOCK))
         for kind, (_, price, need, _) in MAKES.items():
-            if kind not in self.lent(g) and (g.relit < need or have < price) or not (up if kind in ("double", "stitch") else g.marks):
+            if kind not in self.lent(g) and (g.relit < need or have < price) or not (up if kind in ("double", "stitch", "dust", "mask") else self._ears(g) if kind == "lure" else g.marks):
                 continue
             near = sorted(self.tiles(g, kind), key=lambda c: (g.actor_at(*c) is None, gap(c, me)))
             for c in near[:81 if len(g.marks) < 40 else 16]:       # with the whole floor marked, only what is close and who is there
                 if w := self.would(g, kind, c, ahead):
-                    out.append([kind, *c, self.words(kind, w), w["gain"] > 0 or w["saves"] and stay, self._good(g, kind, c, w, up, stay)])
+                    out.append([kind, *c, self.words(kind, w), w["gain"] > 0 or w["saves"] and stay or w.get("hot", False), self._good(g, kind, c, w, up, stay)])
         return sorted(out, key=lambda o: (-o[5], o[2], o[1], o[0]))
 
     def _good(self, g, kind, c, w, up, stay) -> float:
         """What to put first. It only sorts, and promises nothing."""
         me = g.player.x, g.player.y
+        if kind in ("lure", "mask", "dust"):       # a crack is for those who do not know where you are; the dust for when it has gone badly
+            return {"lure": 3 * sum(a.awake for a in w["who"]), "mask": 4 * len(w["who"]), "dust": 5 * (g.player.hp * 3 < g.player.max_hp)}[kind] - MAKES[kind][1] - .1 * abs(gap(c, me) - FAR)
         good = w["gain"] + .7 * w["more"] + (6 + (kind == "weight")) * (w["saves"] and stay) - .1 * gap(c, me) - MAKES[kind][1]
         if kind == "double":                       # best where the next attack lands on somebody else, and not on you
             at = self.at(g)
@@ -223,6 +267,12 @@ class Brews(Toy):
             self.at(g)[c] = ["cup", 1, w["holds"]]
         elif kind == "stitch":
             self._sew(g, (me, c))
+        elif kind == "lure":
+            g.emit("noise", pos=c, volume=CRACK)
+        elif kind == "mask":
+            g.masked = g.turn + MASKS + 1
+        elif kind == "dust":
+            g.sense.forget(g, w["foe"], BLANK)
         elif kind == "string" and (by := next((g.signed[t] for t in w["pulled"] if t in g.signed), None)):
             g.signed[c] = by                       # still whoever's it was
         g.fx.append(dict(t="made", what=kind, at=[*c], me=[*me], of=[[*t] for t in w.get("pulled", w.get("held", ()))]))

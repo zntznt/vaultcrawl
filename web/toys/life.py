@@ -320,7 +320,9 @@ class Turn:
         return best and best[1]
 
     def startle(self, at, r=5):
-        """A noise. Birds go up, hands let go, and nobody asleep stays so."""
+        """A noise. Birds go up, hands let go, and nobody asleep stays so, nor any keeper as near: to one awake it is as loud as this twice over (web/toys/senses.py)."""
+        if hasattr(self.g, "emit"):                # a letterbox tried out on paper is heard by nobody
+            self.g.emit("noise", pos=tuple(at), volume=2 * r)
         for f in self.folk:
             if self.gap(f["at"], at) <= r and f["at"] != at:
                 if f["k"] == "birds" and f["pose"] != "up":

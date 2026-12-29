@@ -189,18 +189,18 @@ def test_what_you_leave_beside_a_creature_it_throws_back(play):  # noqa: F811
 
 
 # ---- the promises
-def test_two_are_known_from_the_start_and_the_rest_come_with_the_rooms(play):  # noqa: F811
+def test_four_are_known_from_the_start_and_the_rest_come_with_the_rooms(play):  # noqa: F811
     s = play()
     g = s.game
     assert g.system("salvage").inventory(g).total() >= min(m[1] for m in MAKES.values())
-    assert sum(not m[2] for m in MAKES.values()) == 2 and max(m[2] for m in MAKES.values()) <= 8
+    assert sum(not m[2] for m in MAKES.values()) == 4 and max(m[2] for m in MAKES.values()) <= 8
     told = []
     for _ in range(9):
         g.relit += 1
         g.fx = []
         g.wait()
         told += [f["what"] for f in g.fx if f["t"] == "recipe"]
-    assert told == [k for k, m in MAKES.items() if m[2]]
+    assert told == sorted((k for k, m in MAKES.items() if m[2]), key=lambda k: MAKES[k][2])
 
 
 def test_nothing_is_made_without_matter_or_where_it_would_trap_you(play):  # noqa: F811
