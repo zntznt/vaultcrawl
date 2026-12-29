@@ -158,8 +158,8 @@ class Gift(Toy):
         k = g.subject(n)
         what = BOONS[g.last_boon or "sword" if k == "bench" else k][0]
         a = g.holders[n]
-        does = "goes looking for you" if not g.sense.minds(g, a) else "comes here to look" if a.awake else "wakes and comes here to look"
-        return f"Lift {what}: yours, once. No light and no lamp for it. In {LEAD} turns its keeper {does}"
+        does = "is after you" if not g.sense.minds(g, a) else "comes here" if a.awake else "wakes and comes here"
+        return f"Lift {what}, once. No light, no lamp. In {LEAD} turns its keeper {does}"
 
     def offers(self, g):
         n = self.reached(g)
