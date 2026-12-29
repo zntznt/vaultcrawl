@@ -18,7 +18,8 @@ import random
 import re
 from collections import deque
 
-from web.marks import CHARGE, ELEMENTS, FIRE, LIGHT, ORTH, WATER
+from web.folk import FAR, PEOPLE, mind, sway
+from web.marks import CHARGE, ELEMENTS, FIRE, LIGHT, ORTH, WATER, add as pile
 from web.toys import Toy
 
 HALL = "hall"
@@ -209,6 +210,28 @@ class Turn:
     def lift(self, c) -> int:
         self.shards.pop(c, None)
         return self.g.level.bodies.pop(c, CHARGE)
+
+    def person(self, k):
+        """Somebody by name, if they are in this world and on their feet."""
+        return next((f for f in self.folk if f["k"] == k), None)
+
+    def news(self, what, by=None, to=None, at=None):
+        """Something happened: "hurt", "fell", "glad", "helped", or a word of your own. `by` and `to` are "you", a person's name, or a house. Whoever sees it hears of it next turn."""
+        self.s.setdefault("news", []).append(dict(what=what, by=by, to=to, at=at or self.me))
+
+    def mark(self, tiles, element, n, turns) -> bool:
+        """Mark ground, as anything else here does: to go off in so many turns. Not where it would leave you no way out, or on you with less than two turns to go."""
+        g, marks = self.g, dict(self.g.marks)
+        tiles = [c for c in tiles if g.level.walkable(*c)]
+        if not tiles or turns < 2 and self.me in tiles:
+            return False
+        for c in tiles:
+            pile(marks, c, element, n, turns)
+        if not g.fair(marks):
+            return False
+        g.marks = marks
+        g.fx.append(dict(t="lay", a=0, what=element, tiles=[[*c, 0] for c in tiles]))
+        return True
 
     def drop(self, c, k, left):
         self.s["next"] += 1
@@ -729,6 +752,13 @@ def camel(w, f):
 
 def soul(w, f):
     """Somebody who wants something."""
+    who = PEOPLE[f["k"]]
+    if f["pose"] == "glad":
+        return who.settled(w, f)
+    if f["pose"] != "walk" and mind(w.g, f["k"])["you"] <= -2 and w.gap(f["at"], w.me) <= 4:
+        return w.flee(f, 1)                    # they have seen what you do to people
+    if f["pose"] != "walk" and who.live(w, f):
+        return
     if f["pose"] == "walk":
         d = w.gap(f["at"], w.me)
         if d > 1:
@@ -787,6 +817,8 @@ def glad(w, f):
         f["home"] = f["at"]
     met = g.__dict__.setdefault("life_met", [])
     met.append([f["k"], g.land])
+    w.news("glad", "you", f["k"], f["at"])
+    sway(g, f["k"], "you", 2)
     name = WHO[f["k"]]
     w.did(f, "glad", to=[*c] if c else None, say=f"{name[0].upper()}{name[1:]} settles here. " + ("There is a light now, and you can rest by it." if c and g._on_surface() else "They will remember it."))
     w.give("spark", 1, w.me)
@@ -988,7 +1020,14 @@ class Life(Toy):
             at = rng.choice([c for c in close if all(f["at"] != c for f in s["folk"])] or close)
             want = crave(g, s, rng, at, used)
             used.append(want[0])
-            add(s, SOULS[(2 * n + k) % len(SOULS)], at, want=want)
+            who = SOULS[(2 * n + k) % len(SOULS)]
+            if who not in g.__dict__.get("folk_gone", ()):
+                add(s, who, at, want=want)
+        rest = [k for i in range(len(SOULS)) for k in [SOULS[(2 * n + 5 + i) % len(SOULS)]] if k not in g.__dict__.get("folk_gone", ()) and all(f["k"] != k for f in s["folk"])]
+        for who in rest[:1 + (len(g.room_notes) > 3)]:      # and who wants nothing of you, and is about their own business
+            far = sorted((c for c in wide or pool if all(max(abs(c[0] - f["at"][0]), abs(c[1] - f["at"][1])) > 2 for f in s["folk"])), key=lambda c: (max(abs(c[0] - start[0]), abs(c[1] - start[1])), c))[:80]
+            if far:
+                add(s, who, rng.choice(far), want=None)
 
     def ready(self, g):
         s = self.at(g)
@@ -1032,6 +1071,7 @@ class Life(Toy):
         s["was"], s["me"] = s["me"], me
         s["run"], s["still"] = (s["run"] + 1, 0) if moved else (0, s["still"] + 1)
         w = Turn(g, s)
+        self.tidings(w)
         if w.fight:                            # nothing of their own now: they look to their skins
             s["hid"] = 2
             self.panic(w.begin())
@@ -1068,6 +1108,16 @@ class Life(Toy):
         if s["lone"] > 3:
             self.stray(w)
 
+    def tidings(self, w):
+        """Who has fallen in one world is gone from the others, and what happened last turn is known to whoever saw it."""
+        g, s = w.g, w.s
+        if gone := g.__dict__.get("folk_gone"):
+            s["folk"][:] = [f for f in s["folk"] if f["k"] not in gone]
+        for n in s.pop("news", ()):
+            for f in s["folk"]:
+                if f["k"] in PEOPLE and w.gap(f["at"], n["at"]) <= FAR and (f["at"] == n["at"] or g._sees(f["at"], n["at"])):
+                    PEOPLE[f["k"]].heard(w, f, n)
+
     def panic(self, w):
         """Whoever stands on a mark runs for the nearest clear ground, as far as it gets; who has one of them close by backs off."""
         g, s, floor = w.g, w.s, w.s["floor"]
@@ -1076,7 +1126,9 @@ class Life(Toy):
             f["was"] = at = f["at"]
             if f["k"] in ALOFT or f["pose"] == "perch" or f.get("cold") or w.gap(at, w.me) > 16:
                 continue
-            steps, near = 1 if f["k"] in SLOW or f.get("hurt") else 2, min((w.gap(at, c) for c in foes), default=9)
+            if (who := PEOPLE.get(f["k"])) and who.danger(w, f, [a for a in g.actors if getattr(a, "awake", False)]):
+                continue
+            steps, near = 1 if f["k"] in SLOW and not (who and who.steps > 1) or f.get("hurt") else 2, min((w.gap(at, c) for c in foes), default=9)
             if at not in g.marks and near > 2:
                 continue
             far, q = {at: 0}, deque([at])      # over marked ground if it has to
@@ -1112,6 +1164,14 @@ class Life(Toy):
                 continue
             who, by = CALLED.get(f["k"]) or WHO.get(f["k"], "somebody"), g.went.get(c)
             soul, yours = f["k"] in WHO, by is None or by.allegiance == "companion"
+            w = Turn(g, s)
+            if soul:
+                w.begin()
+                if PEOPLE[f["k"]].caught(w, f, by, yours):
+                    continue
+                w.news("fell" if f.get("hurt") else "hurt", "you" if yours else getattr(by, "faction", None), f["k"], c)
+                if f.get("hurt"):
+                    g.__dict__.setdefault("folk_gone", []).append(f["k"])
             f.pop("cold", None)
             who, be = who[0].upper() + who[1:], "are" if f["k"] in ("bearers", "twins") else "is"
             if soul and not f.get("hurt"):
@@ -1152,11 +1212,14 @@ class Life(Toy):
     def deeds(self, g) -> list:
         """[how much it matters, key, verb, argument, words, what it does], best first. `act` does the first of these with an `a` on it."""
         s = self.ready(g)
-        if not s or s["hid"]:
+        if not s:
             return []
         w, out = Turn(g, s), []
-        if w.fight:
-            return []
+        for f in s["folk"]:                    # what they themselves have to offer, in a fight as well
+            if f["k"] in PEOPLE and w.gap(f["at"], w.me) <= 2 and mind(g, f["k"])["you"] > -2:
+                out += [(much, "a", "act", None, words, lambda do=do: (w.begin(), do()), f) for much, words, do in PEOPLE[f["k"]].offers(w, f, w.fight)]
+        if s["hid"] or w.fight:
+            return sorted(out, key=lambda o: (-o[0], o[6]["id"]))
         have, held = w.bag.total(), g.held
         pay = lambda n: _spend(g, n)
         crystal = lambda e: f"crystal of {ELEMENTS[e]}"
@@ -1190,6 +1253,8 @@ class Life(Toy):
                     a(2, f"Listen to {name}", speak)
                 elif pose == "walk":
                     a(1, f"Ask {name} to wait here", lambda f=f: f.update(pose=""))
+                elif not want or mind(g, k)["you"] <= -2:
+                    pass
                 elif want[0] == "walk":
                     to = g.ways.get(tuple(want[1]))
                     known = to == HALL or f"land:{to}" in g._realms
@@ -1331,6 +1396,9 @@ class Life(Toy):
             for k in ("tail", "to", "load", "ask", "cold", "with", "hurt"):
                 if f.get(k):
                     more[k] = f[k]
+            if who := PEOPLE.get(f["k"]):
+                w = Turn(g, s)
+                more.update(who.show(w, f), says=who.says(w, f), you=mind(g, f["k"])["you"])
             if f["k"] == "mitten":
                 more["side"] = f["id"] % 2
             folk.append([f["id"], f["k"], *f["at"], f["pose"], more])

@@ -2,6 +2,7 @@
 // Where everything that is added to the picture plugs in, so that each kind of thing lives in a file of its own. Loaded right
 // after art.js. The files after it fill these in; whatever they leave empty is drawn the way it always was.
 const MORE = {
+  folk: {},                          // by name: what is drawn with one of the ten people, (what the engine says, x, y, light, where they are between two turns)
   sprites: [],        // (make, tri, tools) => void     more drawings for the atlas. See `make` in art.js
   body: null,         // (w, x, y, b, light) => true    a creature: w is one of `who`, x y its feet in pixels, b how high its hop is
   you: null,          // (x, y, b, light) => true       you
