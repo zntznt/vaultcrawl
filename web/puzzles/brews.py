@@ -68,20 +68,22 @@ def explore(roll, kit, law) -> dict:
     for x, y, e, n, beat, fuse in roll:
         if beat == 1:
             add(first, (x, y), e, n, fuse)
-    nodes, last = {0: (first, Floor(), frozenset([CORD]), [()])}, max(r[4] for r in roll)
+    nodes, last = {0: (first, Floor(), {(): frozenset([CORD])})}, max(r[4] for r in roll)
     while nodes:
         new = {}
-        for marks, wet, stood, plans in nodes.values():
-            used, bare = [u[1] for u in plans[0]], Bare(marks, wet, law)
-            cups = [u[2] for u in plans[0] if u[1] == "cup"]
-            does = [(marks, frozenset().union(*(NEAR[p] for p in stood)), plans)]
-            for kind, c, then, me, whole in uses(toy, bare, kit, used, stood) if len(used) < len(kit) else ():
-                does.append((then, me, [(*p, (t, kind, c, whole)) for p in plans]))
-            for then, me, plans in does:
+        for marks, wet, ways_ in nodes.values():    # for every way here its own tiles: where one can stand depends on what one did
+            some = next(iter(ways_))
+            used, bare = [u[1] for u in some], Bare(marks, wet, law)
+            cups = [u[2] for u in some if u[1] == "cup"]
+            does = [(marks, {p: frozenset().union(*(NEAR[c] for c in stood)) for p, stood in ways_.items()})]
+            for kind, c, then, me, whole in uses(toy, bare, kit, used, frozenset().union(*ways_.values())) if len(used) < len(kit) else ():
+                does.append((then, {(*p, (t, kind, c, whole)): stood & me for p, stood in ways_.items()}))
+            for then, stands in does:
                 left, now, gone = step(then, wet, law)
-                me = frozenset(p for p in me if not gone.get(p, (0,))[0])
-                if not me:
+                stands = {p: on for p, stood in stands.items() if (on := frozenset(c for c in stood if not gone.get(c, (0,))[0]))}
+                if not stands:
                     continue
+                plans = [*stands]
                 if n := gone.get(MID, (0,))[0]:
                     out.setdefault(n, []).extend(plans)
                 cups_ = [u[2] for u in plans[0] if u[1] == "cup"] or cups
@@ -95,10 +97,8 @@ def explore(roll, kit, law) -> dict:
                     ways += len(plans)
                     continue
                 key = repr((sorted(u[1] for u in plans[0]), cups_, sorted(left.items()), sorted(now), sorted(now.ice.items())))
-                if key in new:
-                    new[key] = (left, now, new[key][2] | me, new[key][3] + plans)
-                else:
-                    new[key] = (left, now, me, plans)
+                had = new.setdefault(key, (left, now, {}))[2]
+                had.update({p: had.get(p, frozenset()) | on for p, on in stands.items()})
         nodes, t = new, t + 1
     out[None] = ways
     return out

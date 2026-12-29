@@ -75,6 +75,13 @@ def test_the_number_takes_everything_that_is_lent(hard):
     assert len(seen) == 6
 
 
+def test_every_way_it_counts_can_be_walked():
+    """Two draws one after the other from tiles two steps apart are no way, even where another way leaves the same marks."""
+    cards = [[1, 1, FIRE, 4, 1, 3], [1, 2, ICE, 4, 4, 4], [1, 3, WATER, 2, 3, 3], [2, 3, 5, 3, 4, 3], [3, 3, CHARGE, 6, 4, 4]]
+    ways = B.explore(cards, ("string", "string"), Law())[39]
+    assert ways and not any(p[0][:3] == (5, "string", (3, 2)) and p[1][:3] == (6, "string", (2, 2)) for p in ways)
+
+
 def test_a_try_that_fails_shows_what_it_came_to_and_the_cord_puts_all_back(roll):
     g, o = roll()
     laid = repr({k: v for k, v in o.items()})
