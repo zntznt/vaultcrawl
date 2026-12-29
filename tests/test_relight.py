@@ -770,3 +770,17 @@ def test_a_place_that_says_it_hardens_you_does(play):
     assert places.loci[p.x, p.y]["type"] is not None
     said = any("DEF" in m for m in g.messages[told:])
     assert not said or blow() < before
+
+
+def test_standing_somewhere_takes_nothing_you_were_not_told_of(play):
+    """The first game's rituals took two notes, a bench or a way of being, for wires that nothing in the browser game reads."""
+    g = play().game
+    know, eff, me = g.system("knowledge"), g.system("effects"), (g.player.x, g.player.y)
+    know.known |= {"a", "b", "c"}
+    eff.collected["umbrella"] = "a"
+    g.system("sigils").slots[:] = [{"base": "Ward", "ability": "Ward", "durability": 3}]
+    g.system("machines").fabricators.add(me)
+    g.system("machines").terminals.add(me)
+    g.system("loci").loci[me] = {"depleted": True}
+    g.system("craft").on_player_act(g)
+    assert {"a", "b", "c"} <= know.known and "umbrella" in eff.collected and me in g.system("machines").fabricators and me in g.system("machines").terminals

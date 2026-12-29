@@ -185,6 +185,7 @@ class Relit(Game):
                 setattr(sky, name, fall)
         errands = next(t for t in TOYS if t.name == "errands")
         self.system("dialogue")._try_quest = errands.ask      # a Keeper asks for something in a real room, not for what the baked world wrote down
+        self.system("craft").on_player_act = lambda g: None         # its rituals take notes, the bench or a way of being for wires that nothing here reads
         self.system("dialogue")._try_offering = lambda g, npc: False      # what it took for a word nobody here gives anything for
         know = self.system("knowledge")
         blind = know._occludes                     # you see over a house. It is small, and there is nobody on the roof
