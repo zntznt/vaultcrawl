@@ -104,6 +104,19 @@ def test_light_leaves_the_rest_in_there(one):
     assert [e for e, _ in a.belly] == [CHARGE] and g.takes(a, 1) == 5
 
 
+def test_its_room_is_eaten_bare_but_for_two_things_and_two_never_fell_it(one):
+    g, a, _ = one()
+    room = {c for c in g._reach((a.x, a.y)) if max(abs(c[0] - a.x), abs(c[1] - a.y)) < 4}
+    for c, e in zip(sorted(room)[:5], (FIRE, ICE, CHARGE, ACID, FIRE)):
+        put(g, c, e)
+    a.__dict__.pop("burden")
+    H.load(g, a, "hunger", room)
+    assert len(g.loads) == 2
+    g._arm(a, 3)
+    fed(g, a, FIRE, ICE)
+    assert g.takes(a, 1) < a.hp
+
+
 def test_it_does_not_touch_what_would_undo_it(one):
     g, a, _ = one()
     fed(g, a, FIRE)

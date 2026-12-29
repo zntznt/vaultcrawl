@@ -6,6 +6,7 @@ behind for a second time. Whatever hits it that is not your hand sets all of tha
 
 What would undo something in its belly it will not touch: fire keeps it off water, and acid off light. It strikes with what it ate last.
 And it does not spoil its food: where its attack would set off something it wants, it goes and gets that first.
+By the time you come it has eaten its own room bare but for two things. Two alone never fell it: the rest has to come from you.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from web.marks import ELEMENTS, LIGHT, Law, beside, pair, step
 
 NEAR = 3                              # how far away something may lie for it to eat it, if it sees it
 SMELL = 7                             # how many steps it goes for something, if that lies nearer than you
+LEFT = 2                              # so much of what lay in its room is still there when you come
 SHELLS = 3                            # by its door, before it has eaten anything you know of; one more for each meal, and never more than twice as many
 
 
@@ -38,6 +40,9 @@ class Hunger(Burden):
 
     def place(self, g, a, room):
         a.temper = ""                         # it has no mind for anybody: there is no winning it over (web/toys/allies.py) by standing about
+        far = g._reach((a.x, a.y))
+        for c in sorted((c for c in self.food(g, a) if c in room), key=lambda c: (far.get(c, 99), c))[:-LEFT]:
+            self._gone(g, c)
 
     # ---------------------------------------------------------------- the belly
     @staticmethod
@@ -114,13 +119,17 @@ class Hunger(Burden):
     def _eat(self, g, a, c):
         from web.relight import tag
         e, n = g.loads[c], g.force()
-        for lies in (g.system("structures").crystals, g.system("decay").corpses, getattr(g.level, "bodies", {})):
-            lies.pop(c, None)
+        self._gone(g, c)
         a.belly, a.fresh, a.meals, more = [*a.belly, (e, n)], e, a.meals + 1, self.grows(g)
         a.max_hp, a.hp, a.atk = a.max_hp + more, a.hp + more, a.atk + 1
         g.fx.append(dict(t="eats", b=tag(a), at=[*c], to=[a.x, a.y], what=e, n=more))
         if (a.x, a.y) in g._eyes:
             self._known(g, a)
+
+    @staticmethod
+    def _gone(g, c):
+        for lies in (g.system("structures").crystals, g.system("decay").corpses, getattr(g.level, "bodies", {})):
+            lies.pop(c, None)
 
     @staticmethod
     def grows(g) -> int:
