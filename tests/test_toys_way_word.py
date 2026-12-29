@@ -341,6 +341,15 @@ def test_the_walk_to_the_keeper_is_offered_once_you_can_pay_for_all_of_it(keeper
     assert "for 12 matter in all" in T.goal(g)[1]
 
 
+def test_whoever_would_give_up_a_room_is_offered_from_anywhere_in_the_land(friend):
+    s, g, a = friend("lonely")
+    far = g._reach(spot(a))
+    g.system("knowledge").seen.setdefault(g.floor, set()).add(spot(a))
+    g.player.x, g.player.y = max((c for c in far if g.actor_at(*c) is None and c not in g._gates and c not in g.steps), key=lambda c: (far[c], c))
+    g._look()
+    assert far[spot(g.player)] > 40 and "would give up its room" in T.goal(g)[1]
+
+
 def test_the_walk_goes_on_to_the_next_friend_and_not_for_ever_to_the_nearest(play):  # noqa: F811
     s = play()
     g, stood = s.game, []

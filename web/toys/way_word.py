@@ -37,7 +37,6 @@ PRICE = 3                             # what the first good word costs, in matte
 TURNS = 3                             # how long the lonely want you beside them, and the shy want to be left alone
 SHOWN = 3                             # how near something has to go off to be shown to it
 TRIBUTE = 4                           # what a proud one takes when it has no rival in this land
-ABOUT = 30                            # from how far off you are told that somebody would give up a room
 CARD = 8                              # and from how near its card says what it wants
 NEIGHBOUR = "neighbour"
 ASKS = {"hungry": "Hungry: a crystal or 1 matter, from right beside it",
@@ -369,7 +368,7 @@ class Word(Toy):
             elif what != "off" and matter(g) >= self.dear(g):
                 want.append((who, f"Go to the Keeper: for {self.dear(g)} matter in all {self.houses.title(g, house)} stands with you"))
         to = min(((far[c], c, words) for a, words in want if (c := beside(a))), default=None)
-        return (to[1], to[2], to[0]) if to and 0 < to[0] <= ABOUT else None
+        return (to[1], to[2], to[0]) if to and to[0] > 0 else None
 
     def can(self, g):
         ask = self.at(g).get("ask")
