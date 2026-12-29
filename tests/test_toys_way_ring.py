@@ -120,7 +120,8 @@ def test_it_speaks_of_other_lands_and_you_remember_it_there(land):
     g.last_region = None                       # this small world has only two, and the last has a rule of its own
     far = next(r for i, r in sorted(g.lands.items()) if i != g.land and not r["still"])
     note = next(m for m in far["notes"] if m not in g.hearts)
-    g.m["graph"]["nodes"][mid] = dict(g.m["graph"]["nodes"][mid], neighbors=[*near, note])
+    for n in (mid, near[0]):
+        g.m["graph"]["nodes"][n] = dict(g.m["graph"]["nodes"][n], neighbors=[*near, note])
     g.known.discard(far["id"])
     win(g, *near[:2])
     assert not g.__dict__.get("ring_heard")      # a room that was won says nothing of that

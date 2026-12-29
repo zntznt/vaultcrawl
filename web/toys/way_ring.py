@@ -31,7 +31,7 @@ class Ring(Toy):
     name = "ring"
 
     def place(self, g, rooms):
-        nodes, own = g.m["graph"]["nodes"], {n for n in rooms if n in g.holders and n not in g.hearts}
+        nodes, own = g.m["graph"]["nodes"], {n for n in rooms if n in g.holders}
         self.at(g).update(web={n: sorted(own & set(nodes.get(n, {}).get("neighbors") or ()) - {n}) for n in sorted(own)}, spoke=[], heard={})
 
     # ---------------------------------------------------------------- how things stand
