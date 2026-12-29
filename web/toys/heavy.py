@@ -71,6 +71,7 @@ class Heavy(Toy):
     def load(self, g, a, k, room):
         """Give this one that burden."""
         a.burden = k
+        g.__dict__.setdefault("burdened", set()).add(a.source)      # the way down never asks for this room: see `lamps`
         a.name = re.sub(r"^((?:the )?)", lambda m: m[1] + BURDENS[k].word + " ", a.name, count=1)
         g._arm(a, max(LEAST, a.danger))
         BURDENS[k].place(g, a, room)

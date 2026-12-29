@@ -24,6 +24,7 @@ def test_there_are_a_few_and_you_can_do_without_them(play):  # noqa: F811
         those = [a for a in g.holders.values() if getattr(a, "burden", "")]
         met += len(those)
         assert len({a.burden for a in those}) == len(those) and len(g.holders) - len(those) >= min(LAMPS, max(2, len(g.holders) - 1))
+        assert r["id"] == g.last_region or g.lamps().get(r["id"], (0, 0))[1] <= len(g.region_rooms[r["id"]]) - len(those), "the way down asks for a room you cannot be asked for"
         assert all(a.danger >= 3 and BURDENS[a.burden].word in a.name for a in those)
         assert not (on := play_onward(g)) or not getattr(on, "burden", "")
     assert met

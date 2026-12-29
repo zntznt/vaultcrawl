@@ -2085,7 +2085,7 @@ class Relit(Game):
                 need, have = min(LAMPS, len(rest)), sum(n in self.lit for n in rest)
             else:
                 rooms = self.region_rooms.get(rid, [])
-                need, have = min(LAMPS, len(rooms)), sum(n in self.lit for n in rooms)
+                need, have = min(LAMPS, sum(n not in self.__dict__.get("burdened", ()) for n in rooms)), sum(n in self.lit for n in rooms)
             out[rid] = (min(have, need), need)
         return out
 
