@@ -2,7 +2,7 @@
 
 The thing that stands in a dark room has its power in it, and keeps its colour as long as it has. Stand beside it while its keeper does not know where you are, and lift
 it: yours, as often as one room gives one, and never again. The room stays dark, and no lamp burns. LEAD turns later the keeper finds it gone, gets up if it lay, and goes to
-that very square to look. What becomes of it from there is with web/toys/senses.py: a wall helps against eyes, standing still against ears, wet ground against a nose, and
+that very square to look, and from then on it is a step harder. What becomes of it from there is with web/toys/senses.py: a wall helps against eyes, standing still against ears, wet ground against a nose, and
 against those that feel you nothing but distance.
 
 Where it stands is a question to whoever wants it, by what the sleeper goes by: outside of what it perceives in its sleep, but so that the straight way there leads through that, if the
@@ -20,6 +20,7 @@ from web.toys.ways import ajar
 from web.worlds import HALL
 
 LEAD = 4                              # turns between the lift and the keeper noticing
+SORE = 1                              # and by how much it is harder from then on
 NEARBY = 12                           # from how far off you see where a sleeper would notice you
 
 
@@ -100,7 +101,7 @@ class Gift(Toy):
             quiet = [c for c in ok if c in calm]
             if quiet:
                 asks = (lambda c: c in loud) if loud != soft else (lambda c: calm[c] > free.get(c, 0))      # a careful foot, or a way round
-                c = min(quiet, key=lambda c: (-min(3, open_(c)), not asks(c), abs(far(c) - WAKES - (loud == soft)), c))
+                c = min(quiet, key=lambda c: (-min(3, open_(c)), not asks(c), far(c) > WAKES + 2, -calm[c], c))      # deep inside: you have to come out again
             else:
                 c = max(ok, key=lambda c: (open_(c), far(c), c))
             have["stands"][note] = dict(at=c, quiet=bool(quiet), taken=False, due=0)
@@ -158,8 +159,8 @@ class Gift(Toy):
         k = g.subject(n)
         what = BOONS[g.last_boon or "sword" if k == "bench" else k][0]
         a = g.holders[n]
-        does = "is after you" if not g.sense.minds(g, a) else "comes here" if a.awake else "wakes and comes here"
-        return f"Lift {what}, once. No light, no lamp. In {LEAD} turns its keeper {does}"
+        does = "is after you" if not g.sense.minds(g, a) else "comes here" if a.awake else "wakes, comes here"
+        return f"Lift {what}, once. No light, no lamp. In {LEAD} turns its keeper {does} and is harder from then on"
 
     def offers(self, g):
         n = self.reached(g)
@@ -174,10 +175,20 @@ class Gift(Toy):
                 continue
             a = g.holders.get(n)
             s["due"] -= 1
-            if a is None or a.allegiance != "monster" or a not in g.actors or a.awake and g.knows(a):
-                s["due"] = 0                       # it has other things to think about
+            if a is None or a.allegiance != "monster" or a not in g.actors:
+                s["due"] = 0
             elif not s["due"]:
-                self.misses(g, a, s["at"])
+                self.harder(a)
+                if self.unaware(g, a):             # else it has you already
+                    self.misses(g, a, s["at"])
+
+    @staticmethod
+    def harder(a):
+        """What it still has it holds on to: a step harder from now on, whatever else makes it so (`_rouse`). At the door there is one cut more."""
+        from web.relight import BLOW, LIFE
+        d = min(len(LIFE) - 1, a.danger + SORE)
+        a.sore, more = SORE, LIFE[d] - LIFE[a.danger]
+        a.hp, a.max_hp, a.atk, a.danger = a.hp + more, a.max_hp + more, BLOW[d], d
 
     @staticmethod
     def misses(g, a, at):
@@ -204,8 +215,8 @@ class Gift(Toy):
                 busy.append((d, n, a))
         if busy:
             _, n, a = min(busy, key=lambda o: o[:2])
-            now, loud = self.zone(g, a, (min(RUN, g.run + 1), RUN))
-            near = dict(note=n, now=[[*c] for c in sorted(now)], loud=[[*c] for c in sorted(loud)] if loud != now else [])
+            soft, now, loud = self.zone(g, a, (1, min(RUN, g.run + 1), RUN))      # by a step after standing still, by your next step, at a run
+            near = dict(note=n, soft=[[*c] for c in sorted(soft)], now=[[*c] for c in sorted(now)], loud=[[*c] for c in sorted(loud)] if loud != now else [])
         return dict(list=out, near=near, lead=LEAD, kinds={a.kind: way(a) for _, a in sorted(g.holders.items())}) if out else None
 
 

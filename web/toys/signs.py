@@ -78,7 +78,7 @@ class Signs(Toy):
     @staticmethod
     def hard(g, a) -> int:
         """How hard it is if you wake it now: the dark thickens as you go (`_rouse`)."""
-        return max(a.danger, min(5, 1 + g.relit // 4)) if a.hp == a.max_hp and not a.awake else a.danger
+        return max(a.danger, min(5, 1 + g.relit // 4) + getattr(a, "sore", 0)) if a.hp == a.max_hp and not a.awake else a.danger
 
     def holds(self, g, a) -> list:
         """The colours it strikes with, in that order."""
