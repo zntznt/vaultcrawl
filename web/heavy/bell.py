@@ -169,7 +169,7 @@ class Bell(Burden):
                 best = (n - w, n, c)
             for i, j in ORTH if w < 2 * EVERY else ():
                 n = g.steps.get((c[0] + i, c[1] + j), (c[0] + i, c[1] + j))
-                if n not in was and g.level.walkable(*n) and n not in full and n not in g._town_tiles:
+                if n not in was and g.level.walkable(*n) and n not in full and n not in g._town_tiles and n not in g._gates:
                     was[n] = c
                     q.append((n, w + 1))
         if best is None:
@@ -188,15 +188,13 @@ class Bell(Burden):
             self._go(g, a, m[2][0])
         return True                                        # and there it stands still and listens
 
-    def _go(self, g, a, to) -> bool:
+    def _go(self, g, a, to):
         """One step, over the rings that lie there if need be: they are its own."""
         was, walk = (a.x, a.y), g.fair()
-        if to in g.marks and to not in self.at(g, a)["tolls"]:
-            return False
-        a.x, a.y = to
-        if walk and not g.fair():
-            a.x, a.y = was
-        return (a.x, a.y) != was
+        if to not in g.marks or to in self.at(g, a)["tolls"]:
+            a.x, a.y = to
+            if walk and not g.fair():
+                a.x, a.y = was
 
     def _after(self, g, a, m) -> bool:
         """It is after you, and one of its rings lies in the way: any other would turn back there. It steps on it, if it can still meet the stroke from there."""
