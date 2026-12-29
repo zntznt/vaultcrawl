@@ -196,7 +196,7 @@ class Scarf(Person):
                 w.flee(o, 2)
             self.bored(f, o["id"])
             f.update(rest=5, by="")
-            w.did(f, "tap", cry="you're it!", to=[*at])
+            w.did(f, "tap", to=[*at], **(dict(cry="boo!") if k in ("birds", "heron", "dog", "rat") else {}))
         return True
 
     def settled(self, w, f):
