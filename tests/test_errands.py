@@ -167,3 +167,12 @@ def test_what_is_unfinished_in_a_note_goes_first(play):  # noqa: F811
             break
     g.m["quests"] = [dict(id="q", kind="escort", sourceNoteId=rooms[-1])]
     assert E.wish(g) == ("bring", rooms[-1])
+
+
+def test_a_keeper_you_have_helped_still_talks(asked, monkeypatch):
+    s, e, who = asked("burn")
+    g, talk, heard = s.game, s.game.system("dialogue"), []
+    e["over"] = "done"
+    monkeypatch.setattr(g, "log", heard.append)
+    talk.on_event(g, "interact", {"target": who})
+    assert heard and not any(line.startswith("Done:") for line in heard)

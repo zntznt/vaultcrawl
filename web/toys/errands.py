@@ -73,7 +73,7 @@ class Errands(Toy):
             g.errands[g.land] = e = dict(k=k, note=note, over="", at=None, held=False, hp=0, land=g.land)
             if k == "fetch":
                 self.lay(g, e, self.spots(g, note)[0])
-        elif not (e := self.of(g)):
+        elif not (e := self.open(g)):
             return False
         g.log(self.words(g, e))
         return True
@@ -167,7 +167,6 @@ class Errands(Toy):
         said = dict(fetch="The Keeper has its parcel", burn=f"Nothing dry is left in the room of {g._title(e['note'])}",
                     bring=f"The Keeper has said it, and {a.name.split(' of ')[0]} has lost half its life" if a else "The Keeper is where it wanted to be")[e["k"]]
         g.fx.append(dict(t="errands", what="done", at=[who.x, who.y], got=got, say=f"{said}. You get {relight.BOONS[got][0]}: {relight.boon_line(got, g.boons[got])}."))
-        g.log(f"{said}. You get {relight.BOONS[got][0]}.")
         if a:
             know(g, a)
 
