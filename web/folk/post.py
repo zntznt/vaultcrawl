@@ -163,7 +163,7 @@ class Post(Person):
             w.did(f, "stow", **(dict(e=e) if e in range(6) else {}))
             return True
         if b["e"] is None and not get and not (post and post["flag"] is not None):      # a flag is up: there first
-            seen = [(*off(w, c, here(w, f)), c) for c in [w.crystal(f, 8), *lying, *trays] if c and list(c) not in f.get("laid", []) and c != w.me]
+            seen = [(*off(w, c, here(w, f)), c) for c in [w.crystal(f, 8), *(trays if post and post["on"] is not None else lying)] if c and list(c) not in f.get("laid", []) and c != w.me]
             c = min((c for c in seen if c[0] <= (4 if w.fight else 8)), default=(None,))[-1]
             f["get"] = get = c if c and f["at"] in way(w, c, f["at"]) else None
         who, at = (None, tuple(get)) if get else self.next(w, f, foes) or (None, None)
