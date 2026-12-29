@@ -33,6 +33,17 @@ def know(g, a) -> bool:
     return True
 
 
+def told(g, text) -> list:
+    """The burdens whose rule stands in this text and was news to you. From now on you know them."""
+    new = untold(g, text)
+    g.__dict__.setdefault("heavy_known", []).extend(new)
+    return new
+
+
+def untold(g, text) -> list:
+    return [k for k, b in BURDENS.items() if f"{b.word}: {b.rule}" in text and k not in g.__dict__.get("heavy_known", ())]
+
+
 class Heavy(Toy):
     name = "heavy"
 

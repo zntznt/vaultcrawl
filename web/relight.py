@@ -239,9 +239,9 @@ class Relit(Game):
         m, rng = self.m, random.Random(f"{self.seed}:{rid}")
         if rid == HALL:
             level, spots = hall(sorted(self.lands, key=lambda r: (r not in m["first"], self.lands[r]["deep"], r)), rng)
-            rim = sorted((c for c in ((x, y) for y in range(level.h) for x in range(level.w)) if level.walkable(*c)),
-                         key=lambda c: (-round(gap(c, level.player_start)), c))[::7]
-            level.graves = dict(zip(rim, self._graves.values()))    # those who came before you lie about the hall
+            rim = sorted((c for c in ((x, y) for y in range(level.h) for x in range(level.w)) if level.walkable(*c) and gap(c, level.player_start) >= 4 and c not in spots.values()),
+                         key=lambda c: (round(gap(c, level.player_start)), c))[::7]
+            level.graves = dict(zip(rim, reversed(self._graves.values())))    # those who came before you lie about the hall, the last one nearest
             rooms, here = [], dict(id=HALL, name=m["bible"].get("worldName", "The hall"), biome=HALL, element="inert", sourceNoteId=None, factionId="")
         else:
             here = self.lands[rid]
@@ -1945,8 +1945,15 @@ class Relit(Game):
             self._sweep({c for c in self.marks if gap(c, (p.x, p.y)) <= 3})
         if p.hp <= 0:
             self.alive = False
-            self._save_death(cause=name)
+            self._save_death(cause=name, text=self._epitaph(name, att))
             self.log(f"{name} strikes you down.")
+
+    def _epitaph(self, name, att=None) -> str:
+        """What your grave says to whoever comes after: who it was, where, and the rule of one that is too much for you as you are."""
+        from web.toys.heavy import burden
+        b = burden(att) or burden(getattr(att, "lord", None))
+        where = self.lands.get(self.land, {}).get("name", "the hall")
+        return f"Here lies you, slain by {name[0].lower() + name[1:] if name[:4] == 'The ' else name} in {where}, with {self.relit} room{'s' * (self.relit != 1)} lit." + (f"\n{b.word}: {b.rule}" if b else "")
 
     def _mend(self, n):
         p = self.player
@@ -2188,7 +2195,7 @@ class Relit(Game):
             self.lain, self.cause = dict(self.marks), True
             if self.alive and self.player.hp <= 0:     # whatever it was, nobody walks on without a life
                 self.alive = False
-                self._save_death(cause="the ground")
+                self._save_death(cause="the ground", text=self._epitaph("the ground"))
 
     def _others_act(self):
         self._come_round()

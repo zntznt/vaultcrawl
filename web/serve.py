@@ -34,6 +34,7 @@ from web.ground import disc
 from web.places import PLACES, RIGS
 from web.relight import ARTS, BOONS, BUILD, LAND, ROLE, Relit, boon_line, gap, tag
 from web.toys import TOYS
+from web.toys.heavy import told, untold
 from web.worlds import HALL
 from web.worlds import plan as plan_worlds
 
@@ -385,6 +386,7 @@ class Session:
         for cells, words in ((s("loci").loci if not g.marks else (), "Go and listen at the strange place"), (s("machines").terminals, "Read the terminal"),
                              (s("caches").caches, "Open the chest"), (s("sigils").ground if room else (), "Pick up the sigil"),
                              (s("machines").fabricators if room else (), "Go to the fabricator: it forges a sigil from matter"),
+                             ([c for c, text in g._graves.items() if untold(g, text)], "Read the grave: it knows something you do not"),
                              (s("sacrifice").shrines, "Go to the shrine: trade something away for good")):
             for c in cells:
                 if c in seen and not (words.startswith("Go and") and (s("loci").loci[c] or {}).get("type")):
@@ -543,7 +545,8 @@ class Session:
                 out.append(["t", "talk", None, f"Talk to {a.name.split(' of ')[0]}", False])
                 break
         if me in s("sacrifice").shrines:
-            out.append(["a", "act", None, "Give something up at the shrine", False])
+            if s("sacrifice").offers_for(g, s("sacrifice").shrines[me]):
+                out.append(["a", "act", None, "Give something up at the shrine", False])
         elif me in s("structures").crystals:
             left = f", and leave your {ELEMENTS[g.held]} there" + "".join(t.rests(g, me, g.held, me) for t in TOYS) if g.held is not None else ""
             out.append(["a", "act", None, f"Pick up the crystal of {ELEMENTS[g.loads[me]]}{left}", False])
@@ -813,6 +816,9 @@ class Session:
             return None
         pending = getattr(g, "_pending_sacrifice", None)
         if pending is None:
+            sac, me = g.system("sacrifice"), (g.player.x, g.player.y)
+            if me in sac.shrines and not sac.offers_for(g, sac.shrines[me]):      # it waits: come back with something
+                return g.log("The shrine takes a sigil, all your matter, or a way of being. You have none of these.")
             g.interact()
             pending = getattr(g, "_pending_sacrifice", None)
             if not pending:
@@ -941,7 +947,10 @@ class Session:
 
     def do_grave(self, _):
         g = self.game
-        g.log(g._graves.get((g.player.x, g.player.y)) or "No grave marker here.")
+        if not (text := g._graves.get((g.player.x, g.player.y))):
+            return g.log("No grave marker here.")
+        told(g, text)
+        return self.ask("close", "A grave", [], text.split("\n"))
 
     def do_log(self, _):
         return self.ask("close", "What has happened", [], self.game.messages[-60:])
