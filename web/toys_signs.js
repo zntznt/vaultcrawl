@@ -29,10 +29,11 @@ const BODY = { echo: "scream", drifter: "coil", colossus: "charge", wisp: "veil"
 const PIN = ["..p..", ".p11k", "p111k", ".122k", "..kk."], SLIT = ["kk.", "kkp", "kkp", "kkp", "kkp", ".kp"];
 MORE.sprites.push(make => {
   const lay = (name, rows, ink) => make(name, Math.max(...rows.map(r => r.length)), rows.length, g => rows.forEach((r, y) => [...r].forEach((c, x) => ink[c] && g.p(x, y, ink[c], c === "k" ? 0 : .1))));
-  for (const el of ELEMENTS) { const G = Alebrijes.skin("", el, "").G, own = { 1: G[3], 2: G[2], p: G[5], k: rgb("#130c1c") };
+  for (const el of ELEMENTS) { const G = Alebrijes.skin("", el, "").G, own = { 1: G[3], 2: G[2], p: G[5], k: rgb("#20172a") };
     lay("sgpin" + el, PIN, own);
     for (const [kind, rows] of Object.entries(CUT)) { const { L, C } = Alebrijes.skin("", el, BODY[kind]); lay(`sg${kind}_${el}`, rows, { ...own, L: L[3], l: L[2], C: C[3], c: C[2] }); } }
-  lay("sgcut", SLIT, { k: rgb("#0b0818"), p: rgb("#b3a48c") });
+  lay("sgcut", SLIT, { k: rgb("#20172a"), p: rgb("#b3a48c") });      // any darker, and the floor takes it for wet ink
+  for (let r = 0; r < 4; r++) make("sgear" + r, 9 + r * 9, 5 + r * 4, g => { const R = 5 + r * 4.5, X = (9 + r * 9 - 1) / 2; for (let y = 0; y < 5 + r * 4; y++) for (let x = 0; x < 9 + r * 9; x++) { const d = Math.hypot(x - X, y - R - 1) - R; if (Math.abs(x - X) < (R - y + 1) * 1.1 && Math.abs(d) < 1.3) g.p(x, y, d < 0 ? rgb("#a98f68") : rgb("#f6ebc8"), .5); } });
 });
 const all = () => st.toys.signs || [], EAR = [1, .92, .74]; let was = null;
 // what stands about for its looks alone is not put in front of a scrap
@@ -43,7 +44,7 @@ MORE.toys.signs = (list, light) => { if (list !== was) clear(was = list);
     e.slice(1).forEach((v, i) => spr("sgpin" + ELEMENTS[v], x + 8, y - 1 + i * 7, { m: 5 }));
     for (let i = 0; i < hard; i++) spr("sgcut", x - (hard - 1) * 3 + i * 6, y + 15, { m: 5 });
     // what is heard is drawn: one more arc over your head for every turn you have stood still
-    if (ear) { const [X, Y] = at(me); for (let i = 0; i < ear; i++) for (let a = -2; a < 3; a++) spr({ w: 3, h: 3 }, X + Math.sin(a * .4) * (6 + i * 6), Y + 2, { m: 3, z: 50 + Math.cos(a * .4) * (6 + i * 6), c: EAR, k: 1.6 * (calm ? 1 : .75 + .25 * Math.sin(time * 4 - i)) }); } }
+    if (ear) { const [X, Y] = at(me); for (let i = 0; i < Math.min(4, ear); i++) spr("sgear" + i, X, Y + 2, { m: 6, z: 47 + i * 3.5, c: EAR.map(v => v * (calm ? 1 : .8 + .2 * Math.sin(time * 4 - i))) }); } }
 };
 MORE.acts.signs = f => { if (f.say) say(f.say); const [x, y] = px2(f.at); hoop(x, y + 4, 20, 5, .4, EAR, { n: 30 }); };
 MORE.tips.push((cx, cy) => { const o = all().find(o => o.at[0] === cx && o.at[1] === cy); return o && [o.name, o.says]; });
