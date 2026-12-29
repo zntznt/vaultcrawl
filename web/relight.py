@@ -43,6 +43,7 @@ LAMPS = 4                             # rooms that open a region's way down; war
 SNAP = 3                              # turns the one left standing is open, when what it was bound to falls
 CHAIN = 2                             # how many more of its power the last to fall can give, one for each tie snapped in the same fight
 KNOT, LEAD = 8, 3                     # rooms lit before anything may tie a knot, ground you cannot walk out of, and the turns you get
+TIMES = ("", "", " twice", " three times", " four times")
 CALL, KNOWN = 3, 1                    # how many of your blows from falling a keeper is when it calls; rooms lit before any of them does
 FLY = 4                               # how far a blow with a run behind it can send something
 SLIDE = 5                             # how far a body goes when you shove it, if nothing stops it
@@ -1992,6 +1993,8 @@ class Relit(Game):
         self._settle(note)
         if (other := lord and self._unbind(lord)) in self.actors:      # felled or talked round, the tie has snapped
             other.wind, other.commit, other.open = None, 0, max(other.open, SNAP)
+            had = lord if chain >= getattr(other, "chain", 0) else other
+            other.first = (*getattr(had, "first", ()), self._title(note))     # which rooms were lit before its own, for `_why`
             other.chain = min(CHAIN, max(chain, getattr(other, "chain", 0)) + 1)
             self.fx.append(dict(t="snap", b=tag(other), at=[other.x, other.y]))
         for a in [a for a in self.actors if getattr(a, "lord", None) is lord and lord is not None or
@@ -2001,9 +2004,8 @@ class Relit(Game):
         kind, node = self.subject(note), self.m["graph"]["nodes"].get(note, {})
         self._mend(MEND)
         copies = (2 if note in self.hearts or getattr(lord, "burden", "") else 1) + chain       # and twice what is in it for one that was too much for you
-        got = self.last_boon or "sword" if kind == "bench" else kind
+        got, why = self.last_boon or "sword" if kind == "bench" else kind, self._why(note, lord, kind, copies, chain)
         self._grant(got, copies)
-        self.last_boon = got
         self.relit += 1
         for name, (_, need, line) in ARTS.items():
             if need == self.relit:
@@ -2011,7 +2013,7 @@ class Relit(Game):
                 self.fx.append(dict(t="learn", what=name, line=line))
         self.log(f"{node.get('title', note).strip('_ ')} is lit.")
         self.fx.append(dict(t="relit", note=note, at=list(at), what=kind, got=got, name=BOONS[got][0],
-                            line=boon_line(got, self.boons[got]), copies=self.boons[got], heart=note in self.hearts, chain=chain))
+                            line=boon_line(got, self.boons[got]), copies=self.boons[got], heart=note in self.hearts, chain=chain, n=copies, why=why))
         for rid, (have, need) in self.lamps().items():
             if have == need and rid not in getattr(self, "opened", set()):
                 self.opened = getattr(self, "opened", set()) | {rid}
@@ -2025,9 +2027,28 @@ class Relit(Game):
         if self.hearts.get(note) is not None and self.hearts[note] == self.last_region:
             self._win("boss_killed")
 
+    def _why(self, note, lord, kind, copies, chain) -> str:
+        """Why a room gave what it gave, in one line of fact, or nothing if it gave what any room gives. Asked before it is given.
+        It speaks of rooms lit and not of who felled whom: that is so whoever did it, and for one that was talked round."""
+        from web.toys.heavy import burden
+        since = []
+        if note in self.hearts:
+            since.append(f"it is the heart of {self.lands[self.hearts[note]]['name']}")
+        elif b := burden(lord):
+            since.append(f"{'an' if b.word[0] in 'AEIOU' else 'a'} {b.word} keeper held it")
+        if chain:
+            first = lord.first[-chain:]
+            since.append(f"{' and '.join(first)} {'was' if len(first) == 1 else 'were'} lit first")
+        if not since and kind != "bench":
+            return ""
+        got = BOONS[self.last_boon or "sword" if kind == "bench" else kind][0]
+        does = "gave" if kind != "bench" else "copied" if self.last_boon else "had no power to copy and gave"
+        return f"{self._title(note)} {does} {got}{TIMES[copies]}{', since ' * bool(since)}{' and '.join(since)}."
+
     def _grant(self, kind, copies):
         p = self.player
         self.boons[kind] += copies
+        self.last_boon = kind                      # from a room or from a Keeper: what copies the last one copies this
         life = 6 * copies if kind == "groceries" else 0
         p.max_hp += life
         p._base_max_hp += life

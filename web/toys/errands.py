@@ -161,12 +161,13 @@ class Errands(Toy):
 
     def thanks(self, g, e, who):
         e.update(over="done", held=False)
-        got, a = g.subject(e["note"]), g.holders.get(e["note"])
-        got = g.last_boon or "sword" if got == "bench" else got
+        kind, a = g.subject(e["note"]), g.holders.get(e["note"])
+        copied = kind == "bench" and g.last_boon
+        got = copied or ("sword" if kind == "bench" else kind)
         g._grant(got, 1)
         said = dict(fetch="The Keeper has its parcel", burn=f"Nothing dry is left in the room of {g._title(e['note'])}",
                     bring=f"The Keeper has said it, and {a.name.split(' of ')[0]} has lost half its life" if a else "The Keeper is where it wanted to be")[e["k"]]
-        g.fx.append(dict(t="errands", what="done", at=[who.x, who.y], got=got, say=f"{said}. You get {relight.BOONS[got][0]}: {relight.boon_line(got, g.boons[got])}."))
+        g.fx.append(dict(t="errands", what="done", at=[who.x, who.y], got=got, say=f"{said}. You get {'a copy of ' if copied else ''}{relight.BOONS[got][0]}: {relight.boon_line(got, g.boons[got])}."))
         if a:
             know(g, a)
 

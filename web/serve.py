@@ -314,7 +314,7 @@ class Session:
                     open=getattr(a, "open", 0), firm=getattr(a, "open", 0) > 0 and not self.game.takes(a, self.game.player.atk, "blow"), due=self.due.get(tag(a), 0), hits=a.atk, danger=getattr(a, "danger", 0), small=getattr(a, "small", False), dug=getattr(a, "dug", 0),
                     wind=bool(getattr(a, "wind", None)), score=[[s, ELEMENTS[e]] for s, e in getattr(a, "score", ())],
                     lord=not a.is_boss and self.game.holders.get(a.source) is a, calling=getattr(a, "calling", 0),
-                    calls=self.game._title(a.called.source) if getattr(a, "calling", 0) else "",
+                    calls=self.game._title(a.called.source) if getattr(a, "calling", 0) else "", called=a.called.source if getattr(a, "calling", 0) else "",
                     bound=tag(a.bound) if getattr(a, "bound", None) else 0, title=self.game._title(a.source), chain=getattr(a, "chain", 0),
                     lent=ELEMENTS[self.game.lent(a, a.score[0][1])] if getattr(a, "bound", None) else "",
                     **(dict(says=t.says(self.game, a), trade=t.show(self.game, a)) if (t := self.game.trade(a)) and getattr(a, "awake", False) else {}))
