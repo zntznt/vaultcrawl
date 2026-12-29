@@ -38,7 +38,7 @@ HP, ATK = 30, 4                       # the player, before any room is lit
 LIFE = (0, 12, 18, 26, 38, 52, 70)
 BLOW = (0, 4, 6, 8, 10, 13, 15)
 WAKE, LEASH = 4, 9                    # it notices you this close, and follows you until you are this far from it
-HEEL, BEHIND = 2, 3                   # who is this close when you go through a door comes out of it after you, so many turns later, your own step counted
+BEHIND = 3                            # whoever is after you when you go through a door comes out of it as many turns later as it was steps behind, and never sooner than this
 LAMPS = 4                             # rooms that open a region's way down; wardens that open the last
 SNAP = 3                              # turns the one left standing is open, when what it was bound to falls
 CHAIN = 2                             # how many more of its power the last to fall can give, one for each tie snapped in the same fight
@@ -324,8 +324,12 @@ class Relit(Game):
         """Step through to another world, or up or down, leaving this one as it stands."""
         here, know = self._realm, self.system("knowledge")
         self._realms[here] = self._snapshot()
+        turned = [b for b in self.behind if b[0].__dict__.get("of") == to and not getattr(b[0], "abroad", False)]
+        after = self._after() if to.startswith(LAND) and not self.lands.get(to.removeprefix(LAND), {}).get("still", True) else []
+        for a in [a for a in self.actors if getattr(a, "abroad", False) and a.allegiance == "monster" or any(a is o for _, o in after)]:
+            self._rest(a)                          # it is in its own room until it comes out on the other side
         self._kept[here] = know.seen, {(n, f): getattr(self.system(n), f) for n, fields in LYING.items() for f in fields if hasattr(self.system(n), f)}
-        self._realm, know.seen, self.behind = to, {}, []
+        self._realm, know.seen = to, {}
         again = to in self._realms
         if again:
             snap = self._realms[to]
@@ -349,6 +353,11 @@ class Relit(Game):
             self.actors.remove(a)
         if self.lands.get(self.land, {}).get("form") == "maze":
             self.system("weather").weather = "still air"             # there is no sky in there
+        for a in self.holders.values():
+            if a not in self.actors:               # it followed you to another world and fell there: its room lights now that you are back
+                a.x, a.y = a._home
+        self._turn_back(turned)
+        self._comes(after)
         self._haunt()
         self._arrive()
         self._legislate()
@@ -1011,8 +1020,8 @@ class Relit(Game):
         return self.player.y >= getattr(self.level, "below", 1 << 30)
 
     def _cross(self, to):
-        """Through a door. It shuts on whatever was going on: the marks go out, and only who was at your heels comes after you."""
-        p, was = self.player, (self.player.x, self.player.y)
+        """Through a door. It shuts on whatever was going on: the marks go out, and whoever is after you comes too, as far behind you as it was."""
+        p, after, turned = self.player, self._after(), [b for b in self.behind if not getattr(b[0], "abroad", False)]
         near = sorted(self._reach(to).items(), key=lambda c: (c[1], c[0]))
         side = to[1] >= self.level.below
         p.x, p.y = next(c for c, _ in near if (c[1] >= self.level.below) == side and c not in self.steps and c not in self.ways and (c == (p.x, p.y) or self.actor_at(*c) is None))
@@ -1020,12 +1029,10 @@ class Relit(Game):
         self.sown.clear()
         self.fumes.clear()
         self.run = 0
-        after = sorted((gap((a.x, a.y), was), a.x, a.y, i) for i, a in enumerate(self.actors) if self.holders.get(a.source) is a and getattr(a, "awake", False)
-                       and gap((a.x, a.y), was) <= HEEL and self.hostile(a, p))
-        self.behind = [[self.actors[i], BEHIND + n, (p.x, p.y)] for n, (*_, i) in enumerate(after)]
-        for a in self.actors:
-            if getattr(a, "awake", False):
-                self._go_home(a)
+        for a in [a for a in self.actors if getattr(a, "awake", False)]:
+            self._rest(a)
+        self._turn_back(turned)
+        self._comes(after)
         self.show("door", inside=self.indoors)
         self._arrive()
 
@@ -1665,29 +1672,70 @@ class Relit(Game):
             a.post, a.guarded = None, a.kept
         self._unbind(a)
 
+    def _rest(self, a):
+        """Off to its own room, wherever that is: one that followed you to another world goes back there."""
+        if not getattr(a, "abroad", False):
+            return self._go_home(a)
+        self._sweep({c for c, by in self.signed.items() if by is a})
+        self._unbind(a)
+        self.actors[:] = [o for o in self.actors if o is not a]
+        a.awake, a.wind, a.open, a.commit, a.post, a.abroad, (a.x, a.y) = False, None, 0, 0, None, False, a._home
+        self._realms[a.of]["actors"].append(a)
+
+    def _after(self) -> list:
+        """Who is after you as you leave: [(steps behind, who)], the nearest first."""
+        me = self.player.x, self.player.y
+        for a in self.actors:
+            a.left_at = a.x, a.y
+            if not getattr(a, "abroad", False):
+                a.of = self._realm
+        return sorted(((gap((a.x, a.y), me), a) for a in self.actors if getattr(a, "awake", False) and a.allegiance == "monster" and getattr(a, "_home", None)
+                       and (self.holders.get(a.source) is a or getattr(a, "abroad", False)) and not self.loses(a) and self.hostile(a, self.player) and not any(t.spares(self, a) for t in TOYS)),
+                      key=lambda o: (o[0], o[1].x, o[1].y))
+
+    def _comes(self, after):
+        """They come out where you did, one at a time."""
+        self.behind, n = [], 0
+        for far, a in after:
+            n = max(BEHIND, far + 1, n + 1)
+            self.behind.append([a, n, (self.player.x, self.player.y), a.left_at])
+
+    def _turn_back(self, them):
+        """You are back before they were through: they stand where you left them."""
+        for a, _, _, at in them:
+            if self.holders.get(a.source) is a and a in self.actors and self.actor_at(*at) in (None, a) and at != (self.player.x, self.player.y):
+                (a.x, a.y), a.awake = at, True
+
     def loses(self, a, me=None) -> bool:
         """Does it let you go? A keeper comes after you as far as you like, as long as it is near you; on a plain it stops well short of the seam."""
         me, here, home = me or (self.player.x, self.player.y), (a.x, a.y), getattr(a, "post", None) or getattr(a, "_home", None)
         if not home:
             return False
-        if self.holders.get(a.source) is not a:    # a warden keeps to its hall, and the loose ones to their lord's room
+        if self.holders.get(a.source) is not a and not getattr(a, "abroad", False):      # a warden keeps to its hall, and the loose ones to their lord's room
             return gap(me, home) > LEASH and (gap(here, me) > 2 or bool(self.loop))
         return gap(here, me) > LEASH or bool(self.loop) and min(here[0], here[1], self.level.w - 1 - here[0], self.level.h - 1 - here[1]) < 4
 
     def _come_through(self):
         """Who was at your heels comes out of the door you came by, and stands open that turn. While somebody is on that square it waits."""
         for b in list(getattr(self, "behind", ())):
-            a, n, at = b
+            a, n, at, _ = b
             b[1] = max(0, n - 1)
-            if self.holders.get(a.source) is not a or a.hp <= 0 or not self.hostile(a, self.player):
+            here = self.actors if a.of == self._realm else self._realms[a.of]["actors"]
+            if not any(o is a for o in here) or a.hp <= 0 or not self.hostile(a, self.player):
                 self.behind.remove(b)
             elif not b[1] and self.actor_at(*at) is None and at != (self.player.x, self.player.y):
-                was, sure = (a.x, a.y), self.fair()
+                was, sure, far = (a.x, a.y), self.fair(), here is not self.actors
                 a.x, a.y = at
+                if far:
+                    self.actors.append(a)
                 if sure and not self.fair():
                     a.x, a.y = was
+                    if far:
+                        self.actors.pop()
                     continue
                 self.behind.remove(b)
+                if far:
+                    here[:], a.abroad = [o for o in here if o is not a], True
                 a.awake, a.open = True, 2
                 self.fx.append(dict(t="behind", b=tag(a), at=list(at)))
                 self.log(f"{a.name} comes through the door after you.")
@@ -1704,8 +1752,8 @@ class Relit(Game):
         return other
 
     def _retire(self, a, home):
-        if getattr(a, "post", None):
-            return self._go_home(a)
+        if getattr(a, "post", None) or getattr(a, "abroad", False):
+            return self._rest(a)
         self._unbind(a)
         a.called = a                               # it has given up on help until it has slept
         if gap((a.x, a.y), home) > 1:
