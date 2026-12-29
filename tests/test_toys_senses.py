@@ -267,6 +267,26 @@ def test_a_noise_is_told_before_it_is_made(keeper):
     assert g.sense.heard(g, (x + 1, y), 4) == ([], [])
 
 
+def test_the_page_can_draw_who_hears(play):  # noqa: F811
+    """Whoever is named with an act that makes a noise is sent along with it, and nobody who is not there."""
+    s, heard = play(), 0
+    g = s.game
+    for a in sorted(g.holders.values(), key=lambda a: (a.x, a.y)):
+        for c in g._reach((a.x, a.y)):
+            if 2 <= max(map(abs, g.off(c, (a.x, a.y)))) <= 4 and g.actor_at(*c) is None and g.level.walkable(*c):
+                g.player.x, g.player.y = c
+                g._look()
+                out = s.state()
+                here = {o["id"] for o in out["actors"]}
+                for k, (_, _, n, who) in out["noise"].items():
+                    assert n > 0 and set(who) <= here
+                    said = [o[3] for o in out["can"] if f"{o[1]} {o[2]}" == k] + [o[1] for v, l in (("shove", out["shoves"]), ("toss", out["throws"]), ("build", out["builds"])) for o in l if f"{v} {o[0]}" == k]
+                    assert all(bool(who) == ("It wakes" in t or "goes there to look" in t) for t in said), (who, said)
+                    heard += bool(who)
+                break
+    assert heard
+
+
 def test_the_pins_are_sent_also_of_those_you_cannot_see(keeper):
     g, a, (x, y) = keeper()
     wits(a).update(pin=(x + 2, y), how="noise", since=0)

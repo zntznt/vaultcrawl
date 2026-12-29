@@ -85,7 +85,7 @@ function point(title, go, ways) { aiming = { title, ways: ways || Object.fromEnt
   aim = d => { const w = aiming.ways[d]; if (!w) { $("hint").textContent = "Nothing that way."; return; } unaim(); go(d); }; $("hint").textContent = ""; offers(); }
 function unaim() { aim = aiming = hark = null; peek = peekAt = null; offers(); }
 
-// a noise is drawn before you make it, as far as it would be heard: [x, y, steps]. See toys_senses.js
+// a noise is drawn before you make it, with whoever would hear it: [x, y, steps, who]. See toys_senses.js
 let hark = null; const hears = (e, noise) => { if (!noise) return; e.addEventListener("pointerenter", () => { hark = noise; }); e.addEventListener("pointerleave", () => { hark = null; }); };
 
 // ---- right now: the handful of things worth doing from this very tile

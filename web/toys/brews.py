@@ -204,7 +204,7 @@ class Brews(Toy):
         return f"sew your tile to {short(w['foe'])}'s: " + (due or "what goes off here hits it too")
 
     def options(self, g) -> list:
-        """Everything you could make now, and where, the best first: [kind, x, y, words, is it pressing, how good]."""
+        """Everything you could make now, and where, the best first: [kind, x, y, words, is it pressing, how good, and of a crack who hears it]."""
         have, out, ahead = g.system("salvage").inventory(g).total(), [], g.ahead()
         up, me = [a for a in g.actors if a.allegiance == "monster" and getattr(a, "awake", False)], (g.player.x, g.player.y)
         # a step off your tile is free: staying is worth paying for if there is no such step, or somebody beside you to strike
@@ -215,7 +215,7 @@ class Brews(Toy):
             near = sorted(self.tiles(g, kind), key=lambda c: (g.actor_at(*c) is None, gap(c, me)))
             for c in near[:81 if len(g.marks) < 40 else 16]:       # with the whole floor marked, only what is close and who is there
                 if w := self.would(g, kind, c, ahead):
-                    out.append([kind, *c, self.words(kind, w), w["gain"] > 0 or w["saves"] and stay or w.get("hot", False), self._good(g, kind, c, w, up, stay)])
+                    out.append([kind, *c, self.words(kind, w), w["gain"] > 0 or w["saves"] and stay or w.get("hot", False), self._good(g, kind, c, w, up, stay), *([w["who"]] if kind == "lure" else [])])
         return sorted(out, key=lambda o: (-o[5], o[2], o[1], o[0]))
 
     def _good(self, g, kind, c, w, up, stay) -> float:
@@ -282,9 +282,9 @@ class Brews(Toy):
         return None
 
     def show(self, g, known):
-        at = self.at(g)
-        lent = self.lent(g)
-        return dict(makes=[[k, name + " (lent)", 0, line, 0] if k in lent else [k, name, price, line, max(0, need - g.relit)] for k, (name, price, need, line) in MAKES.items()], ways=[o[:5] for o in self.options(g)],
+        from web.relight import tag
+        at, lent = self.at(g), self.lent(g)
+        return dict(makes=[[k, name + " (lent)", 0, line, 0] if k in lent else [k, name, price, line, max(0, need - g.relit)] for k, (name, price, need, line) in MAKES.items()], ways=[o[:5] + [[tag(a) for a in who] for who in o[6:]] for o in self.options(g)],
                     double=next(([*c, at[c][1]] for c in [self._double(g)] if c in known), None), stitch=at.get("stitch"))
 
 

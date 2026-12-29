@@ -14,16 +14,14 @@ MORE.sprites.push(make => { for (const [name, rows] of Object.entries(DRAWN)) ma
 const GREY = [.72, .68, .62], PAPER = [1.15, 1.02, .78], tint = w => { const c = w?.tint || GREY, m = Math.max(...c, .01); return c.map(v => .25 + v / m * .95); };
 const there = (cx, cy) => (known[idx(2 * cx, 2 * cy)] || 0) > .5;
 
-// ---- how far a noise goes: as many steps as it is loud, over everything but rock. Counted as `carry` counts in senses.py
-let kept = "", ring = [];
-function reach1([x, y, n]) { const k = [x, y, n, st.realm].join(); if (k === kept) return ring; kept = k;
-  const near = (v, o, l) => round1(v, o, l / T / 2), far = new Set([y * CW + x]); let edge1 = [[x, y]];
-  for (let i = 0; i < n && edge1.length; i++) { const out = []; for (const [a, b] of edge1) for (let j = -1; j < 2; j++) for (let h = -1; h < 2; h++) { const c = near(a + h, 1, LX), d = near(b + j, 1, LY), q = d * CW + c; if (far.has(q) || rock(c, d)) continue; far.add(q); out.push([c, d]); } edge1 = out; }
-  return ring = edge1.filter(c => there(...c)); }
+// ---- a noise before it is made: where, and a thread to everybody you can see who would hear it
+const HEARS = [1.25, .86, .34];
 function noise(o) { const [x, y] = px2(o), beat = calm ? .5 : time * .9 % 1; spr("sncrack", x, y + 8, { m: 6, z: 2 });
-  reach1(o).forEach(([cx, cy], i) => { const [X, Y] = px2([cx, cy]), k = calm ? 1.2 : .8 + .6 * Math.max(0, Math.sin(time * 4 - i * .4)), wide = Math.abs(nigh(X - x, LX)) < Math.abs(nigh(Y - y, LY)); spr(wide ? { w: 24, h: 4 } : { w: 4, h: 24 }, X, Y + (wide ? 5 : 15), { m: 3, z: 1, c: PAPER, k: k * 1.5 }); });
-  if (!calm) for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, r = beat * o[2] * T * 1.6; spr("dot", x + Math.cos(a) * r, y + 4 + Math.sin(a) * r * .8, { m: 3, z: 1, c: PAPER, k: 1.1 * (1 - beat) }); } }
-const lure = () => { const all = aiming?.brew?.filter(w => w[0] === "lure"); if (!all?.length) return null; const [cx, cy] = mouse.on ? cellAt(...toWorld()) : [], w = all.find(w => w[1] === cx && w[2] === cy) || all[0]; return [w[1], w[2], 15]; };
+  for (const id of o[3] || []) { const w = find(id); if (!w) continue; const [X, Y] = at(w), dx = nigh(X - x, LX), dy = nigh(Y - y, LY), many = Math.max(3, Math.hypot(dx, dy) / 10 | 0), run = calm ? -1 : (time * 9 | 0) % many;
+    for (let i = 1; i < many; i++) spr("dot", x + dx * i / many, y + 8 + dy * i / many, { m: 6, z: 2, c: HEARS, k: i === run ? 2.4 : 1.3 });
+    spr("fttag20", X, Y + 24, { m: 6, z: 76, k: .4 }); tagline(w.asleep ? "!" : "?", X, Y + 25, 80, HEARS); }
+  if (!calm) for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, r = beat * Math.min(o[2], 6) * T * 1.6; spr("dot", x + Math.cos(a) * r, y + 4 + Math.sin(a) * r * .8, { m: 3, z: 1, c: PAPER, k: 1.1 * (1 - beat) }); } }
+const lure = () => { const all = aiming?.brew?.filter(w => w[0] === "lure"); if (!all?.length) return null; const [cx, cy] = mouse.on ? cellAt(...toWorld()) : [], w = all.find(w => w[1] === cx && w[2] === cy) || all[0]; return [w[1], w[2], 15, w[5]]; };
 
 MORE.toys.senses = d => { if (!st.alive) return; const o = hark || lure(); if (o) noise(o);
   let n = 0; for (const w of who) { if (!w.foe || !w.mind || w.asleep) continue; const [x, y] = at(w), c = tint(w);
@@ -46,7 +44,7 @@ MORE.tips.push((cx, cy) => { const p = st.toys.senses?.pins.find(p => p[1] === c
 const by = (...k) => s => s.actors.some(a => a.foe && !a.asleep && k.includes(a.mind?.by)), heard = s => s.fx.some(f => f.t === "wits" && f.what === "hears");
 LESSONS.splice(LESSONS.findIndex(l => l[0] === "mix"), 0,
   ["pin", s => s.toys.senses?.pins.length, "It has lost you", "The pin is the square where it believes you are. It goes there, strikes there, looks round for three turns, and goes home. Be somewhere else, and its attack is wasted: then it stands open."],
-  ["noise", heard, "It heard that", "Bursts, machines, throws and shoves are heard as far as the ring that is drawn before you make them. Whoever does not see you goes to look, and a sleeper may wake. So choose where the noise is."],
+  ["noise", heard, "It heard that", "Bursts, machines, throws and shoves are heard round corners. Before you make one, a thread runs from it to everybody in sight who would hear. Whoever does not see you goes to look, and a sleeper may wake. So choose where the noise is."],
   ["ears", by("hear"), "This one is blind", "It hears you walk, and further off the longer you go without stopping. Stand still and it hears nothing. Any louder noise draws it away from you."],
   ["nose", by("smell"), "This one has a nose", "It follows the way you came, round corners too. Cross wet ground and the trail ends there."],
   ["life", by("life", "mind"), "Hiding does not help here", "This one feels you through walls and steam. It loses you only when you are more than nine squares off."]);

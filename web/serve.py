@@ -711,7 +711,7 @@ class Session:
                 for k, d in (DIRS.items() if have >= BUILD else ()) if (w := g.planned(*d))]
 
     def carries(self, out) -> dict:
-        """What is offered and makes a noise: who would hear it is said with it, and the page draws how far off: {"verb way": [x, y, steps]}."""
+        """What is offered and makes a noise: who would hear it is said with it, and the page draws a thread to each of them: {"verb way": [x, y, steps, who]}."""
         g, rings, told = self.game, {}, {}
         self.loud.update({("move", k): ((g.player.x + DIRS[k][0], g.player.y + DIRS[k][1]), LOUD["rig"][1]) for k in out["push"]})
         self.loud.update({("build", b[0]): ((g.player.x + DIRS[b[0]][0], g.player.y + DIRS[b[0]][1]), LOUD["build"][1]) for b in out["builds"]})
@@ -719,7 +719,7 @@ class Session:
             if (c, n) not in told:
                 wakes, comes = g.sense.heard(g, c, n)
                 name = lambda a: a.name.split(" of ")[0]
-                told[c, n] = [*c, n], (f". It wakes {name(wakes[0])}" + (f" and {len(wakes) - 1} more" if len(wakes) > 1 else "") if wakes else "") \
+                told[c, n] = [*c, n, [tag(a) for a in wakes + comes]], (f". It wakes {name(wakes[0])}" + (f" and {len(wakes) - 1} more" if len(wakes) > 1 else "") if wakes else "") \
                     + (f". {name(comes[0])[0].upper()}{name(comes[0])[1:]} goes there to look" if comes else "")
             rings[f"{verb} {k}"], say = told[c, n]
             for o in out["can"]:
