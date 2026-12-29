@@ -1,5 +1,6 @@
-"""Listening. It is blind, and goes for the nearest thing that moved or made a noise in the turn just gone. While that is you, nothing hurts it: it has
-folded its ears shut about the sound of you. No blow lands, no blast, no shove moves it and nobody pulls it along. While it listens elsewhere all of that counts as ever.
+"""Listening. It is blind, and goes for the nearest thing that moved or made a noise in the turn just gone. While that is you it has
+folded its ears shut about the sound of you: no blow hurts it and no blast, no shove moves it and nobody pulls it along. While it listens elsewhere all of that counts as ever.
+What lies on the floor and burns or pricks whoever walks there is no blast, and asks nobody.
 
 Everything is heard the same way: steps of anybody, beast or person, a blow, something shoved or thrown (where it lands, not where it left), a machine, a burst, ground that goes
 off. Its own marks it knows, and what they set off. As near as you is not nearer. What draws a creature off by some other rule (a paper double, a sigil, one of yours, a
@@ -21,8 +22,11 @@ def far(g, a, c) -> int:
 
 class Deaf(Burden):
     name, word = "deaf", "Listening"
-    rule = f"It is blind, and goes for the nearest thing within {HEARS} steps that moved or made a noise. While that is you, nothing hurts it and no shove moves it."
+    rule = f"It is blind, and goes for the nearest thing within {HEARS} steps that moved or made a noise. While that is you, no blow and no blast hurts it, and no shove moves it."
     sign = "Somebody has laid felt on the ground here, and has left their shoes on it."
+
+    def fits(self, g, a, room):
+        return a.kind != "scribe"                  # you write with your steps, and it would be listening to you whenever a word came up under it
 
     def arm(self, g, a):
         a.ear, a.ears, a.din, a.quiet, a.up, a.turned, a.braced = None, None, [], 0, False, 0, False
@@ -97,7 +101,7 @@ class Deaf(Burden):
             a.ear = [near[2], near[3], not near[1]]
         elif not a.up:                             # you woke it
             a.ear = [me, "you", True]
-        a.quiet = 0 if off or near or self.on_you(a) or not a.ear else a.quiet + 1
+        a.quiet = 0 if off or near or not a.ear or self.on_you(a) and a.ear[0] == me else a.quiet + 1      # not while you stand where it heard you
         if a.quiet >= QUIET:
             a.ear = None
         a.up, a.braced = True, self.on_you(a)
@@ -126,10 +130,11 @@ class Deaf(Burden):
         if not a.awake or getattr(a, "down", 0):
             return "It hears nothing now."
         if not a.ear:
-            return "It hears nothing, and goes home. A hit counts."
+            return "It hears nothing, and goes home. Its ears do not shield it."
+        still = f" Nothing has stirred for {a.quiet} of {QUIET} turns, then it goes home." if a.quiet else ""
         if self.on_you(a):
-            return "It listens to you now, and nobody near has stirred but you." if not o else f"It listens to you now. {o[3][:1].upper() + o[3][1:]} stirred too, {steps(o[0])} from it: keep still, and it turns to the nearest that did."
-        return f"It listens to {a.ear[1]} now, {steps(max(1, far(g, a, a.ear[0])))} from it, and not to you: a hit counts." + (f" Nothing has stirred for {a.quiet} of {QUIET} turns, then it goes home." if a.quiet else "")
+            return ("It listens to you now, and nobody near has stirred but you." if a.ear[0] == (g.player.x, g.player.y) else "It listens to where it last heard you.") + still if not o else f"It listens to you now. {o[3][:1].upper() + o[3][1:]} stirred too, {steps(o[0])} from it: keep still, and it turns to the nearest that did."
+        return f"It listens to {a.ear[1]} now, {steps(max(1, far(g, a, a.ear[0])))} from it, and not to you: its ears do not shield it." + still
 
     def shows(self, g, a):
         o = self._next(g, a) if a.awake else None

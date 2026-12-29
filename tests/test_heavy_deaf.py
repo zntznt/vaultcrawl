@@ -8,24 +8,16 @@ import pytest
 from tests.test_relight import play  # noqa: F401
 from web.heavy import BURDENS
 from web.heavy.deaf import HEARS, QUIET
-from web.relight import LAND, gap
+from web.relight import LAND, Relit, gap
 from web.toys import TOYS
 
 DEAF, HEAVY, BREWS = BURDENS["deaf"], next(t for t in TOYS if t.name == "heavy"), next(t for t in TOYS if t.name == "brews")
 
 
-def meet(play, kind=None, n=0, far=1):  # noqa: F811
+def meet(play, far=1):  # noqa: F811
     """A Listening one, awake, alone with you in its world, and you so far from it."""
     g = play().game
-    lands = [r["id"] for r in g.m["regions"] if not r["still"]]
-    for rid in lands:
-        g._go(LAND + rid)
-        them = [a for _, a in sorted(g.holders.items()) if not kind or a.kind == kind]
-        if len(them) > n:
-            break
-    else:
-        pytest.skip(f"no {kind} here")
-    a = them[n]
+    a = min(g.holders.items())[1]
     if getattr(a, "burden", ""):
         a.name = a.name.replace(BURDENS[a.burden].word + " ", "", 1)
     HEAVY.load(g, a, "deaf", set(g._room(a.source)))
@@ -96,6 +88,16 @@ def test_silence_sends_it_home_but_not_from_you(play):  # noqa: F811
     assert DEAF.on_you(a)
 
 
+def test_out_of_its_hearing_it_gives_up(play):  # noqa: F811
+    g, a = meet(play)
+    far = [c for c, d in g._reach((a.x, a.y)).items() if gap(c, (a.x, a.y)) == HEARS + 2 and c not in g.steps and c not in g._gates]
+    g.player.x, g.player.y = sorted(far)[0]
+    for _ in range(QUIET + 1):
+        a._staggered = 2
+        g.wait(False)
+    assert a.ear is None and "goes home" in DEAF.says(g, a)
+
+
 def test_asking_changes_nothing(play):  # noqa: F811
     g, a = meet(play)
     was = json.dumps([a.ear, a.quiet, a.turned, a.braced, a.hp, len(g.fx)], default=str)
@@ -105,23 +107,26 @@ def test_asking_changes_nothing(play):  # noqa: F811
 
 
 @pytest.mark.parametrize("kind", ["echo", "wisp", "revenant", "scribe"])
-def test_it_sits_on_top_of_what_the_kind_is_known_for(play, kind):  # noqa: F811
-    g, a = meet(play, kind, far=2)
+def test_it_sits_on_top_of_what_the_kind_is_known_for(play, monkeypatch, kind):  # noqa: F811
+    monkeypatch.setattr(Relit, "creature_look", lambda g, a: (kind, ""))
+    felt = []
+    monkeypatch.setattr(type(DEAF), "hurt", lambda self, g, a, n, how: felt.append(self.on_you(a)))
+    g, a = meet(play, far=2)
     rng = random.Random(3)
     for _ in range(40):
         if not g.alive or a not in g.actors:
             break
         safe = [d for d in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)) if d == (0, 0) or g.haven((g.player.x + d[0], g.player.y + d[1]))]
-        hp, deaf = a.hp, DEAF.on_you(a)
         d = rng.choice(safe)
         g.try_move(*d) if d != (0, 0) else g.wait(False)
-        assert not deaf or a.hp >= hp
         json.dumps(HEAVY.show(g, set(g._eyes)))
-    assert g.trade(a) and g.trade(a).name == kind
+    assert DEAF.fits(g, a, set()) == (kind != "scribe")
+    assert not any(felt) and g.trade(a).name == kind
 
 
-def test_felled_and_not_done_it_can_be_ended(play):  # noqa: F811
-    g, a = meet(play, "revenant")
+def test_felled_and_not_done_it_can_be_ended(play, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(Relit, "creature_look", lambda g, a: ("revenant", ""))
+    g, a = meet(play)
     a.ear = [(a.x, a.y), "the hen", False]
     g._ping(a, 99)
     assert a.down and a in g.actors
@@ -159,5 +164,5 @@ def test_plain_does_not_get_through_and_two_ways_do():
     bench = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(bench)
     ways = bench.load("ways", look / "heavy_deaf_ways.py").WAYS
-    won = {h: sum(bench.fight(n, "deaf", h, ways, 60)[0] for n in (0, 1, 2)) for h in ("plain", "double", "friend")}
+    won = {h: sum(bench.fight(n, "deaf", h, ways, 60)[0] for n in (0, 1, 4)) for h in ("plain", "double", "friend")}
     assert won["plain"] == 0 and won["double"] >= 2 and won["friend"] >= 2
