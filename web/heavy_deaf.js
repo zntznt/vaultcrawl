@@ -1,11 +1,11 @@
 "use strict";
 // Listening: how it looks, and its sign by the door. The rule is in web/heavy/deaf.py
 {
-// Two ears of folded paper, too big for it. Shut, they lie flat and red: it has you, and nothing hurts it. Open, they stand up and lean to what it hears instead.
+// Two ears of folded paper, too big for it. Red and hanging about its sides like a shut coat: it has you, and nothing hurts it. Upright, they lean to what it hears instead.
 // Where the noise was, a few arcs cut out of paper; thin ones where the next one is that it would turn to if you kept still.
 const INK = Object.fromEntries(Object.entries({ p: "#f6ebc8", P: "#d5c194", q: "#a98f68", o: "#de7543", O: "#a94432", d: "#5e2321", k: "#1a1016", f: "#5f7f78", F: "#47625e", h: "#8fb0a4", s: "#c79a4b", S: "#8a6430" }).map(([k, v]) => [k, rgb(v)]));
 const CUT = {
-  ear: ["....kk...", "...kppk..", "..kppPPk.", "..kpooPk.", ".kpooOPk.", ".kpooOPqk", ".kpooOPqk", ".kpooOPqk", ".kpoOOPqk", ".kPoOOPqk", "..kPoOPqk", "..kPoOqk.", "...kPOqk.", "...kPqk..", "....kk..."],
+  ear: ["....kkk......", "...kpppk.....", "..kppPPPk....", "..kppPPPPk...", ".kppoooPPk...", ".kpooooOPPk..", ".kpooooOPPk..", ".kpooooOPPqk.", ".kpooooOPPqk.", ".kpooooOPPqk.", ".kPpoooOOPqk.", ".kPpooooOPqk.", "..kPpoooOPqk.", "..kPpoooOPqk.", "..kPPpooOPqk.", "...kPPooOPqk.", "...kPPpoOPk..", "....kPPoOPk..", "....kPPpPqk..", ".....kPPPqk..", ".....kPPPk...", "......kkk...."],
   arcs: [".....pppppp.....", "...pp......pp...", "..p...pppp...p..", ".p..pp....pp..p.", "....p......p....", "......pppp......", ".....p....p.....", "................"],
   felt: ["..hhhhhhhhhhhhhhhhhhhhhhhhhh..", ".hffffffffffffffffffffffffffF.", "hfffffffssffssffffffffffffffFF", "hffffffsppsSppsfffffffffffffFF", "hffffffspSksPSkffffffssfssffFF", "hffffffssSkssSkfffffspssspsfFF", "hffffffsSSksSSkfffffsSkssSkfFF", "hffffffksSkksSkfffffsSksSSkfFF", "hfffffffkkffkkffffffkkfkkkffFF", ".fFfFfFfFfFfFfFfFfFfFfFfFfFfF.", "..F.F.F.F.F.F.F.F.F.F.F.F.F..."],
 };
@@ -19,7 +19,7 @@ MORE.heavy.deaf = {
       arcs(ear, you ? RED : GOLD, 1, calm ? 0 : 2 * Math.abs(sway)); light(X, Y + 4, 12, 44, you ? RED : GOLD, .3);
       if (n < 40) for (let i = 1; i < n; i++) spr({ w: 4, h: 3 }, x + dx * i / n, y + dy * i / n + 5, { m: 3, z: 2, c: you ? RED : GOLD, k: calm ? 1 : .6 + .6 * Math.max(0, Math.sin(time * 6 + i)) }); }
     if (you && next) arcs(next, DIM, 1.2, 0);
-    for (const s of [-1, 1]) spr("dfear", x + s * (you ? 13 : 9) + (you ? 0 : lean), y + 3, { m: 6, z: you ? 40 : 48 + (s === Math.sign(lean) ? 1 : 0) * (calm ? 0 : sway), flip: s, ...(you ? { h: 8, w: 15, c: RED } : {}) });
+    for (const s of [-1, 1]) spr("dfear", x + s * (you ? 17 : 10) + (you ? 0 : lean), y + 3, { m: 6, z: you ? 14 : 32 + (s === Math.sign(lean) && !calm ? sway : 0), flip: s, ...(you ? { c: RED } : {}) });
   },
   door(o, x, y) { spr("dffelt", x, y + 9, { m: 5 }); },
 };

@@ -21,7 +21,7 @@ def far(g, a, c) -> int:
 
 class Deaf(Burden):
     name, word = "deaf", "Listening"
-    rule = f"It is blind, and goes for the nearest thing within {HEARS} steps that moved or made a noise. While that is you, nothing hurts it and no shove moves it."
+    rule = f"It is blind, and goes for whatever moved or made a noise nearest to it, within {HEARS} steps. While that is you, nothing hurts it and no shove moves it."
     sign = "Somebody has laid felt on the ground here, and has left their shoes on it."
 
     def fits(self, g, a, room):
@@ -129,15 +129,16 @@ class Deaf(Burden):
         return self._nearest(g, a, [(*v, False) for v in self._stirs(g, a)])
 
     def says(self, g, a):
-        steps, o = (lambda n: f"{n} step{'s' * (n > 1)}"), self._next(g, a)
+        steps, o, still = (lambda n: f"{n} step{'s' * (n > 1)}"), self._next(g, a), f" Silent for {a.quiet} of {QUIET} turns, then it goes home." if a.quiet else ""
         if not a.awake or getattr(a, "down", 0):
             return "It hears nothing now."
         if not a.ear:
-            return "It hears nothing, and goes home. Its ears do not shield it."
-        still = f" Nothing has stirred for {a.quiet} of {QUIET} turns, then it goes home." if a.quiet else ""
+            return "It hears nothing, and goes home." if a.up else "It has just woken, and has not heard you yet."
+        if self.on_you(a) and o:
+            return f"It listens to you. {o[3][:1].upper() + o[3][1:]} stirred too, {steps(o[0])} from it: keep still, and it turns to the nearest that did."
         if self.on_you(a):
-            return ("It listens to you now, and nobody near has stirred but you." if a.ear[0] == (g.player.x, g.player.y) else "It listens to where it last heard you.") + still if not o else f"It listens to you now. {o[3][:1].upper() + o[3][1:]} stirred too, {steps(o[0])} from it: keep still, and it turns to the nearest that did."
-        return f"It listens to {a.ear[1]} now, {steps(max(1, far(g, a, a.ear[0])))} from it, and not to you: its ears do not shield it." + still
+            return ("It listens to you, and nobody else near it has stirred." if a.ear[0] == (g.player.x, g.player.y) else "It listens to where it last heard you.") + still
+        return f"It listens to {a.ear[1]}, {steps(max(1, far(g, a, a.ear[0])))} from it, and not to you." + still
 
     def shows(self, g, a):
         o = self._next(g, a) if a.awake else None
