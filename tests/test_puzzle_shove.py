@@ -8,6 +8,7 @@ from tests.test_relight import play  # noqa: F401
 from web.marks import ELEMENTS
 from web.puzzles import PUZZLES
 from web.puzzles.shove import Board
+from web.serve import DIRS
 from web.toys import TOYS
 
 
@@ -102,14 +103,15 @@ def test_more_shoves_than_it_allows_do_not_open_it(laid):
 
 def test_what_is_offered_is_what_happens(laid):
     for g, o in laid:
+        offers = []
         for c in sorted(o["lie"]):
             for i, j in ((1, 0), (0, 1), (-1, 0), (0, -1)):
-                g.player.x, g.player.y = c[0] + i, c[1] + j
-                if g.level.walkable(g.player.x, g.player.y):
-                    for _, verb, way, words, _ in PUZZLES["shove"].can(g, o):
-                        assert verb == "shove" and any(e in words for e in ELEMENTS)
-        k, _, way, words, _ = PUZZLES["shove"].can(g, o)[0]
-        from web.serve import DIRS
+                at = c[0] + i, c[1] + j
+                if g.level.walkable(*at):
+                    g.player.x, g.player.y = at
+                    offers += [(at, *q) for q in PUZZLES["shove"].can(g, o)]
+        assert offers and all(q[2] == "shove" and any(e in q[4] for e in ELEMENTS) for q in offers)
+        (g.player.x, g.player.y), _, _, way, words, _ = offers[-1]
         w, was = g.heft(*DIRS[way]), dict(o["lie"])
         g.fx = []
         g.shove(*DIRS[way])
