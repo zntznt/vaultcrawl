@@ -117,6 +117,16 @@ BOONS = {
 _tags = iter(range(1, 1 << 60))
 
 
+# How a dark room can open, and what that way pays beside its light and its lamp. No way pays what another does: "" is felling its keeper
+# or winning it over, and only that pays the power, the life and the tie. The rest is with whoever opens it: see web/toys/ways.py
+WAYS = {
+    "": "",
+    "ring": "Its keeper had nothing left to hold on to",
+    "word": "Its keeper gave it up to you",
+    "bed": "You stood where its keeper sleeps",
+}
+
+
 def tag(actor) -> int:
     """A name for an actor that survives the turn, so the page can follow it."""
     if not hasattr(actor, "_tag"):
@@ -166,7 +176,7 @@ class Relit(Game):
         p.atk, p.defense, p.body = ATK, 0, None
         self.systems = [s for s in self.systems if s.name != "body"] + [Round()]     # one life each, not three limbs
         self.boons, self.beaten, self.lit, self.last_boon = Counter(), set(), set(), None
-        self.region_rooms = {}
+        self.region_rooms, self.opened_by, self.taken = {}, {}, Counter()     # which way each lit room opened, and how much of a room's power you have had already
         self.relit = self.spare = self.standins = self.run = self.blows = self.blasts = self.loops = 0
         self.stepped = False
         self.heading, self.law, self.sown, self.damp, self.held, self.fumes = None, PLAIN, [], None, None, []
@@ -2014,6 +2024,8 @@ class Relit(Game):
                 self._unseat(actor)
             elif self.holders.get(actor.source) is actor:
                 self._relight(actor.source, (actor.x, actor.y))
+            elif getattr(actor, "bears", None):    # it had lost its room, and kept what was in it
+                self._hand(actor.bears, (actor.x, actor.y), 9, actor)
 
     def _unseat(self, boss):
         """A warden is gone, felled or talked round: its region's heart lights, and it was standing on the way out."""
@@ -2025,11 +2037,29 @@ class Relit(Game):
                 self.level.tiles[boss.y][boss.x] = "<"
                 self._gates[boss.x, boss.y] = LAND + rid
 
-    def _relight(self, note, at):
+    def _full(self, note, lord) -> int:
+        """How many times its power is in this room, less what you have had of it."""
+        full = (2 if note in self.hearts or getattr(lord, "burden", "") else 1) + getattr(lord, "chain", 0)      # and twice what is in it for one that was too much for you
+        return max(0, full - self.taken[note])
+
+    def _hand(self, note, at, copies, lord=None):
+        """The power of a room without its light: lifted from under its keeper, or left by one that had lost its room. What you have had you do not get again."""
+        copies = min(copies, self._full(note, lord))
+        if copies < 1:
+            return
+        kind = self.subject(note)
+        got = self.last_boon or "sword" if kind == "bench" else kind
+        self._grant(got, copies)
+        self.taken[note] += copies
+        self.fx.append(dict(t="took", note=note, at=list(at), what=kind, got=got, name=BOONS[got][0], line=boon_line(got, self.boons[got]), n=copies))
+
+    def _relight(self, note, at, how=""):
+        """This room is lit. `how` is one of WAYS: any but the first gives its light and its lamp, and leaves the power where it is."""
         if note in self.lit:
             return
         lord = self.holders.pop(note, None)
         chain = getattr(lord, "chain", 0)
+        self.opened_by[note] = how
         self._settle(note)
         if (other := lord and self._unbind(lord)) in self.actors:      # felled or talked round, the tie has snapped
             other.wind, other.commit, other.open = None, 0, max(other.open, SNAP)
@@ -2042,18 +2072,23 @@ class Relit(Game):
             if a in self.actors:                   # what it was holding falls apart with it
                 self.kill(a, "scattered")
         kind, node = self.subject(note), self.m["graph"]["nodes"].get(note, {})
-        self._mend(MEND)
-        copies = (2 if note in self.hearts or getattr(lord, "burden", "") else 1) + chain       # and twice what is in it for one that was too much for you
-        got, why = self.last_boon or "sword" if kind == "bench" else kind, self._why(note, lord, kind, copies, chain)
-        self._grant(got, copies)
+        got = why = ""
+        if not how:
+            self._mend(MEND)
+        if not how and (copies := self._full(note, lord)):
+            got, why = self.last_boon or "sword" if kind == "bench" else kind, self._why(note, lord, kind, copies, chain)
+            self._grant(got, copies)
+            self.taken[note] += copies
+        else:
+            copies = 0
         self.relit += 1
         for name, (_, need, line) in ARTS.items():
             if need == self.relit:
                 self.sparks = self.most()
                 self.fx.append(dict(t="learn", what=name, line=line))
         self.log(f"{node.get('title', note).strip('_ ')} is lit.")
-        self.fx.append(dict(t="relit", note=note, at=list(at), what=kind, got=got, name=BOONS[got][0],
-                            line=boon_line(got, self.boons[got]), copies=self.boons[got], heart=note in self.hearts, chain=chain, n=copies, why=why))
+        self.fx.append(dict(t="relit", note=note, at=list(at), what=kind, got=got, name=BOONS[got][0] if got else "", how=how,
+                            line=boon_line(got, self.boons[got]) if got else WAYS[how] or "You had its power already", copies=self.boons[got] if got else 0, heart=note in self.hearts, chain=chain, n=copies, why=why))
         for rid, (have, need) in self.lamps().items():
             if have == need and rid not in getattr(self, "opened", set()):
                 self.opened = getattr(self, "opened", set()) | {rid}
@@ -2303,6 +2338,9 @@ class Relit(Game):
             for note, a in list(self.holders.items()):
                 if a.allegiance != "monster" or a not in self.actors:
                     self._relight(note, (a.x, a.y))
+            for a in [a for a in self.actors if getattr(a, "bears", None) and a.allegiance == "companion"]:
+                self._hand(a.bears, (a.x, a.y), 9, a)
+                a.bears = None
         else:
             for a in [a for a in self.actors if a.is_boss and a.allegiance != "monster"]:
                 self._unseat(a)
