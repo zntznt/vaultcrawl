@@ -230,8 +230,8 @@ def test_a_mark_of_its_own_caught_in_a_paper_cup_is_food_too(one):
     c = next(c for c in toy("brews").tiles(g, "cup") if max(abs(c[0] - a.x), abs(c[1] - a.y)) <= NEAR and c != (a.x, a.y))
     add(g.marks, c, ICE, 5, 3)
     toy("brews").do(g, ["cup", *c])
-    assert g.loads[c] == ICE
-    for _ in range(2):
+    assert not g.marks                         # and next turn it is a crystal
+    for _ in range(3):
         g.wait()
     assert {e for e, _ in a.belly} == {WATER, CHARGE, ICE} and g.takes(a, 1) >= a.hp
 
