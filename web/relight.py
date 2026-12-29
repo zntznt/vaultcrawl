@@ -1298,7 +1298,7 @@ class Relit(Game):
                 self.sown.append(("desk", lambda marks: [pile(marks, c, m) for c, m in self.looped.items()]))
         me, landed, slipped, loads = (p.x, p.y), False, False, self.loads        # what falls now is not set off by what felled it
         # what stands guard first: when the one they guard falls, they are gone. Each where it stood: one that falls may move another
-        for c, a in sorted((((a.x, a.y), a) for a in self.actors if (a.x, a.y) in gone and a.allegiance != "npc"), key=lambda o: not getattr(o[1], "small", False)):
+        for c, a in sorted((((a.x, a.y), a) for a in self.actors if (a.x, a.y) in gone), key=lambda o: not getattr(o[1], "small", False)):
             n, has, link, _ = gone[c]
             if not n or a not in self.actors:
                 continue
@@ -1458,6 +1458,12 @@ class Relit(Game):
                     now.update(was)
 
     def _act(self, a):
+        if a.allegiance in ("npc", "wild") and (a.x, a.y) in self.marks:      # whoever has no part in it gets off a mark if there is a way
+            to = next((c for i, j in CLOCK for c in [(a.x + i, a.y + j)] if self.level.walkable(*c) and c not in self.marks and self.actor_at(*c) is None
+                       and c != (self.player.x, self.player.y) and c not in self.steps and c not in self._gates), None)
+            if to:
+                a.x, a.y = to
+                return None
         if a.allegiance != "monster":
             return None if any(t.leads(self, a) for t in TOYS) or a.allegiance == "companion" and self._keep_up(a) else super()._act_once(a)
         if not hasattr(a, "awake"):                # a hunter the engine sent: here, every foe holds a room

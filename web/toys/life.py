@@ -6,8 +6,10 @@ other, whether you are looking or not. One or two people in each world want some
 they settle: a place to rest that was not there before, and a face you will meet again in the hall. Now and then the weather of
 the country itself happens, told of three turns ahead.
 
-None of them is an actor: nothing here can be struck, block a way or be hurt. They keep off the marks, off thresholds and
-out of rooms that are still held, and while a fight is on they are not there. Every one is a dict in `at(g)["folk"]`:
+None of them is an actor: they cannot be struck or block a way. What goes off under them does hurt them. They see a mark like you
+do and run for clear ground, two steps a turn, the slow ones one. A small one that is caught is gone, and leaves what it carried; somebody
+who wants something takes one wound and falls at the second, and if that was your doing the house of this country holds it against you.
+They keep off thresholds and out of rooms that are still held. Every one is a dict in `at(g)["folk"]`:
 id, k (what it is), at, home, pose (how it is drawn), and whatever its kind needs.
 """
 from __future__ import annotations
@@ -32,6 +34,8 @@ CALLED = {"moth": "the moth", "silverfish": "the silverfish", "hare": "the hedge
 SOULS = ("diver", "cage", "post", "twins", "cook", "chart", "moon", "tailor", "scarf", "horn")
 WHO = {"diver": "the diver", "cage": "the woman with the cage", "post": "the postman", "twins": "the two in one coat", "cook": "the cook", "chart": "the man with the map",
        "moon": "the paper moon", "tailor": "the tailor", "scarf": "the girl with the scarf", "horn": "the horn player"}
+SLOW = ("snail", "hermit", "tent", "chair", "bearers", *SOULS)       # one step a turn when they run
+ALOFT = ("birds", "fin")               # over it or under it: nothing on the ground reaches them
 THRICE = 3                             # what somebody short of matter is short of
 SIGNS, LASTS = 3, 12                   # turns an hour is told of before it comes, and turns it stays
 SKY = {"archive": "paper", "garden": "bloom", "foundry": "ash", "marsh": "tide", "catacomb": "candles", "observatory": "stars", "spire": "frost", "wastes": "herd"}
@@ -1028,8 +1032,9 @@ class Life(Toy):
         s["was"], s["me"] = s["me"], me
         s["run"], s["still"] = (s["run"] + 1, 0) if moved else (0, s["still"] + 1)
         w = Turn(g, s)
-        if w.fight:                            # they are not there
+        if w.fight:                            # nothing of their own now: they look to their skins
             s["hid"] = 2
+            self.panic(w.begin())
             return
         if s["hid"]:
             s["hid"] -= 1
@@ -1062,6 +1067,66 @@ class Life(Toy):
         s["lone"] = 0 if seen else s["lone"] + 1
         if s["lone"] > 3:
             self.stray(w)
+
+    def panic(self, w):
+        """Whoever stands on a mark runs for the nearest clear ground, as far as it gets; who has one of them close by backs off."""
+        g, s, floor = w.g, w.s, w.s["floor"]
+        foes = [(a.x, a.y) for a in g.actors if getattr(a, "awake", False)]
+        for f in s["folk"]:
+            f["was"] = at = f["at"]
+            if f["k"] in ALOFT or f["pose"] == "perch" or f.get("cold") or w.gap(at, w.me) > 16:
+                continue
+            steps, near = 1 if f["k"] in SLOW or f.get("hurt") else 2, min((w.gap(at, c) for c in foes), default=9)
+            if at not in g.marks and near > 2:
+                continue
+            far, q = {at: 0}, deque([at])      # over marked ground if it has to
+            while q:
+                x, y = q.popleft()
+                for c in ((x + i, y + j) for i, j in ROUND) if far[x, y] < 6 else ():
+                    if c not in far and c in floor and c not in w.s["dark"] and g.level.walkable(*c) and c not in w.full:
+                        far[c] = far[x, y] + 1
+                        q.append(c)
+            away = lambda c: -min(2, min((w.gap(c, o) for o in foes), default=9))
+            goal = min((c for c in far if c not in g.marks), key=lambda c: (far[c] if at in g.marks else 0, away(c), far[c], c), default=at)
+            for _ in range(steps):             # back along the way from there to here
+                here = f["at"]
+                if here == goal:
+                    break
+                back = {goal: 0}
+                q = deque([goal])
+                while q and here not in back:
+                    x, y = q.popleft()
+                    for c in ((x + i, y + j) for i, j in ROUND):
+                        if c in far and c not in back:
+                            back[c] = back[x, y] + 1
+                            q.append(c)
+                w.put(f, min((c for i, j in ROUND for c in [(here[0] + i, here[1] + j)] if c in back), key=lambda c: (back[c], c), default=here))
+
+    def blown(self, g, gone):
+        """What goes off under them."""
+        from web.toys import TOYS
+        s = self.ready(g)
+        for f in list(s["folk"]) if s else ():
+            c = f["at"]
+            if f["k"] in ALOFT or f["pose"] == "perch" or not gone.get(c, (0,))[0]:
+                continue
+            who, by = CALLED.get(f["k"]) or WHO.get(f["k"], "somebody"), g.went.get(c)
+            soul, yours = f["k"] in WHO, by is None or by.allegiance == "companion"
+            f.pop("cold", None)
+            who, be = who[0].upper() + who[1:], "are" if f["k"] in ("bearers", "twins") else "is"
+            if soul and not f.get("hurt"):
+                f["hurt"] = 1
+                say = f"{who} {be} hurt."
+            else:
+                s["folk"].remove(f)
+                say = f"{who} {be} gone."
+                if f.get("e") is not None and c not in g.loads:      # what it carried stays, and is as good as any other
+                    g.system("structures").crystals[c] = 0
+                    g.level.__dict__.setdefault("bodies", {})[c] = f["e"]
+                if soul and yours and (house := g.lands.get(g.land, {}).get("factionId")):
+                    next(t for t in TOYS if t.name == "hunters")._sway(g, house, 1)
+                    say = f"{who} {be} gone, and that was you. The house here holds it against you."
+            g.fx.append(dict(t="life", k=f["k"], id=f["id"], what="hurt" if f.get("hurt") and f in s["folk"] else "caught", at=[*c], **(dict(say=say) if c in g._eyes or "that was you" in say else {})))
 
     def stray(self, w):
         """Nobody has been about for a while. Somebody comes by."""
@@ -1255,8 +1320,6 @@ class Life(Toy):
         if not s:
             return None
         cast = sorted({f["k"] for f in s["folk"]} | ({"camel"} if g.country() == "wastes" else set()) | ({"bearers"} if g.country() == "catacomb" else set()) | ({who for who, _ in getattr(g, "life_met", ())} if g.land == HALL else set()))
-        if s["hid"] or g.marks:
-            return dict(cast=cast, hid=1, folk=[], drops=[], camps=[[*c["at"], c["who"]] for c in s["camps"] if c["at"] in known], sky="", on="", left=0, rings=[], prints=[], knows=[], word=s.get("word", ""))
         folk = []
         for f in s["folk"]:
             if f["at"] not in known:
@@ -1265,14 +1328,14 @@ class Life(Toy):
             more = dict(e=ELEMENTS[f["e"]]) if f.get("e") is not None else {}
             if want and f["pose"] != "glad":
                 more["want"] = [want[0], ELEMENTS[want[1]] if want[0] == "crystal" else g.ways.get(tuple(want[1])) if want[0] == "walk" else want[1]]
-            for k in ("tail", "to", "load", "ask", "cold", "with"):
+            for k in ("tail", "to", "load", "ask", "cold", "with", "hurt"):
                 if f.get(k):
                     more[k] = f[k]
             if f["k"] == "mitten":
                 more["side"] = f["id"] % 2
             folk.append([f["id"], f["k"], *f["at"], f["pose"], more])
         left = s["due"] - s["n"] if not s["on"] else s["due"] + LASTS - s["n"]
-        return dict(cast=cast, hid=0, folk=folk, drops=[[*d["at"], d["k"], d["left"], d["id"]] for d in s["drops"] if d["at"] in known], camps=[[*c["at"], c["who"]] for c in s["camps"] if c["at"] in known],
+        return dict(cast=cast, hid=int(bool(s["hid"] or g.marks)), folk=folk, drops=[[*d["at"], d["k"], d["left"], d["id"]] for d in s["drops"] if d["at"] in known], camps=[[*c["at"], c["who"]] for c in s["camps"] if c["at"] in known],
                     sky=s["sky"], on=s["on"], left=left, rings=[[*c] for c in s["rings"] if s["sky"] == "stars" and c in known], prints=[p for p in s["prints"] if s["on"] == "ash"], knows=sorted(getattr(g, "life_known", ())), word=s.get("word", ""))
 
 

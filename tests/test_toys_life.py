@@ -60,7 +60,7 @@ def offers(g):
 
 
 def test_everybody_keeps_out_of_the_way(start, monkeypatch):
-    """Over a few worlds: only on free ground, never on marks or thresholds, gone in a fight, never a scratch from them, and every offer spends the turn."""
+    """Over a few worlds: only on free ground, never on marks or thresholds, no offers in a fight, never a scratch from them, and every offer spends the turn."""
     rng, held = random.Random(5), 0
 
     def harmless(name):
@@ -93,7 +93,7 @@ def test_everybody_keeps_out_of_the_way(start, monkeypatch):
                 for f in toy["folk"]:
                     assert f["pose"] == "perch" or f["at"] in toy["floor"] and f["at"] not in g._gates and f["at"] not in g.steps, f
             shown = LIFE.show(g, set(toy["floor"]))
-            assert not g.marks or shown["hid"] and not shown["folk"]
+            assert not g.marks or shown["hid"] and not LIFE.can(g)
     assert held > 5
 
 
@@ -241,3 +241,71 @@ print(json.dumps(out))
     world = str(shutil.copy(ROOT / "examples" / "world_mega.json", tmp_path))
     said = [subprocess.run([sys.executable, "-c", run, world], cwd=ROOT, env={**os.environ, "HOME": str(tmp_path), "PYTHONHASHSEED": n}, capture_output=True, text=True, check=True).stdout for n in ("1", "77")]
     assert said[0] == said[1] and '"folk"' in said[0]
+
+
+def open_ground(g):
+    """A tile with clear floor all round it, in sight and out of everybody's way."""
+    floor = LIFE.at(g)["floor"] - {c for n in g.holders for c in g._room(n)}
+    return next(c for c in sorted(floor) if all((c[0] + i, c[1] + j) in floor and g.actor_at(c[0] + i, c[1] + j) is None for i in range(-3, 4) for j in range(-3, 4)))
+
+
+@pytest.mark.parametrize("k,steps", [("rat", 2), ("snail", 1)])
+def test_they_run_from_a_mark_as_far_as_their_legs_go(start, k, steps):
+    g = start(name="world").game
+    c = open_ground(g)
+    g.actors[:] = []
+    f = alone(g, k)
+    f["at"] = f["home"] = c
+    g.player.x, g.player.y = c[0] + 3, c[1]
+    for i in (-1, 0, 1):
+        for j in (-1, 0, 1):
+            add(g.marks, (c[0] + i, c[1] + j), 0, 5, 3)
+    LIFE.turn(g)
+    assert max(abs(f["at"][0] - c[0]), abs(f["at"][1] - c[1])) == steps and (f["at"] in g.marks) == (steps == 1)
+    LIFE.turn(g)
+    assert f["at"] not in g.marks and LIFE.show(g, LIFE.at(g)["floor"])["folk"]
+
+
+def test_what_goes_off_under_them_hurts_them_and_what_they_carried_stays(start):
+    g = start(name="world").game
+    c = open_ground(g)
+    g.actors[:] = []
+    f = alone(g, "rat", e=2)
+    f["at"] = c
+    g._eyes, g.went, g.fx = {c}, {}, []
+    LIFE.blown(g, {c: (0, 1, 0, False)})
+    assert LIFE.at(g)["folk"] == [f]               # a mark with no harm in it
+    LIFE.blown(g, {c: (5, 1, 0, False)})
+    assert not LIFE.at(g)["folk"] and g.loads[c] == 2 and g.fx[-1]["what"] == "caught"
+
+
+@pytest.mark.parametrize("yours", [True, False])
+def test_somebody_falls_at_the_second_wound_and_the_house_remembers_whose_it_was(start, yours):
+    g = start(name="world").game
+    c, house = open_ground(g), g.lands[g.land]["factionId"]
+    by = next(a for a in g.actors if a.allegiance == "monster")
+    f = alone(g, "cook", want=["matter", 3])
+    f["at"], g.went = c, {} if yours else {c: by}
+    was = g.__dict__.get("hunt", {}).get("hurts", {}).get(house, 0)
+    LIFE.blown(g, {c: (5, 1, 0, False)})
+    assert LIFE.at(g)["folk"] == [f] and f["hurt"]
+    LIFE.blown(g, {c: (5, 1, 0, False)})
+    assert not LIFE.at(g)["folk"] and g.__dict__.get("hunt", {}).get("hurts", {}).get(house, 0) == was + yours
+
+
+def test_the_keeper_of_a_world_feels_it_too_and_gets_off_a_mark(start):
+    g = start(name="world").game
+    a = next(a for a in g.actors if a.allegiance == "npc")
+    c, hp = open_ground(g), a.hp
+    g.actors[:] = [a]
+    g.holders.clear()
+    a.x, a.y = c
+    g.player.x, g.player.y = c[0] + 3, c[1]
+    add(g.marks, c, 0, 5, 1)
+    g.shown = g.ahead()
+    g.wait()
+    assert a.hp == hp - 5
+    a.x, a.y = c
+    add(g.marks, c, 0, 5, 3)
+    g.wait()
+    assert (a.x, a.y) != c and (a.x, a.y) not in g.marks
