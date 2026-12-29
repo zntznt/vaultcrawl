@@ -14,7 +14,7 @@ from runtime.entities import Actor
 from web.figures import CLOCK, ORTH, REACH, SMALL
 from web.puzzles import Puzzle
 
-KEY = "puzzle:steps"
+KEY, WAY = "puzzle:steps", {}                          # WAY: which way each blow sends it, by where it was aimed: asked once
 FIRST = {1: "wall", 2: "sweep", 3: "wall"}            # the blow before the line, which is always the last
 WANT = {1: (2, {"back"}, 0, 12), 2: (3, {"cut"}, 3, 18), 3: (3, {"cut", "back"}, 4, 20)}      # how many attacks it takes, what it cannot be done without, how many screens, the most turns
 SAYS = dict(wall="a wall across you", sweep="a ring about itself", lance="a line at you, if you stand on one of its eight")
@@ -30,12 +30,13 @@ def feet():
 class Mat:
     """The same arithmetic on bare squares, to work it out with: what the figure does on this ground, and whether you can bring it about."""
     def __init__(self, g, floor, first):
-        self.floor, self.first, self.way, self.had = set(floor), first, {}, {}
-        for i in range(-REACH, REACH + 1):
-            for j in range(-REACH, REACH + 1):
-                for shape in (first, "lance"):
-                    self.way[shape, (i, j)] = feet()._way(g, Actor(0, 0, "&", "", 1, 1, 0), shape, (i, j))
+        self.g, self.floor, self.first, self.had = g, set(floor), first, {}
         self.near = {c: [c, *(t for d in CLOCK if (t := add(c, d)) in self.floor and ((c[0] + d[0], c[1]) in self.floor or (c[0], c[1] + d[1]) in self.floor))] for c in self.floor}
+
+    def way(self, shape, f, goal) -> tuple:
+        if (k := (shape, goal[0] - f[0], goal[1] - f[1])) not in WAY:
+            WAY[k] = feet()._way(self.g, Actor(0, 0, "&", "", 1, 1, 0), shape, k[1:])
+        return WAY[k]
 
     def goes(self, f, foot, you=None) -> tuple:
         for _ in range(foot[1]):
@@ -56,8 +57,10 @@ class Mat:
             self.had[k] = {c for c in out if c in self.floor and c != f and (self.sees(f, c, f) or self.sees(you, c, f))} if you in out else set()
         return self.had[k]
 
-    def leads(self, f, no="") -> set:
+    def leads(self, f, no="") -> list:
         """Where one attack can end, whoever stands where. `no`: without being cut short, or without being thrown back."""
+        if (f, no) in self.had:
+            return self.had[f, no]
         out = set()
         for d in CLOCK:
             t = self.goes(f, (d, 2))
@@ -65,15 +68,17 @@ class Mat:
                 out.add(t)
         if self.first == "wall" and no != "back":
             out |= {self.goes(f, (d, 1)) for d in ORTH}
-        return out - {f}
+        self.had[f, no] = sorted(out - {f})
+        return self.had[f, no]
 
-    def depth(self, f, no="") -> dict:
-        """{square: the fewest attacks that bring it there}."""
+    def depth(self, f, no="", most=99) -> dict:
+        """{square: the fewest attacks that bring it there}, as far as `most` of them go."""
         far, edge = {f: 0}, [f]
         for c in edge:
-            for t in sorted(self.leads(c, no) - far.keys()):
-                far[t] = far[c] + 1
-                edge.append(t)
+            for t in self.leads(c, no) if far[c] < most else ():
+                if t not in far:
+                    far[t] = far[c] + 1
+                    edge.append(t)
         return far
 
     def after(self, s) -> list:
@@ -93,7 +98,7 @@ class Mat:
                 if y in self.blow(self.first, f, one) or two and y in self.blow("lance", f, two):
                     continue
                 goal, shape = (two, "lance") if two else (one, self.first)
-                t = self.goes(f, self.way[shape, (goal[0] - f[0], goal[1] - f[1])], y)
+                t = self.goes(f, self.way(shape, f, goal), y)
                 out.append((y, (t, y, "o", min(5, gap(t, y)))))
         return out
 
@@ -133,15 +138,15 @@ class Dance(Puzzle):
             floor = [c for c in mat if c != box and c not in walls]
             if not self.open(floor):
                 continue
-            m, start = Mat(g, floor, FIRST[hard]), rng.choice([c for c in inner if c not in walls])
-            if start == cord or gap(start, cord) < 2:
+            m, some = Mat(g, floor, FIRST[hard]), []
+            for start in (c for c in inner if c not in walls and gap(c, cord) > 1):
+                far, less = m.depth(start, "", attacks), [m.depth(start, k, attacks + (hard < 3)) for k in needs]
+                some += [(start, c) for c in inner if far.get(c) == attacks and not any(c in d for d in less)]
+            if not some:
                 continue
-            far, less = m.depth(start), {k: m.depth(start, k) for k in needs}
-            fit = [c for c in inner if far.get(c) == attacks and all(d.get(c, 99) > attacks + 1 for d in less.values())]
-            if not fit:
-                continue
+            start = rng.choice(some)[0]
             can = m.play((start, cord, "o", 0), most)
-            if fit := [c for c in fit if c in can]:
+            if fit := [c for s, c in some if s == start and c in can]:
                 stand = rng.choice(fit)
                 return dict(box=box, cord=cord, walls=sorted(walls), start=start, stand=stand, first=FIRST[hard], turns=can[stand][0], **self.fresh(start))
         return None
@@ -275,5 +280,5 @@ class Dance(Puzzle):
 
     def shows(self, g, o):
         w = self.step(g, o) if o["commit"] == 1 else None
-        return dict(at=[*o["at"]], stand=[*o["stand"]], start=[*o["start"]], walls=[[*c] for c in o["walls"]], score=[o["first"], "lance"], paper=[[*c] for c in sorted(o["paper"])], due=o["commit"], open=o["open"],
+        return dict(mat=[*o["tiles"][0], *o["tiles"][-1]], goal=[*o["goal"]] if o["goal"] else None, at=[*o["at"]], stand=[*o["stand"]], start=[*o["start"]], walls=[[*c] for c in o["walls"]], score=[o["first"], "lance"], paper=[[*c] for c in sorted(o["paper"])], due=o["commit"], open=o["open"],
                     torn=o["torn"], laid=o["blow"] if o["commit"] else "", foot=[[*w["to"]], [*w["at"]], w["stop"], [*w["way"]]] if w else None, stays=o["commit"] == 1 and not w)

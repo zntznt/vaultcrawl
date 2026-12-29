@@ -113,7 +113,7 @@ def test_a_creature_steps_the_same_way(laid):
             if m.blow(shape, f, you):
                 a.blow, a.goal, a.foot = shape, you, Feet._way(g, a, shape, you)
                 w = Feet._goes(g, a, a.foot, (-99, -99))
-                to = m.goes(f, m.way[shape, (you[0] - f[0], you[1] - f[1])])
+                to = m.goes(f, m.way(shape, f, you))
                 if to != (w or {"to": f})["to"]:
                     assert w["to"] not in o["tiles"]  # a creature is not kept on the mat
                 hits[shape] += 1
