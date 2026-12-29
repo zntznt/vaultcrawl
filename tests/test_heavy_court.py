@@ -101,6 +101,8 @@ def test_another_comes_in_at_the_door_while_any_is_left_unless_you_stand_there(c
     g._ping(next(o for o in a.court if o is not a.court[-1]), 9)
     keeper = a.court[-1]
     g.wait()
+    assert len(a.court) == MANY - 1                # a turn in which you could step into the door
+    g.wait()
     assert len(a.court) == MANY and a.court[-1] is not keeper
     for o in [o for o in a.court if gap(spot(o), mat) <= 1]:
         g._ping(o, 9)
@@ -117,14 +119,14 @@ def test_another_comes_in_at_the_door_while_any_is_left_unless_you_stand_there(c
 
 
 def test_a_careful_hand_alone_does_not_get_through(court):
-    """Beside it, strike, strike: with its own attacks going off all about."""
+    """Beside it, strike, strike. (With its own attacks going off all about: see look/mech/heavy_bench.py, for that is a matter of how often.)"""
     for kind in KINDS:
-        g, a = court(kind)
+        g, a = court(kind, still=True)
         for _ in range(12):
             if gap(spot(g.player), spot(a)) != 1:
                 beside_it(g, a)
             strike(g, a)
-        assert a in g.actors and a.hp > 0, kind
+        assert a.hp == a.max_hp, kind
 
 
 def test_you_can_always_leave_and_they_do_no_harm(court):

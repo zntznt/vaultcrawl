@@ -35,7 +35,8 @@ class Court(Burden):
 
     # ---------------------------------------------------------------- who is with it
     def fits(self, g, a, room):
-        return len(room) >= 12 and self._mat(g, room) is not None
+        """Its door has to be some way off: right beside it, whatever takes the others takes the one that keeps it as well."""
+        return bool(mat := self._mat(g, room)) and max(map(abs, g.off(mat, spot(a)))) > 4
 
     @staticmethod
     def _mat(g, room):
