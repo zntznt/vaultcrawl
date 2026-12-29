@@ -296,7 +296,7 @@ class Cook(Person):
         return at not in g.marks and w.gap(at, pot) <= 2
 
     def caught(self, w, f, by, yours) -> bool:
-        if w.g.turn <= f.get("tipped", 0) and by is None:
+        if w.g.turn <= f.get("tipped", -1) and by is None:
             w.did(f, "singed", cry="ow")       # his own soup never did him any harm
             return True
         if f.get("hurt") and f.get("in") and f.get("pot"):
