@@ -1158,6 +1158,11 @@ class Life(Toy):
         """What goes off under them."""
         from web.toys import TOYS
         s = self.ready(g)
+        for ends in getattr(g.level, "sewn", ()) if s else ():        # a seam goes with what went off along it, and whoever sewed it may see that
+            if hit := next((c for c in ends if gone.get(c, (0,))[0] and c in g.went), next((c for c in ends if gone.get(c, (0,))[0]), None)):
+                g.level.sewn, by = tuple(e for e in g.level.sewn if e != ends), g.went.get(hit)
+                if [*ends] != (g.level.__dict__.get("toys", {}).get("brews", {}).get("stitch") or [])[:2]:      # your own stitch is nobody's work but yours
+                    Turn(g, s).news("torn", "you" if by is None or by.allegiance == "companion" else getattr(by, "faction", None), "tailor", hit)
         for f in list(s["folk"]) if s else ():
             c = f["at"]
             if f["k"] in ALOFT or f["pose"] == "perch" or not gone.get(c, (0,))[0]:
@@ -1404,6 +1409,7 @@ class Life(Toy):
             folk.append([f["id"], f["k"], *f["at"], f["pose"], more])
         left = s["due"] - s["n"] if not s["on"] else s["due"] + LASTS - s["n"]
         return dict(cast=cast, hid=int(bool(s["hid"] or g.marks)), folk=folk, drops=[[*d["at"], d["k"], d["left"], d["id"]] for d in s["drops"] if d["at"] in known], camps=[[*c["at"], c["who"]] for c in s["camps"] if c["at"] in known],
+                    seams=[[*a, *b] for a, b in getattr(g.level, "sewn", ()) if a in known or b in known],
                     sky=s["sky"], on=s["on"], left=left, rings=[[*c] for c in s["rings"] if s["sky"] == "stars" and c in known], prints=[p for p in s["prints"] if s["on"] == "ash"], knows=sorted(getattr(g, "life_known", ())), word=s.get("word", ""))
 
 
