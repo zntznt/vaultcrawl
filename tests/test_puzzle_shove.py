@@ -163,3 +163,16 @@ def test_what_lies_there_comes_back_into_the_count(laid):
 
 def test_it_is_a_toy_like_the_others():
     assert any(t is P for t in TOYS) and PUZZLES["shove"].word
+
+
+def test_nobody_takes_one_from_under_your_hands(play, monkeypatch):  # noqa: F811
+    """Everybody is about. While you stand there all of it stays, and once you are gone it is theirs like anything else."""
+    monkeypatch.setenv("PUZZLE", "shove")
+    g, o = ground(play, "shove")
+    floor = g.level.toys["life"]["floor"]
+    g.player.x, g.player.y = o["cord"]
+    g.wait(False)
+    assert not floor & {*o["lie"]} and floor & {*o["tiles"]}
+    g.player.x, g.player.y = min(floor - {*o["tiles"]})
+    g.wait(False)
+    assert floor >= {*o["lie"]}

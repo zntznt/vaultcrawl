@@ -250,7 +250,7 @@ class Heave(Puzzle):
             used = {*lie, *(m[2] for m in path)}
             cord = min((c for c in cells if c not in used and c != box and (c[0] in (x - 1, x + w) or c[1] in (y - 1, y + h))), key=lambda c: (min(apart(c, d) for d in way_in), c))
             g._weather_suppressed.update(dict.fromkeys(cells, 1 << 30))
-            o = dict(box=box, cord=cord, start=[(*c, e) for c, e in sorted(lie.items())], n=len(lie), most=n, way=path)
+            o = dict(box=box, cord=cord, start=[(*c, e) for c, e in sorted(lie.items())], n=len(lie), most=n, way=path, kept=[])
             self._set(g, o)
             return o
         return None
@@ -311,6 +311,11 @@ class Heave(Puzzle):
             o["went"], o["since"] = fell + (o["went"] if g.turn - o["since"] <= PAUSE else 0), g.turn
         if lie != was:
             self._look(g, o)
+        # who lives here takes what lies about, but not from under your hands: while you are on this ground nobody of them steps onto one
+        floor = g.level.toys.get("life", {}).get("floor", set())
+        floor |= {*o["kept"]}
+        o["kept"] = [c for c in sorted(lie) if me in o["tiles"] and c in floor]
+        floor -= {*o["kept"]}
         return o["went"] == o["n"] and o["used"] <= o["most"]
 
     def moved(self, g, o):

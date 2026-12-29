@@ -32,5 +32,5 @@ MORE.puzzles.shove = {
     return [`A crystal of ${one[2]}: one of the ${(nth[o.n] || String(o.n)).toLowerCase()}`, (to.length ? `Going off, it reaches the one of ${to.join(" and the one of ")}.` : "Going off, it reaches none of the others from here.") + " Stand beside it to see how far it reaches."];
   },
 };
-MORE.help.push(() => ["", "All in one go", "Some crystals and a card with a lozenge for each. All of them have to go off in one run, each setting off the next, before the arrows on the card are spent: one for each shove or pull. A string on the floor runs from a crystal to whatever it would set off. What undoes another on the way, as water does fire, breaks a string."]);
+MORE.help.push(() => ["", "All in one go", "Some crystals and a card with a lozenge for each. All of them have to go off in one run, each setting off the next, before the arrows on the card are spent: one for each shove or pull. A string on the floor runs from a crystal to whatever it would set off. What undoes another on the way, as water does fire, breaks a string. While you are there nobody carries any of them off."]);
 }
