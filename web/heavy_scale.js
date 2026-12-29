@@ -9,13 +9,14 @@ MORE.sprites.push(make => { for (const [name, rows] of [["half", HALF], ["lies",
 const PALE = [1, .92, .74], HOT = [1.3, .6, .3], UP = 26;      // UP: as far in front as something almost a square further down
 const half = (x, y, z, side, n) => { const dip = n && !calm ? 2 * Math.sin(time * 7) : 0; spr("evhalf", x + 15 * side, y + UP, { m: 6, z: UP + z - dip, flip: side, c: n ? [1.4, 1.2, 1] : [1, 1, 1] }); if (n) tagline(`-${n}`, x + 15 * side, y + UP + 1, UP + z + 17 - dip, HOT); };
 MORE.heavy.scale = {
-  draw(o, x, y, light) {
+  draw(o, x, y, ...rest) {                       // toys_heavy.js spreads `at`, which has a height in it as well: the light is what comes last
+    const light = rest.at(-1);
     if (o.asleep || !o.more) return;
     half(x, y, 22, -1, o.more.due);
     for (const [cx, cy, n] of o.more.near) half(...px2([cx, cy]), 2, 1, n);      // what each of them will have lost when this turn ends
     if (o.more.due) light(x, y, 18, 60, HOT, .35);
   },
-  door(o, x, y, light) { spr("evlies", x, y + 2, { m: 5 }); light(x, y, 10, 34, PALE, .25); },
+  door(o, x, y, light) { spr("evlies", x - 13, y + 4, { m: 5, c: [1.25, 1.2, 1.1] }); light(x - 13, y, 10, 34, PALE, .3); }      // to one side: you stand in front of the middle,
 };
 // what they lost runs over to it, and it loses the same
 MORE.acts.even = f => { const [x, y] = px2(f.at), [X, Y] = px2(f.to), dx = nigh(X - x, LX), dy = nigh(Y - y, LY); cry(`-${f.n}`, x + 15, y, HOT, 30);
