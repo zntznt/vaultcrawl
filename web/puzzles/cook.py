@@ -208,6 +208,8 @@ class Pot(Puzzle):
         if not inn and f.get("host"):
             now += ", and the cook waits for you to put the first thing in"
         now += f", and it is done in {f['t']} turn{'s' * (f['t'] != 1)}." if stage == "cook" else "."
+        if inn and not stage and f.get("e") is None and f.get("has") is None and mind(g, "cook")["you"] > 0 and all(max(abs(c[0] - g.player.x), abs(c[1] - g.player.y)) <= 2 for c in g.loads if c in o["tiles"]):
+            now += " All that is left lies within two steps of you, and that he leaves to you."
         return want + (f" The last one was {self.soup(*o['last'])}." if o["last"] else "") + ("" if stage == "serve" else now)
 
     def shows(self, g, o):

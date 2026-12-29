@@ -152,6 +152,23 @@ def test_what_it_wants_is_in_sight_from_all_of_its_ground(laid):
     assert all(abs(c[1] - o["box"][1]) <= 3 for c in o["tiles"]) and o["cord"] != o["box"]
 
 
+def test_what_you_stand_beside_he_leaves_to_you_and_says_so(laid):
+    g, o, f = laid
+    LIFE.at(g)["folk"][:] = [f]
+    g.player.x, g.player.y = o["pot"]
+    f["in"], mind(g, "cook")["you"] = [o["stock"][0][1]], 1
+    said = []
+    for _ in range(9):
+        g.fx = []
+        turn(g)
+        said += [e.get("cry") for e in g.fx or ()]
+    assert "yours?" in said and "he leaves to you" in POT.says(g, o) and len(f["in"]) == 1
+    g.player.x, g.player.y = max(o["tiles"], key=lambda c: abs(c[0] - o["pot"][0]) + abs(c[1] - o["pot"][1]))
+    for _ in range(12):
+        turn(g)
+    assert len(f["in"]) > 1
+
+
 def test_it_never_asks_for_what_he_wants_for_himself():
     for e in range(6):
         for hard in (1, 2, 3):
