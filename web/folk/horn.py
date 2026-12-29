@@ -134,7 +134,7 @@ class Horn(Person):
         return call == GO
 
     def place(self, w, f):
-        """Where most would hear him. A keeper asleep behind its door is the best there is: it turned over last time."""
+        """Where most would hear him. Best of all by a door that a keeper sleeps behind, as far in as he can wake it."""
         g, been = w.g, [tuple(b) for b in f.get("been", [])]
         who = [(o["at"], -8 if o["k"] == "twins" else 1) for o in w.folk if o is not f and o["k"] not in ("fin", "camel")]
         who = [(c, n) for c, n in who if w.gap(c, f["at"]) <= 22]

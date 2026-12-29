@@ -13,10 +13,10 @@ MORE.folk.horn = (d, x, y, light, o) => {
   const moves = o.k < 1, X = x + (d.want ? 9 : 0), bx = X + 10 * o.face, z = 57 + (moves && !calm ? Math.sin(o.k * 3.1416) * 4 : 0), t = time - o.at, blows = o.act === "call" && t >= 0 && t < .9;
   if (d.e) { spr("o_hand" + d.e, bx, y + 1.4, { z: z - 4 }); light(bx, y + 4, 60, 60, EL[d.e], .6); }
   if (d.hush === 2) return; if (d.hush) { spr({ w: 24, h: 3 }, bx, y + 1.5, { m: 3, z: z - 1, c: [.5, .3, .26] }); spr({ w: 18, h: 3 }, bx, y + 1.6, { m: 3, z: z + 2, c: [.62, .38, .32] }); return; }      // something is stuffed in it
-  if (!blows) { spr("hncall" + d.call, bx, y + 1.5, { m: 6, z: z + (d.e ? 13 : 3) + (calm ? 0 : Math.sin(time * 2 + o.seed * 9) * 1.5) }); return; }
+  if (!blows) { spr("hncall" + d.call, bx, y + 1.5, { m: 6, z: z + (d.e ? 11 : 0) + (calm ? 0 : Math.sin(time * 2 + o.seed * 9) * 1.5) }); return; }
   const c = COL[d.last], far = d.r * 2 * T, u = clamp(t / .9), k = d.last === 0 ? 1 - u : u;
   if (o.blew !== o.at) { o.blew = o.at; if (!calm) for (let i = 0; i < 3; i++) later(i * .1, () => d.last === 0 ? hoop(x, y + 4, far - i * 34, 14, .7, c, { n: 110 }) : hoop(x, y + 4, 10, far - i * 34, .7, c, { n: 110 })); light(bx, y + 4, 56, 120, c, .8); }
   // eight slips go out over the floor, or come in over it
-  for (let i = 0; i < 8; i++) { const a = i * .7854 + .4, r = calm ? far * .5 : 16 + k * (far - 16); spr("hncall" + d.last, x + Math.cos(a) * r, y + 5 + Math.sin(a) * r, { m: 6, z: 5, w: 15, h: 14, k: Math.min(1, 2.4 - u * 2.4), flip: Math.cos(a) < 0 ? -1 : 1 }); }
+  for (let i = 0; i < 8; i++) { const a = i * .7854 + .4, r = calm ? far * .5 : 16 + k * (far - 16); spr("hncall" + d.last, x + Math.cos(a) * r, y + 5 + Math.sin(a) * r, { m: 6, z: 5, w: 18 * (1 - u * .5), h: 16 * (1 - u * .5), flip: Math.cos(a) < 0 ? -1 : 1 }); }
 };
 }
