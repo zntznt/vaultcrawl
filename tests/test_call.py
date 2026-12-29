@@ -135,8 +135,7 @@ def test_the_card_knows_what_you_have_seen_and_no_more(play):  # noqa: F811
         props = [dict(x=10, y=30, note=b.source, gives=gives, dim=True)] if stands else []
         code = f"const T = 16, idx = () => 0, known = [{seen}], props = {json.dumps(props)}; {line} console.log(JSON.stringify(holds({json.dumps(card)})))"
         return json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
-    name = card["calls"]
-    assert says("bench", 1)[0] == f"{name} holds Prototype: it copies the last power you took"
-    assert says("railway", 1)[0] == f"{name} holds Momentum" and "road of fire" in says("railway", 1)[2]
+    assert says("bench", 1)[0] == "Prototype, it copies the last power you took"
+    assert says("railway", 1)[0] == "Momentum" and "road of fire" in says("railway", 1)[2]
     for hidden in (says("bench", 0), says("railway", 0), says("bench", 1, stands=False)):
-        assert hidden == [f"You have not seen what {name} holds"]
+        assert hidden == ["not seen yet"]
