@@ -139,3 +139,15 @@ def test_the_card_knows_what_you_have_seen_and_no_more(play):  # noqa: F811
     assert says("railway", 1)[0] == "Momentum" and "road of fire" in says("railway", 1)[2]
     for hidden in (says("bench", 0), says("railway", 0), says("bench", 1, stands=False)):
         assert hidden == ["not seen yet"]
+
+
+def test_two_of_one_single_colour_tied_do_not_break_the_page(play):  # noqa: F811
+    """Neither has a second element to lend, and the page must be told so and not be left without an answer."""
+    s = play()
+    g = s.game
+    a, b = called(g)
+    assert until(g, "answer") and a.bound is b
+    s.state()
+    for o in (a, b):
+        o.kinds, o.score = [2], [(o.score[0][0], 2)]
+    assert g.lent(a, 2) is None and s.actor(a)["lent"] == ""

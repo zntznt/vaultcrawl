@@ -499,6 +499,7 @@ def near_death(three):
     house = next(r["factionId"] for r in g.m["regions"] if T.land(g, r["factionId"]) and T.at_odds(g, r["factionId"], T.house(a)))
     g.hunt["hurts"][house] = -STAND
     a.open = a.sore = 99
+    a.__dict__.pop("_tag", None)              # one that came after the page's list was made has no name for it yet: it gets one
     assert T.helper(g, a) == house and any(s[0] == a._tag for s in told(g)["sends"])
     g.player.max_hp, g.player.hp = 100, 50
     add(g.marks, spot(g.player), FIRE, 5, 1)

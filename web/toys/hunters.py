@@ -596,6 +596,7 @@ class Hunters(Toy):
         return ". ".join(lines[w] for w in a.learned)
 
     def show(self, g, known):
+        from web.relight import tag           # it is what loads this file
         s, home = self.mind(g), g.lands.get(g.land, {}).get("factionId")
         houses = [dict(name=self.title(g, f), hurts=max(0, min(s["hurts"][f], self.need(g, f))), stands=s["hurts"][f] <= -STAND, need=self.need(g, f), owes=f in s["owes"], here=f == home)
                   for f in sorted({*(f for f, n in s["hurts"].items() if n), *s["owes"], *([home] if home and self._open(g) else [])}, key=lambda f: (f != home, f))]
@@ -606,10 +607,10 @@ class Hunters(Toy):
         # of whom, are they at odds with this house, do they stand with you, for whom it goes in place of you, and who steps in if it hurts you where you stand
         out = dict(houses=houses, strangers=[[a._tag, self.title(g, self.house(a)) if self.house(a) != home or self.spares(g, a) else "", self.at_odds(g, home, self.house(a)), self.spares(g, a), says(a, goes), says(a, helps)]
                                              for a in seen if hasattr(a, "_tag") and (home and self.house(a) != home or self.spares(g, a) or says(a, goes) or says(a, helps))],
-                   feuds=[[*spot(a), *spot(o)] for a, o in goes], hated=[a._tag for a in foes if getattr(a, "calling", 0) and self.at_odds(g, self.house(a), self.house(a.called))], ready=[a._tag for a in {id(o): o for _, o in helps}.values()], hunter=None)
+                   feuds=[[*spot(a), *spot(o)] for a, o in goes], hated=[tag(a) for a in foes if getattr(a, "calling", 0) and self.at_odds(g, self.house(a), self.house(a.called))], ready=[tag(a) for a in {id(o): o for _, o in helps}.values()], hunter=None)
         h = s.get("aid")
         out["aid"] = [*h["at"], max(1, h["left"]), self.title(g, h["house"]), h["who"] is not None] if h else None
-        out["sends"] = [[a._tag, self.title(g, f)] for a in foes if a.awake and not self.spares(g, a) and (f := self.helper(g, a))]
+        out["sends"] = [[tag(a), self.title(g, f)] for a in foes if a.awake and not self.spares(g, a) and (f := self.helper(g, a))]
         if h := s["out"]:
             a, at = h["who"], self.at(g)
             out["hunter"] = dict(house=self.title(g, h["house"]), kind=a.kind, here=h["here"], doors=DOORS - h["doors"], open=self._open(g), left=h["left"], door=list(at.get("door") or ()),
