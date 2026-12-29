@@ -73,11 +73,11 @@ class Stage(Relit):
     def attack(self, att, dfn):
         if dfn.is_player and self.dark_rules:      # wounds of yours report themselves
             return super().attack(att, dfn)
-        before = dfn.hp
+        before, most = dfn.hp, dfn.max_hp
         self.fx.append(dict(t="hit", a=tag(att), b=tag(dfn), at=[dfn.x, dfn.y], n=0))
         mark = self.fx[-1]
         super().attack(att, dfn)
-        mark["n"] = max(0, before - dfn.hp)
+        mark["n"] = max(0, before + max(0, dfn.max_hp - most) - dfn.hp)      # one that slept may have grown with the dark as it woke
 
     def emit(self, etype, **data):
         if etype == "forge_used":
@@ -304,7 +304,7 @@ class Session:
                     side=a.allegiance, boss=a.is_boss, q=a.quality, tier=a.tier, note=a.source,
                     foe=bool(self.game.hostile(self.game.player, a)), look=self.game.creature_stats(a),
                     asleep=a.allegiance == "monster" and not getattr(a, "awake", True),
-                    open=getattr(a, "open", 0), due=self.due.get(tag(a), 0), hits=a.atk, danger=getattr(a, "danger", 0), small=getattr(a, "small", False), dug=getattr(a, "dug", 0),
+                    open=getattr(a, "open", 0), firm=getattr(a, "open", 0) > 0 and not self.game.takes(a, self.game.player.atk, "blow"), due=self.due.get(tag(a), 0), hits=a.atk, danger=getattr(a, "danger", 0), small=getattr(a, "small", False), dug=getattr(a, "dug", 0),
                     wind=bool(getattr(a, "wind", None)), score=[[s, ELEMENTS[e]] for s, e in getattr(a, "score", ())],
                     lord=not a.is_boss and self.game.holders.get(a.source) is a, calling=getattr(a, "calling", 0),
                     calls=self.game._title(a.called.source) if getattr(a, "calling", 0) else "",

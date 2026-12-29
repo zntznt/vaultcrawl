@@ -52,6 +52,10 @@ class Burden:
     def over(self, g, a):
         """Its attack has gone off and it stands open."""
 
+    def tells(self, g, a, wounds) -> str:
+        """What to add to words that promise these wounds, [(who, how much)], because of this one. It must be true."""
+        return ""
+
     def gains(self, g, a) -> bool:
         """An attack of its is over and it has lost no more life than before. Is the player getting somewhere with it all the same?"""
         return False

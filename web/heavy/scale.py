@@ -87,6 +87,9 @@ class Scale(Burden):
         name = lambda o: "you" if o is g.player else o.name.split(" of ")[0]
         return f"As this turn stands, {' and '.join(f'{name(o)} {n}' for o, n in who)}: it loses {self.owes(g, a, who)}."
 
+    def tells(self, g, a, wounds) -> str:
+        return f", and {a.name.split(' of ')[0]} loses as much if that ends within {NEAR} squares of it" if (a.x, a.y) in g._eyes and any(o is not a and n and self.near(g, a, o) for o, n in wounds) else ""
+
     def shows(self, g, a) -> dict:
         who = self.coming(g, a)
         due = {id(o): n for o, n in who}

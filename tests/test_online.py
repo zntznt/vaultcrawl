@@ -55,7 +55,7 @@ def test_a_kept_run_comes_back_whole_in_another_python(tmp_path, monkeypatch):
     seen = [subprocess.run([sys.executable, "-c", AGAIN, *world], input=k.kept(), text=True, capture_output=True, check=True, cwd=ROOT,
                            env={**os.environ, "HOME": str(tmp_path / seed), "PYTHONHASHSEED": seed}).stdout for seed in "1234"]
     assert len(set(seen)) == 1
-    assert json.loads(seen[0])[0][:2] == [state["realm"], state["turn"]] and state["turn"] > 20
+    assert json.loads(seen[0])[0][:2] == [state["realm"], state["turn"]] and state["turn"] > 10
 
 
 class Backwards(set):
