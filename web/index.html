@@ -72,7 +72,8 @@
 
   /* the notebook, opened */
   #menu{z-index:2;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,90vw);max-height:80vh;overflow:auto;padding:12px 20px 14px 58px;border-image-slice:6;background:var(--wire) 0 0/36px 28px repeat-y local,var(--pageface,#dfcda0);background-clip:padding-box;scrollbar-color:#84705f #0000} #menu[hidden]{display:none}
-  body:has(#menu:not([hidden])) :is(#lesson,#foes,#goal,#kit,#log,#can,#hint,#tip,#place){opacity:0!important}
+  body:has(#menu:not([hidden],.look)) :is(#foes,#can,#tip),body:has(#menu:not([hidden])) :is(#lesson,#goal,#kit,#log,#hint,#place){opacity:0!important}
+  #menu.look{left:28px;top:28px;transform:none;width:340px;max-height:calc(100vh - 380px)} #menu.look h2{font-size:32px;line-height:36px} #menu.look::before{display:none!important} body:has(#menu.look:not([hidden])) .ui *{pointer-events:none!important}      /* the board stays in sight beside it */
   #menu h2{margin:0 0 10px;font-size:40px;line-height:44px;color:#5a2414} #menu h3{margin:14px 0 6px;font-size:30px;line-height:32px;color:#5a2414} #menu p{margin:0 0 6px;white-space:pre-wrap} #menu .mine{color:#643c29} #menu strong{color:#8a3a14}
   #menu>button{display:block;width:100%;margin:8px 0 0;text-align:left} #menu>button:hover,#menu>button:focus{background:#442821;outline:2px solid #dca03a} #menu>button::before{content:attr(data-n);display:inline-block;width:22px;color:#dca03a} #menu .quiet{color:#dcc99c} #menu p.quiet{color:#643c29}
   #menu.wide{width:min(1180px,96vw);max-height:96vh} #menu .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 40px} #menu .els p{margin:0;line-height:24px} #menu .near .keys{flex-basis:26px} #menu .row{display:flex;gap:12px;margin:0 0 6px;line-height:24px} #menu .keys{flex:0 0 116px;white-space:nowrap;text-align:right} #menu .keys kbd{margin:0 0 0 4px} #menu .els i{display:inline-block;width:18px;height:18px;margin:1px 10px 1px 2px;vertical-align:-4px;box-shadow:0 0 0 2px #1a1016} #menu .more{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
@@ -137,6 +138,7 @@
 <script src="toys_allies.js"></script>
 <script src="pull.js"></script>
 <script src="run.js"></script>
+<script src="lookback.js"></script>
 <script src="chase.js"></script>
 <script src="toys_beings.js"></script>
 <script src="toys_brews.js"></script>

@@ -24,6 +24,7 @@ from contextlib import contextmanager
 from runtime.entities import Actor
 from runtime.game import Game, _spend_matter
 from runtime.play import bfs_step
+from runtime.reactions import BURN_DAMAGE
 from runtime.systems import System
 from web.ground import disc, hall, lap, lay
 from web.figures import CLOCK, KNOTS, LEAPS, OWN, REACH, SMALL, WIDE
@@ -196,6 +197,8 @@ class Relit(Game):
         if chem is not None:                       # and what lies about after it, charged puddles and embers, takes no life of yours: only what was marked does
             def settle(g, go=chem.on_player_act):
                 hp = self.player.hp
+                if hp <= BURN_DAMAGE:              # nor by burning on: the engine would call it a death first
+                    self.player._burning = 0
                 go(g)
                 self.player.hp = max(hp, self.player.hp)
             chem.on_player_act = settle
@@ -1333,7 +1336,7 @@ class Relit(Game):
                 a._staggered = 1
         by = self.signed.get(me)
         if gone.get(me, (0,))[0]:
-            self._wound(by, gone[me][0], gone[me][2])
+            self._wound(by, gone[me][0], gone[me][2], how="own" if me in mine else "mark", what=gone[me][1])
         elif due and self.at in due and due[self.at][0] and me != self.at and not self.phased and not self.hauling:
             landed = slipped = True                # slipped, on foot
             self._slip(self.signed.get(self.at), before.get(self.at))
@@ -1837,7 +1840,7 @@ class Relit(Game):
         if att.is_player and dfn.allegiance == "monster":
             return self._blow(dfn)
         if dfn.is_player:
-            return self._wound(att, att.atk)
+            return self._wound(att, att.atk, how="blow")
         if att.allegiance == "monster":
             return self._ping(dfn, att.atk, att)
         return super().attack(att, dfn)
@@ -1925,7 +1928,8 @@ class Relit(Game):
             self.level.bodies[foe.x, foe.y] = getattr(foe, "score", ((0, FIRE),))[0][1]      # what is left of it is still loaded
         self.kill(foe, "melee", killer=self.player)
 
-    def _wound(self, att, n, link=0):
+    def _wound(self, att, n, link=0, how="", what=0):
+        """`how`: a blow, a mark, a blast of your own. `what`: the elements in it."""
         p = self.player
         if n and not (n := self.born(n)):
             return None
@@ -1933,7 +1937,7 @@ class Relit(Game):
             self.standins -= 1
             return self._pop("figure")
         n = max(1, n - self.boons["mech"])
-        self.fx.append(dict(t="hit", a=0, b=tag(p), at=[p.x, p.y], n=n, link=link))
+        self.fx.append(dict(t="hit", a=0, b=tag(p), at=[p.x, p.y], n=n, link=link, by=att.name if att is not None else "", how=how, what=what))
         if self.boons["mech"]:
             self._pop("mech")
         p.hp -= n
