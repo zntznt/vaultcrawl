@@ -1,10 +1,10 @@
 """The two scales. Each reads as the ground does: how many things lie on it, times how many different ones, and what undoes each other is nothing. Both are to read
-the same number, and to go on reading it. The two in one coat are at it as well, the way they are anywhere: what lies alone they carry to something it goes with that lies
+nine, and to go on reading it. The two in one coat are at it as well, the way they are anywhere: what lies alone they carry to something it goes with that lies
 alone too, and what has company, or you beside it, or is in your hand, they leave. You can pick a thing up but never set it down again; they can. So nothing gets to where it
 is wanted as long as everybody there has company: something good has to be taken apart first.
 
-It is made backwards: `known` plays every hand of a few crystals through, taking the two at their worst where they have a choice, and the number asked for is one that can be
-had for certain, and not by the first thing one tries. `holds` then plays that on the squares themselves.
+It is proved before it is laid: `known` plays every hand of six crystals through, never counting on the two where they have a choice, and only what can be done for certain,
+and not by the first two things one tries, is kept. `holds` then plays that on the squares themselves.
 """
 from __future__ import annotations
 
@@ -246,10 +246,10 @@ class Scales(Puzzle):
         if (a, b) == (n, n):
             out += " Something there does not lie still yet."
         if not f:
-            return out + " The two in one coat are not here any more."
+            return out + " It takes the two in one coat, and they are not here any more."
         if f["pose"] or g.__dict__.get("twins_lone"):
             return out + " The two in one coat have other things on their mind now."
-        return out + (" The two in one coat will have nothing to do with you just now." if mind(g, "twins")["you"] <= -2 else "")
+        return out + (" They belong to the two in one coat, who cannot leave them alone, but the two will have nothing to do with you just now." if mind(g, "twins")["you"] <= -2 else " They belong to the two in one coat, who cannot leave them alone.")
 
     def shows(self, g, o):
         now, loads = self.now(g, o), g.loads
