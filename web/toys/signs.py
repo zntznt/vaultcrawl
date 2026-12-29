@@ -28,7 +28,7 @@ SHED = {"echo": "a strip of skin, shed in one piece, with the mouth still open",
         "myriad": "two rows of tiny prints that never end", "golem": "four knuckles, pressed into the stone side by side", "gloom": "threads from here to there, as if to keep something in", "construct": "a strip of card in many folds",
         "revenant": "the tip of a horn, with a bud on it that has not opened", "sentinel": "a round scale with a ring in it, and a dot in the ring", "scribe": "three lines of writing, and a trail of slime under them",
         "chorus": "three prints that do not belong to one animal", "shade": "two long prints and two short ones, far apart", "warden": "one big claw and one very small one, both empty", "seraph": "a tail feather with an eye that is shut"}
-LEAD = {"ear": "You stand still and listen", "owl": "The owl has watched that room", "chart": "It is on his map", "birds": "The birds have been over it", "shown": "Something has shown you that room"}
+LEAD = {"ear": "You stand still and listen", "owl": "The owl has watched that room", "chart": "It is on his map", "birds": "The birds have been over it", "shown": "Something has shown you that room", "road": "A room it links to is lit"}
 
 
 def an(word) -> str:
