@@ -17,7 +17,6 @@ from web.puzzles import Puzzle
 KEY, WAY = "puzzle:steps", {}                          # WAY: which way each blow sends it, by where it was aimed: asked once
 FIRST = {1: "wall", 2: "sweep", 3: "wall"}            # the blow before the line, which is always the last
 WANT = {1: (2, {"back"}, 0, 12), 2: (3, {"cut"}, 3, 18), 3: (3, {"cut", "back"}, 4, 20)}      # how many attacks it takes, what it cannot be done without, how many screens, the most turns
-SAYS = dict(wall="a wall across you", sweep="a ring about itself", lance="a line at you, if you stand on one of its eight")
 gap = lambda a, b: max(abs(a[0] - b[0]), abs(a[1] - b[1]))
 add = lambda c, d, n=1: (c[0] + d[0] * n, c[1] + d[1] * n)
 
@@ -148,7 +147,7 @@ class Dance(Puzzle):
             can = m.play((start, cord, "o", 0), most)
             if fit := [c for s, c in some if s == start and c in can]:
                 stand = rng.choice(fit)
-                return dict(box=box, cord=cord, walls=sorted(walls), start=start, stand=stand, first=FIRST[hard], turns=can[stand][0], **self.fresh(start))
+                return dict(box=box, cord=cord, walls=sorted(walls), start=start, stand=stand, first=FIRST[hard], **self.fresh(start))
         return None
 
     @staticmethod
@@ -205,8 +204,8 @@ class Dance(Puzzle):
         o["paper"], o["foot"], was = {}, (), o["at"]
         g.fx.append(dict(t="puzzle", what="paper", at=list(was), tiles=[list(c) for c in sorted(paper)]))
         if me in paper:
+            g.log("Paper brushes you." + " The figure goes back to where it began." * (was != o["start"]))
             self.back(g, o)
-            g.log("Paper brushes you. The figure goes back to where it began.")
             return False
         if w and w["stop"]:                           # what it runs into feels it, as ever
             a = self.it(o)
