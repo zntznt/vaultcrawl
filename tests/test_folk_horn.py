@@ -67,6 +67,7 @@ def test_he_plays_on_in_a_fight_and_a_blast_is_an_answer(scene):  # noqa: F811
     g, w, (f,) = scene("horn")
     f.update(call=COME, breath=BREATH, n=0, blew=g.turn)
     add(g.marks, at(w, -1, 0), FIRE, 3, 5)
+    g.yours = set(g.marks)
     turn(g)
     assert f["at"] == at(w, 2, 0) and f["breath"] == BREATH - 1
     g.fx, g.went = [dict(t="boom", tiles=[[*at(w, -1, 0), 3, 1, 0, False]])], {}

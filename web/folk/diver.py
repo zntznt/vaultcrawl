@@ -114,6 +114,11 @@ class Diver(Person):
         return along
 
     # ---------------------------------------------------------------- a turn of peace
+    def moved(self, w, f):
+        """Another sea."""
+        for k in ("shore", "heap"):
+            f.pop(k, None)
+
     def live(self, w, f) -> bool:
         horn, cook = w.person("horn"), w.person("cook")
         f["t"] = max(0, f.get("t", 0) - 1)

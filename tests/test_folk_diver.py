@@ -33,7 +33,7 @@ def test_what_lies_far_from_his_shore_ends_up_on_it(scene):  # noqa: F811
 
 
 def test_when_the_ground_is_marked_he_takes_whoever_stands_beside_him(scene):  # noqa: F811
-    g, w, (f, cook, far) = scene(("diver", 3, 0), ("cook", 4, 0), ("post", -4, 0))
+    g, w, (f, cook, far) = scene(("diver", 3, 0), ("cook", 4, 0), ("post", -4, 0), only="diver")
     to, was = at_home(g, w, f, 12), far["at"]
     a = foe((f["at"][0], f["at"][1] + 1))
     g.actors.append(a)

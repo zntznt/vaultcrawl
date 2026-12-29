@@ -166,6 +166,7 @@ class Relit(Game):
         self.stepped = False
         self.heading, self.law, self.sown, self.damp, self.held, self.fumes = None, PLAIN, [], None, None, []
         self.marks, self.steam, self.signed, self.sparks, self.ground, self.went, self.behind = {}, {}, {}, 2, None, {}, []
+        self.yours, self.strays, self.lain, self.cause = set(), set(), {}, True       # which unsigned marks you brought about, which blasts nobody can blame on you
         self.last, self.looped, self.trail = {}, {}, deque(maxlen=6)
         grade = self.system("quality")             # grades go to sigils only: a foe's strength is where it lives
         if grade is not None:
@@ -587,7 +588,7 @@ class Relit(Game):
         for c, e in would["lit"]:
             self.fx.append(dict(t="burst", at=list(c), what=e))
             if e == ACID:
-                self.fumes.append([c, 2])
+                self.fumes.append([c, 2, self.cause])
 
     def _set_off(self, c):
         """Something struck this machine from outside: it goes off every way at once, a turn from now."""
@@ -1253,6 +1254,7 @@ class Relit(Game):
     def _arrive(self):
         if self.ground is not self.level:          # marks do not follow you down a stair
             self.ground, self.marks, self.steam, self.signed, self.last = self.level, {}, {}, {}, {}
+            self.yours, self.strays, self.lain = set(), set(), {}
             self.sown, self.loops, self.fumes = [], 0, []
             self.trail.clear()
             self._come_round()
@@ -1261,7 +1263,7 @@ class Relit(Game):
         """The ground moves on one turn, and whatever is due goes off."""
         self._arrive()
         self.steam = {c: n - 1 for c, n in self.steam.items() if n > 1}
-        self.went = {}
+        self.went, self.strays = {}, set()
         if not self.marks:                         # nothing is anybody's any more, or whoever laid the last of it would stand open for ever
             self.signed = {}
             if not getattr(self.level, "ice", None):
@@ -1283,6 +1285,13 @@ class Relit(Game):
             return
         self.last = {c: (before[c][0], 1, 99) for c in gone if c in before}
         self.went = {c: a for c, a in self.signed.items() if c in gone}      # whose they were
+        mine, q = set(), [c for c in gone if c in self.yours and c not in self.went]
+        while q:                                   # and what ran on from it over ground nobody had marked
+            c = q.pop()
+            if c not in mine:
+                mine.add(c)
+                q += [n for i, j in CLOCK for n in [(c[0] + i, c[1] + j)] if n in gone and n not in before]
+        self.strays, self.cause = set(gone) - mine - self.went.keys(), bool(mine) and not self.went
         for t in TOYS:
             t.blown(self, gone)
         self.steam.update({c: STEAM for c, g in gone.items() if g[3]})
@@ -1318,11 +1327,14 @@ class Relit(Game):
             self._slip(self.signed.get(self.at), before.get(self.at))
         for c, rig in self.rigs.items():           # a blast beside a machine sets it off, every way at once
             if not rig[1] and rig[0] in KIND and any(gone.get((c[0] + i, c[1] + j), (0,))[0] for i, j in ORTH):
+                self.cause = any((c[0] + i, c[1] + j) in mine for i, j in ORTH)
                 self._set_off(c)
         for c in loads:                            # and so do a body and a crystal
             if c in self.loads and any(gone.get(t, (0,))[0] for t in (c, *beside(c))):
+                self.cause = any(t in mine for t in (c, *beside(c)))
                 self._burst(c, ride=False)
         for fume in self.fumes:                    # acid is not done yet
+            self.cause = fume[2]
             self._sow("fumes", *((t, ACID, self.force()) for t in (fume[0], *beside(fume[0]))))
             fume[1] -= 1
         self.fumes = [f for f in self.fumes if f[1] > 0]
@@ -1369,7 +1381,8 @@ class Relit(Game):
     def _sow(self, kind, *seeds):
         """Marks of yours, to be laid once this turn's have gone off: so they are always seen first."""
         if seeds:
-            self.sown.append((kind, self._seeds(seeds)))
+            self.sown.append((kind, lay := self._seeds(seeds)))
+            lay.stray = kind in ("body", "rig", "fumes") and not self.cause      # what somebody else set off is not on you
 
     def _seeds(self, seeds):
         seeds, more = [*seeds], self._more()
@@ -1408,6 +1421,8 @@ class Relit(Game):
             if marks is not None:
                 new = [c for c in marks if marks[c] != self.marks.get(c)]
                 self.marks = marks
+                if not getattr(change, "stray", False):
+                    self.yours.update(new)
                 self._pop(kind)
                 self.fx.append(dict(t="lay", a=0, what=max(range(6), key=lambda e: marks[new[0]][0][e]),
                                     tiles=[[*c, 0] for c in new]))
@@ -2154,6 +2169,14 @@ class Relit(Game):
     def enemies_act(self):
         if not self.dark_rules:
             return super().enemies_act()
+        self.yours = {c for c in self.marks if c in self.yours or self.marks[c] != self.lain.get(c)} - self.signed.keys()      # what is new since the last turn ended is your doing
+        self.cause = False
+        try:
+            return self._others_act()
+        finally:
+            self.lain, self.cause = dict(self.marks), True
+
+    def _others_act(self):
         self._come_round()
         know, p, burn = self.system("knowledge"), self.player, self.system("reactions")
         for c in () if self.marks else burn.props.keys() & self._town_tiles:      # lit ground is safe: nothing lies on it for long

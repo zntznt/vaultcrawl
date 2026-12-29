@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from web.folk import PEOPLE
 from web.relight import LAND
 from web.serve import Session
 from web.toys import TOYS, life
@@ -18,7 +19,11 @@ def scene(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(next(t for t in TOYS if t.name == "hunters"), "turn", lambda g: None)
 
-    def go(*who, room=4):
+    def go(*who, room=4, only=None):
+        for k, p in PEOPLE.items() if only else ():      # only this one has a will of their own: the others are stood there
+            if k != only:
+                for what in ("live", "danger", "caught"):
+                    monkeypatch.setattr(p, what, lambda *a: False)
         g = Session(str(shutil.copy(ROOT / "examples" / "world.json", tmp_path)), None, "exploiter", False).game
         g._go(LAND + g.m["first"][0])
         s = LIFE.at(g)

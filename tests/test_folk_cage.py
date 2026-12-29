@@ -80,7 +80,7 @@ def test_she_saves_the_cook_who_thinks_better_of_her_but_not_the_postman(scene):
 
 
 def test_fire_goes_to_the_cook_and_not_on_the_heap(scene):  # noqa: F811
-    g, w, (f, cook) = scene(("cage", -2, 0), ("cook", 3, 0))
+    g, w, (f, cook) = scene(("cage", -2, 0), ("cook", 3, 0), only="cage")
     shut_in(f, "crystal", FIRE)
     for _ in range(12):
         if f.get("in"):

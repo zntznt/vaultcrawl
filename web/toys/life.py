@@ -35,6 +35,7 @@ CALLED = {"moth": "the moth", "silverfish": "the silverfish", "hare": "the hedge
 SOULS = ("diver", "cage", "post", "twins", "cook", "chart", "moon", "tailor", "scarf", "horn")
 WHO = {"diver": "the diver", "cage": "the woman with the cage", "post": "the postman", "twins": "the two in one coat", "cook": "the cook", "chart": "the man with the map",
        "moon": "the paper moon", "tailor": "the tailor", "scarf": "the girl with the scarf", "horn": "the horn player"}
+ROAMS = 8                              # turns out of your reach before one of the ten sets out
 SLOW = ("snail", "hermit", "tent", "chair", "bearers", *SOULS)       # one step a turn when they run
 ALOFT = ("birds", "fin")               # over it or under it: nothing on the ground reaches them
 THRICE = 3                             # what somebody short of matter is short of
@@ -73,7 +74,7 @@ class Turn:
         if s["held"] != len(g.holders):
             s["held"], s["dark"], s["maps"] = len(g.holders), frozenset(c for n in g.holders for c in g._room(n)), {}
         self.full = {(a.x, a.y) for a in g.actors} | {f["at"] for f in self.folk} | {self.me}
-        self._mine = None
+        self._mine = self._ways = None
         self.shut = s["dark"]
         if self.me in s["dark"]:               # where you are fighting, the bold ones follow
             self.shut = s["dark"] - {c for n in g.holders for room in [g._room(n)] if self.me in room for c in room}
@@ -127,6 +128,33 @@ class Turn:
         self.full.discard(f["at"])
         f["at"] = c
         self.full.add(c)
+
+    def ways(self) -> dict:
+        """{tile: (how far to you, the next tile on the way)} from everywhere, over thresholds and past whoever is asleep. Found once a turn, and only if somebody asks."""
+        if self._ways is None:
+            g, back = self.g, {}
+            for p, to in sorted(g.steps.items()):
+                back.setdefault(to, []).extend((p[0] + i, p[1] + j) for i, j in ORTH)
+            far, q = {self.me: (0, self.me)}, deque([self.me])
+            while q and len(far) < 5000:
+                x, y = at = q.popleft()
+                for c in (*((x + i, y + j) for i, j in ORTH), *back.get(at, ())):
+                    if c not in far and c in self.s["floor"] and g.level.walkable(*c):
+                        far[c] = far[at][0] + 1, at
+                        q.append(c)
+            self._ways = far
+        return self._ways
+
+    def leave(self, f) -> bool:
+        """Out of a room that is somebody else's: on foot, or over its threshold."""
+        out = min((c for c in self.reach(f["at"], 30, ()) if c not in self.s["dark"]), key=lambda c: (self.gap(c, f["at"]), c), default=None)
+        if out:
+            return self.dash(f, out, 1, 30)
+        room = next((r for n in self.g.holders for r in [self.g._room(n)] if f["at"] in r), ())
+        out = next((c for p, to in sorted(self.g.steps.items()) if to not in self.s["dark"] and any((p[0] + i, p[1] + j) in room for i, j in ORTH) for c in [self.spot(to, 3, bare=False)] if c), None)
+        if out:
+            self.put(f, out)
+        return bool(out)
 
     def step(self, f, field, down=True) -> bool:
         """One step along a field, down it or up it."""
@@ -267,7 +295,6 @@ class Turn:
         if not g.fair(marks):
             return False
         g.marks = marks
-        self.s["theirs"] = [*self.s.get("theirs", ()), *tiles]       # so that nobody blames you for it
         g.fx.append(dict(t="lay", a=0, what=element, tiles=[[*c, 0] for c in tiles]))
         return True
 
@@ -1119,6 +1146,10 @@ class Life(Toy):
         s["run"], s["still"] = (s["run"] + 1, 0) if moved else (0, s["still"] + 1)
         w = Turn(g, s)
         self.tidings(w)
+        w.begin()
+        for f in s["folk"]:
+            if f["k"] in PEOPLE and f["pose"] == "" and (w.gap(f["at"], me) > 16 or w.ways().get(f["at"], (0,))[0] > 30):
+                self.roam(w, f)
         if w.fight:                            # nothing of their own now: they look to their skins
             s["hid"] = 2
             self.panic(w.begin())
@@ -1146,9 +1177,12 @@ class Life(Toy):
             f["was"] = f["at"]
             if d > 16:
                 continue
+            if f.pop("off", 0) > ROAMS:        # they have come a long way, and are at home here now
+                f["home"] = f["at"]
+                PEOPLE[f["k"]].moved(w, f)
             if d and frost and f["k"] not in ("elk", *SOULS) and f.get("warm") != s["due"]:
                 f["cold"] = 1                  # nobody moves in a frost but the elk
-            elif f["at"] in s["dark"] and f["pose"] not in ("perch", "walk") and w.dash(f, min((c for c in s["floor"] if c not in s["dark"]), key=lambda c: (w.gap(c, f["at"]), c), default=f["at"]), 1, 30):
+            elif f["at"] in s["dark"] and f["pose"] not in ("perch", "walk") and w.leave(f):
                 pass                           # it came in after you, and has no business here
             elif not d and f["pose"] != "perch":
                 f.pop("cold", None)
@@ -1162,10 +1196,21 @@ class Life(Toy):
         if s["lone"] > 3:
             self.stray(w)
 
+    def roam(self, w, f):
+        """Out of your sight they do not stand about: after a while they pack up and go where something is going on, which is where you are. Two at a time are company enough."""
+        f["off"] = f.get("off", 0) + 1
+        if f["off"] <= ROAMS or sum(o["k"] in PEOPLE and w.ways().get(o["at"], (99,))[0] <= 16 for o in w.folk) >= 2:      # on foot: behind a wall is no company
+            return
+        c = w.ways().get(f["at"], (0, None))[1]
+        if c in w.full and w.gap(c, f["at"]) > 1:      # somebody stands behind the door
+            c = w.spot(c, 2, bare=False)
+        if not c or c in w.full or c in w.g.marks or c in w.s["dark"] and f["at"] not in w.s["dark"] and w.gap(c, f["at"]) > 1 and (c in w.shut or mind(w.g, f["k"])["you"] < 1):
+            return                             # into a room that is still held they come only after a friend
+        w.put(f, c)
+
     def tidings(self, w):
         """Who has fallen in one world is gone from the others, and what happened last turn is known to whoever saw it."""
         g, s = w.g, w.s
-        s["theirs"] = [c for c in s.get("theirs", ()) if c in g.marks]
         if gone := g.__dict__.get("folk_gone"):
             s["folk"][:] = [f for f in s["folk"] if f["k"] not in gone]
         for n in s.pop("news", ()):
@@ -1206,7 +1251,7 @@ class Life(Toy):
             if f["k"] in ALOFT or f["pose"] == "perch" or not gone.get(c, (0,))[0]:
                 continue
             who, by = CALLED.get(f["k"]) or WHO.get(f["k"], "somebody"), g.went.get(c)
-            soul, yours = f["k"] in WHO, (by is None and c not in s.get("theirs", ())) or getattr(by, "allegiance", "") == "companion"
+            soul, yours = f["k"] in WHO, (by is None and c not in g.strays) or getattr(by, "allegiance", "") == "companion"
             w = Turn(g, s).begin()
             if f["k"] == "hare" and c == f["den"]:
                 continue                       # down its hole

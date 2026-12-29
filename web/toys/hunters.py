@@ -169,7 +169,8 @@ class Hunters(Toy):
                 how = way if f["a"] == you and you else "shove" if f["at"] == shoved else "burst"
                 # what goes off under it is on whoever marked that square, wherever you happen to stand
                 by = g.went.get(tuple(f["at"])) if f["a"] == 0 and "link" in f else None
-                theirs[f["b"]] = f["a"] == 0 and (bool(getattr(a, "quarrel", None)) or by is not None and by.allegiance == "monster" and self.at_odds(g, self.house(by), self.house(a)))
+                stray = f["a"] == 0 and "link" in f and tuple(f["at"]) in g.strays      # a machine's, or somebody's who lives here
+                theirs[f["b"]] = stray or f["a"] == 0 and (bool(getattr(a, "quarrel", None)) or by is not None and by.allegiance == "monster" and self.at_odds(g, self.house(by), self.house(a)))
                 if f["n"] and (f["a"] == you or f["at"] == shoved or acted and "link" not in f or by is None and not theirs[f["b"]]):
                     a.sore, a.sworn = GRUDGE, None
                     if self.spares(g, a):

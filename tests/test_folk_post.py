@@ -24,7 +24,7 @@ def near(w, a, b, r=1):
 
 
 def test_he_takes_what_lies_by_one_to_the_next_and_they_think_it_was_meant_for_them(scene):  # noqa: F811
-    g, w, (post, cook, tailor) = scene(("post", -1, 0), ("cook", -4, 0), ("tailor", 4, 0))
+    g, w, (post, cook, tailor) = scene(("post", -1, 0), ("cook", -4, 0), ("tailor", 4, 0), only="post")
     assert w.lay(w.spot(cook["at"], 1), ICE)
     for _ in range(40):
         turn(g)
@@ -35,7 +35,7 @@ def test_he_takes_what_lies_by_one_to_the_next_and_they_think_it_was_meant_for_t
 
 
 def test_a_fish_goes_round_as_well(scene):  # noqa: F811
-    g, w, (post, cook) = scene(("post", -2, 0), ("cook", 4, 0))
+    g, w, (post, cook) = scene(("post", -2, 0), ("cook", 4, 0), only="post")
     w.drop((post["at"][0], post["at"][1] + 1), "fish", 99)
     for _ in range(25):
         turn(g)
@@ -73,7 +73,7 @@ def test_the_round_goes_on_through_marked_ground_and_never_where_it_goes_off_now
 
 
 def test_he_steps_back_if_that_is_the_only_clear_ground(scene):  # noqa: F811
-    g, w, (post, cook) = scene(("post", -2, 0), ("cook", 4, 0))
+    g, w, (post, cook) = scene(("post", -2, 0), ("cook", 4, 0), only="post")
     x, y = post["at"]
     for c in [(x + i, y + j) for i in (0, 1, 2) for j in range(-4, 5)]:
         add(g.marks, c, ICE, 1, 1)
@@ -144,7 +144,7 @@ def test_once_he_likes_you_he_slips_it_under_the_door_of_a_dark_room(scene):  # 
 
 
 def test_nobody_there_and_it_comes_back(scene):  # noqa: F811
-    g, w, (post, cook) = scene(("post", -3, 0), ("cook", 4, 4))
+    g, w, (post, cook) = scene(("post", -3, 0), ("cook", 4, 4), only="post")
     pocket(g, ICE, "you", "diver")
     for _ in range(6):
         turn(g)

@@ -54,6 +54,9 @@ class Person:
     def settled(self, w, f):
         """A turn of peace after they got what they wanted."""
 
+    def moved(self, w, f):
+        """They have walked here from somewhere far off, while you were not looking. Forget whatever tied you to that other place; `home` is here already."""
+
     def offers(self, w, f, fight) -> list:
         """[(how much it matters 1 to 9, "Words that say exactly what will happen", what to call)] while you are within two steps. `fight`: is something going on?"""
         return []

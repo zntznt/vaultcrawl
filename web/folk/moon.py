@@ -122,6 +122,11 @@ class Moon(Person):
             w.did(f, "minds", cry="mine")
         f["kept"] = [c for c in w.about(f["at"]) if c in w.shards]
 
+    def moved(self, w, f):
+        """Here, then."""
+        for k in ("spot",):
+            f.pop(k, None)
+
     def live(self, w, f):
         f["drew"] = f.pop("asked", [])
         if f.get("rest"):

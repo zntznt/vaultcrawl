@@ -25,7 +25,7 @@ def until(g, ok, most=60):
 
 
 def test_what_lay_about_is_in_the_pot_then_cooked_then_carried_to_whoever_is_hurt(scene):  # noqa: F811
-    g, w, (f, post, horn) = scene(("cook", 2, 0), ("post", -3, 2), ("horn", -3, -3))
+    g, w, (f, post, horn) = scene(("cook", 2, 0), ("post", -3, 2), ("horn", -3, -3), only="cook")
     for i, e in enumerate((FIRE, ICE, CHARGE)):
         w.lay((w.me[0] + i, w.me[1] + 3), e)
     horn["hurt"], horn["at"] = 1, (w.me[0] - 3, w.me[1] - 3)

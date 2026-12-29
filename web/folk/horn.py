@@ -102,7 +102,7 @@ class Horn(Person):
         now = [(t[0], t[1]) for x in g.fx if x["t"] == "boom" for t in x["tiles"]]
         tiles = now or [tuple(c) for c in (was or [()])[0] if tuple(c) not in g.marks]      # after the last mark of all nobody has a turn for two turns
         tiles = [c for c in tiles if w.gap(c, f["at"]) <= CARRIES[COME]]
-        theirs = {*g.went, *map(tuple, was[1] if was else ())}
+        theirs = {*g.went, *g.strays, *map(tuple, was[1] if was else ())}
         if tiles and g.turn - f.get("blew", -99) <= LISTENS + 2 * (not now) and not f.get("hush"):
             f["breath"] = 0
             if not any(c in theirs for c in tiles) and g.turn > f.get("thanked", -99) + 20 and mind(g, "horn")["you"] < 2:
@@ -110,7 +110,7 @@ class Horn(Person):
                 sway(g, "horn", "you", 1)
                 w.did(f, "answer", cry="you heard")
         if g.marks:
-            f["near"] = [[c for c in g.marks if w.gap(c, f["at"]) <= CARRIES[COME]], [c for c in g.marks if c in g.signed]]
+            f["near"] = [[c for c in g.marks if w.gap(c, f["at"]) <= CARRIES[COME]], [c for c in g.marks if c in g.signed or c not in g.yours]]
 
     def play(self, w, f, fight=False, home=False) -> bool:
         """One turn of the tune. True when it has come to its end."""

@@ -65,6 +65,11 @@ class Cage(Person):
         return True
 
     # ---------------------------------------------------------------- when all is well
+    def moved(self, w, f):
+        """New straw."""
+        for k in ("fold", "heap", "old"):
+            f.pop(k, None)
+
     def live(self, w, f) -> bool:
         self.grieve(w, f)
         f["rest"] = max(0, f.get("rest", 0) - 1)

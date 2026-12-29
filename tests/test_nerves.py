@@ -88,7 +88,7 @@ def test_the_dog_goes_for_whoever_started_it_and_nobody_blames_you(scene):  # no
     for _ in range(4):
         turn(g)
     assert f["pose"] == "" and w.gap(f["at"], (foe.x, foe.y)) <= 3
-    assert g.marks[foe.x, foe.y][0][FIRE] and [foe.x, foe.y] in [list(c) for c in LIFE.at(g)["theirs"]]
+    assert g.marks[foe.x, foe.y][0][FIRE] and (foe.x, foe.y) not in g.yours
 
 
 def test_the_hen_lays_when_she_least_should(scene):  # noqa: F811
