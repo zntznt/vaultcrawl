@@ -328,6 +328,9 @@ class Heave(Puzzle):
             else:
                 to = next(t for t in o["tiles"] if g.level.walkable(*t) and t not in g.loads and all(t != (i, j) for i, j, _ in o["start"]))
                 shards[to], bodies[to] = 0, g.loads[c]
+        for c in o["tiles"]:                                   # it was dry: a puddle left from the last try would put out what has to burn
+            g.system("reactions").clear_prop(*c, "wet")
+            g.level.pools.discard(c), g.level.ice.pop(c, None)
         self._set(g, o)
 
     def can(self, g, o):
@@ -341,10 +344,15 @@ class Heave(Puzzle):
                 out.append(["p " + k, "shove", k, words + "".join(t.rests(g, w["to"], w["element"], w["at"]) for t in TOYS), False])
         return sorted(out, key=lambda q: q[3][0] == "P")
 
+    @staticmethod
+    def _over(g, o) -> bool:
+        """Something went, and nothing is under way any more."""
+        return bool(o["went"]) and (g.turn - o["since"] > PAUSE or not (g.marks or g.sown or g.fumes))
+
     def says(self, g, o):
         left, n = o["most"] - o["used"], o["n"]
         want = f"All {n} have to go off in one go, each setting off the next, after {o['most']} shoves at most. "
-        if o["went"] and g.turn - o["since"] > PAUSE:
+        if self._over(g, o):
             return want + f"{o['went']} went" + (f", and {n - o['went']} did not." if o["went"] < n else f", but it took {o['used']} shoves.")
         if o["went"]:
             return want + f"{o['went']} have gone."
@@ -355,6 +363,5 @@ class Heave(Puzzle):
     def shows(self, g, o):
         me, b = (g.player.x, g.player.y), Board(g)
         far = [[*t, ELEMENTS[e]] for c, e in sorted(o["lie"].items()) if 0 < max(abs(c[0] - me[0]), abs(c[1] - me[1])) < 2 for t in sorted(b.reach(c, e)) if t != c and b.free(t)]
-        over = bool(o["went"]) and g.turn - o["since"] > PAUSE
-        return dict(lie=[[*c, ELEMENTS[e]] for c, e in sorted(o["lie"].items())], links=o["links"], n=o["n"], most=o["most"], used=o["used"], went=o["went"], over=over, far=far,
+        return dict(lie=[[*c, ELEMENTS[e]] for c, e in sorted(o["lie"].items())], links=o["links"], n=o["n"], most=o["most"], used=o["used"], went=o["went"], over=self._over(g, o), far=far,
                     left=[[i, j, ELEMENTS[e]] for i, j, e in o["start"]])

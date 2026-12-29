@@ -83,9 +83,10 @@ def test_the_cord_puts_all_of_it_back(laid):
         assert not P.act(g)                                    # there is nothing to put back
         shove(g, next(m for m in Board(g).shoves(lie, True) if Board(g).after(lie, m)[1]))
         rest(g)
+        g.system("reactions").add_prop(*at, "wet")             # as water leaves it
         g.held = 0                                             # and this one is yours
         g.player.x, g.player.y = o["cord"]
-        assert P.act(g) and g.held == 0 and o["lie"] == lie and not o["used"] and not o["went"]
+        assert P.act(g) and g.held == 0 and o["lie"] == lie and not o["used"] and not o["went"] and not g.wet() & {*o["tiles"]}
         for move in o["way"]:
             shove(g, move)
         rest(g)
