@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections import Counter
 
+from web.folk import sway
 from web.folk.tailor import Tailor
 from web.marks import ICE, LIGHT, WATER, add, beside, step, worn
 from web.puzzles import Puzzle
@@ -136,6 +137,7 @@ class Seam(Puzzle):
         o["at"] = self.where(g, o)
         o["others"] = sorted(g.loads.keys() - set(o["at"]))
         self.spoken(g, o, {c for c in o["at"] if c in o["tiles"]})
+        g.system("flora").plants.difference_update(o["gongs"])   # nothing takes root in brass
 
     @staticmethod
     def spoken(g, o, now):
@@ -150,6 +152,9 @@ class Seam(Puzzle):
 
     def solved(self, g, o):
         self.spoken(g, o, set())
+        if him := next((f for f in g.level.toys["life"]["folk"] if f["k"] == "tailor"), None):
+            sway(g, "tailor", "you", 2)                          # you tore it, and it was sewn for that
+            g.fx.append(dict(t="life", k="tailor", id=him["id"], what="glad", at=[*him["at"]], cry="mm-hm!"))
 
     def moved(self, g, o):
         return not any(t in g.marks for t in o["tiles"]) and (self.where(g, o) != [c for c, _ in o["laid"]] or self.poor(g))

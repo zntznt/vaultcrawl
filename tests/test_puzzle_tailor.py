@@ -6,6 +6,7 @@ import pytest
 from tests.folk_kit import scene, turn  # noqa: F401
 from tests.test_puzzles import P, ground
 from tests.test_relight import play  # noqa: F401
+from web.folk import mind
 from web.folk.tailor import Tailor
 from web.marks import ICE, LIGHT, WATER
 from web.puzzles import PUZZLES
@@ -157,6 +158,23 @@ def test_it_says_how_it_stands(board):
     assert "1 turn after" in IT.says(g, o) and IT.shows(g, o)["late"] == 1
     g.level.toys["life"]["folk"][:] = []
     assert "not in this world" in IT.says(g, o) and repr(o) == was
+
+
+def test_the_neighbours_leave_it_and_what_lies_elsewhere_is_fair_game_again(board):
+    """He sews what they walk round; and he thinks better of whoever tore it for this."""
+    g, o = boards(board)[0]
+    f, floor = quiet(g, o), g.level.toys["life"]["floor"]
+    g.wait(False)
+    mine = {c for c, _ in o["laid"]}
+    assert not mine & floor
+    there = next(c for c in o["tiles"] if c in floor and c not in o["gongs"] and c != o["cord"])
+    lie(g, o, [there, *[c for c, _ in o["laid"][1:]]])
+    IT.settled(g, o)
+    assert there not in floor and o["laid"][0][0] in floor
+    was = mind(g, "tailor")["you"]
+    o["hit"] = [g.turn] * len(o["gongs"])
+    P.turn(g)
+    assert o["done"] and mine | {there} <= floor and mind(g, "tailor")["you"] == was + 2 and f
 
 
 def test_out_in_the_open_as_well_the_far_end_goes_at_once_and_what_lies_there_a_turn_later(scene):  # noqa: F811
