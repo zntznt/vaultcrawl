@@ -11,7 +11,7 @@ const d = () => st.toys.errands || {}, nod = () => calm ? 0 : Math.sin(time * 2.
 MORE.toys.errands = (o, light) => {
   if (o.at) { const [x, y] = px2(o.at); spr({ w: 18, h: 6 }, x, y + 16, { m: 4 }); spr("erparcel", x, y + 12); light(x, y + 6, 14, 54, [.7, .86, 1], .5); }
   if (o.held) { const [x, y] = at(me); spr("erparcel", x, y + 2, { m: 6, z: 40 + nod() * .5 }); }
-  if (o.who && (o.waits || o.led)) { const w = who.find(w => w.side === "npc" && w.x / 2 === o.who[0] && w.y / 2 === o.who[1]), [x, y] = w ? at(w) : px2(o.who); if (o.waits) spr("erslip", x, y + 2, { m: 6, z: 50 + nod(), w: 20, h: 24 }); light(x, y + 4, 24, 96, WARM, o.led ? .6 : .35); } };
+  if (o.who && (o.waits || o.led)) { const w = who.find(w => w.side === "npc" && w.x / 2 === o.who[0] && w.y / 2 === o.who[1]), [x, y] = w ? at(w) : px2(o.who); if (o.waits) spr("erslip", x, y + 2, { m: 6, z: 43 + nod(), w: 20, h: 24 }); light(x, y + 4, 24, 96, WARM, o.led ? .6 : .35); } };
 MORE.acts.errands = f => { if (f.say) say(f.say); const [x, y] = px2(f.at);
   if (f.what === "done") { flashes.push({ x, y, c: WARM, t: 0 }); hoop(x, y + 6, 4, 60, .5, WARM, { n: 60 }); burst(x, y, "", 24, WARM, 1); }
   else if (f.what === "said") { hoop(x, y + 4, 44, 6, .7, [1, .5, .4], { n: 50 }); shake = Math.max(shake, 3); }

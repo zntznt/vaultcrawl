@@ -16,7 +16,7 @@ MORE.folk.chart = (d, x, y, light, o) => {
   let from = null; for (const [cx, cy, , there] of d.map || []) { const c = [cx, cy], [X, Y] = px2(c);
     spr("chcross", X, Y + 10, { m: 6, z: 1, c: there ? [1, 1, 1] : [1.5, 1.35, 1.2] }); if (!there) tagline("?", X, Y + 6, calm ? 14 : 14 + 2 * Math.sin(time * 3), PALE);
     if (from && close) { const [a, b, dx, dy] = mid2(from, c), n = Math.max(2, Math.hypot(dx, dy) / 11 | 0); for (let i = 1; i < n; i++) spr("chdash0", a + dx * i / n, b + dy * i / n + 6, { m: 6, z: 1, w: 4, h: 2, c: [.95, .5, .42] }); } from = c; }
-  if (d.e) { spr("o_hand" + d.e, x + 3 * o.face, y + 2, { z: 16 }); light(x, y, 18, 50, EL[d.e], .45); }
+  if (d.e) { spr("o_hand" + d.e, x + 12 * o.face, y + .4, { z: 15, w: 9, h: 11 }); light(x, y, 18, 50, EL[d.e], .45); }
   if (d.fold) { const [fx, fy, i, j] = d.fold, [X, Y] = px2([fx, fy]), s = px2([1, 0])[0] - px2([0, 0])[0];      // the crease, as long as the sheet, and where each marked square will lie
     for (let n = -14; n <= 14; n++) if (n & 1) spr("chdash" + (i ? 1 : 0), X + i * s / 2 + (i ? 0 : n * s / 4), Y + 5 + j * s / 2 + (i ? n * s / 4 : 0), { m: 6, z: 1, c: PALE, k: beat });
     for (const [a, b, A, B] of d.over || []) { const [px0, py0, dx, dy] = mid2([a, b], [A, B]), u = calm ? .5 : (time * .7 + (a * 3 + b) % 5 / 5) % 1; brackets(px0 + dx, py0 + dy, PALE, beat); spr("chleaf", px0 + dx * u, py0 + dy * u + 9, { m: 6, z: 6 + 26 * Math.sin(u * 3.1416), w: 14, h: 12, k: .8 }); }
