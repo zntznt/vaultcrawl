@@ -74,7 +74,7 @@ def test_its_marks_wait_and_go_off_under_whoever_stands_there(play):  # noqa: F8
     assert len(held) > 2
     home, g.player.x = (g.player.x, g.player.y), -50          # nobody stands anywhere near it for ten turns
     a.awake, a._staggered = True, 99
-    g.fair = lambda *_, **__: True
+    g.fair, g.loses = (lambda *_, **__: True), (lambda *_, **__: False)
     for _ in range(10):
         g._tick()
         B.world(g, a)
