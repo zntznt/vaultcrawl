@@ -82,3 +82,18 @@ def test_they_come_from_far_off_and_only_a_friend_comes_into_a_held_room(scene):
             mind(g, "horn")["you"], f["off"], f["at"] = likes, 99, out
             LIFE.roam(__import__("web.toys.life", fromlist=["Turn"]).Turn(g, s).begin(), f)
             assert (f["at"] in room) == bool(likes)
+
+
+def test_leftover_charge_and_water_take_no_life_and_nobody_walks_on_without_one(scene):  # noqa: F811
+    g, w, _ = scene()
+    ground = g.system("reactions")
+    for i in range(-1, 2):
+        for prop in ("charged", "wet", "fire"):
+            ground.add_prop(w.me[0] + i, w.me[1], prop)
+    hp = g.player.hp
+    for _ in range(4):
+        g.wait()
+    assert g.player.hp == hp and g.alive
+    g.player.hp = 0
+    g.wait()
+    assert not g.alive

@@ -189,6 +189,13 @@ class Relit(Game):
         for own in (sky, self.system("reactions")):  # the world holds its breath while anything is marked, so that
             if own is not None:                      # what the marks say will happen is what happens
                 own.on_player_act = lambda g, go=own.on_player_act: None if self.marks else go(g)
+        chem = self.system("reactions")
+        if chem is not None:                       # and what lies about after it, charged puddles and embers, takes no life of yours: only what was marked does
+            def settle(g, go=chem.on_player_act):
+                hp = self.player.hp
+                go(g)
+                self.player.hp = max(hp, self.player.hp)
+            chem.on_player_act = settle
         for own in self.systems:                   # beasts wander and things arrive on their own time, too
             own.on_player_act = lambda g, go=own.on_player_act: self._mind_the_way(go, g)
         self._dim()
@@ -2175,6 +2182,9 @@ class Relit(Game):
             return self._others_act()
         finally:
             self.lain, self.cause = dict(self.marks), True
+            if self.alive and self.player.hp <= 0:     # whatever it was, nobody walks on without a life
+                self.alive = False
+                self._save_death(cause="the ground")
 
     def _others_act(self):
         self._come_round()
