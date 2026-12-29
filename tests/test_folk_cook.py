@@ -52,7 +52,7 @@ def test_a_crystal_you_give_counts_and_he_thinks_better_of_you(scene):  # noqa: 
     c = pot(g, f, CHARGE)
     g.held = ICE
     (o,) = offers(g).values()
-    assert "crystal of ice" in o[4] and "2 things in it, 2 of them different" in o[4]
+    assert "crystal of ice" in o[4] and "2 things in it, 2 different" in o[4]
     o[5]()
     assert g.held is None and f["in"] == [CHARGE, ICE] and mind(g, "cook")["you"] == 1 and f["pot"] == c
 

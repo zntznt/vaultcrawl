@@ -77,7 +77,7 @@ class Cook(Person):
         out += [(c, "weed", 0) for c in w.plants] if w.g.turn >= f.get("sown", 0) else []
         wet = [c for c in getattr(w.g.level, "pools", ()) if w.gap(c, f["at"]) <= REACH]
         out += [(c, WATER, 0) for c in wet] if len(wet) > 4 and WATER not in f.get("in", ()) else []      # some has to stay for the diver
-        out += [(h["at"], FIRE, h["id"]) for h in w.folk if h["k"] == "hen" and not h["pose"] and not h.get("rest") and not h.get("cold")]
+        out += [(h["at"], FIRE, h["id"]) for h in w.folk if h["k"] == "hen" and not h["pose"] and not h.get("rest") and not h.get("cold") and FIRE not in f.get("in", ())]
         return sorted((o for o in out if o[0] in w.s["floor"] and o[0] not in gone), key=lambda o: (o[0], o[2]))
 
     # ---------------------------------------------------------------- nothing is wrong
@@ -85,10 +85,6 @@ class Cook(Person):
         pot, inn = f.get("pot"), f.setdefault("in", [])
         if pot and w.gap(pot, f["at"]) > REACH + 4:
             pot = f["pot"] = None              # he went off with somebody, and it came along on his back
-        if f.pop("risk", 0) and pot and inn and pot in (w.g.last or {}):
-            f.update({"in": [], "stage": "", "t": 0, "bowl": 0})      # the last blow of a fight, and nobody was looking: it ran out
-            w.did(f, "flat", cry="my soup", to=[*pot])
-            return True
         if not pot:
             return self.settle(w, f)
         if f.get("stage") == "serve":
@@ -109,7 +105,7 @@ class Cook(Person):
             if w.gap(f["at"], pot) > 1:
                 return w.to(f, pot) or self.stuck(f)
             f["e"] = f["has"] = None
-            f["t"] = 0
+            f["t"] = f["lost"] = 0
             self.put(w, f, load)
             if len(inn) >= COOKS:
                 f.update(stage="cook", t=6)
@@ -219,6 +215,7 @@ class Cook(Person):
             return True
         if w.gap(f["at"], pot) > 1:
             return w.to(f, pot) or self.stuck(f)
+        f["lost"] = 0
         if who:
             inn.pop()
             f["bowl"] = 1
@@ -275,7 +272,6 @@ class Cook(Person):
         if any(e["t"] == "boom" and any((t[0], t[1]) == pot for t in e["tiles"]) for e in g.fx) and f.get("in"):
             self.tip(w, f)                     # it was struck
             return True
-        f["risk"] = pot in g.marks
         folk = {o["at"] for o in w.folk if o["k"] in people()}
         if at != pot and len({k for k in f.get("in", ()) if k not in DULL}) > 1 and any(a.allegiance == "monster" and w.gap((a.x, a.y), pot) <= 1 for a in foes) and self.tip(w, f, spare=folk):
             return True                        # nobody comes near that pot
@@ -317,7 +313,8 @@ class Cook(Person):
 
             def eat():
                 if price:
-                    _pay(g, price)
+                    from runtime.game import _spend_matter
+                    _spend_matter(w.bag, price)
                 inn.pop()
                 f["fed"].append("you")
                 w.did(f, "bowl", to=[*w.me])
@@ -336,9 +333,9 @@ class Cook(Person):
                     sway(g, "cook", "you", 1)
                 if len(f["in"]) >= COOKS and not f.get("stage"):
                     f.update(stage="cook", t=6)
-            then = f"it undoes the {ELEMENTS[anti]} in it" + (", and steam comes up on every square round it, to hide in" if held in (FIRE, WATER) else "") if anti in inn else f"{len(inn) + 1} things in it, {len({*inn, held})} of them different"
+            then = f"it undoes the {ELEMENTS[anti]} in it" + (", and steam comes up on every square round it, to hide in" if held in (FIRE, WATER) else "") if anti in inn else f"{len(inn) + 1} thing{'s' * bool(inn)} in it, {len({*inn, held})} different"
             out.append((5, f"Put your crystal of {ELEMENTS[held]} into the cook's pot: {then}", add))
-        if you >= 2 and (would := self.over(w, f, FUSE + 1)):
+        if you >= 2 and (would := self.over(w, f, FUSE + 1)) and would[2] > STRONG:
             def tip():
                 self.tip(w, f, FUSE + 1)
                 sway(g, "cook", "you", -1)
@@ -364,7 +361,3 @@ class Cook(Person):
             out.update(pot=[*pot], boom=STRONG * len(hot) * len({*hot}))
         return out
 
-
-def _pay(g, n):
-    from runtime.game import _spend_matter
-    _spend_matter(g.system("salvage").inventory(g), n)
