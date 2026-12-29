@@ -8,13 +8,13 @@ const band = tear => Array.from({ length: 17 }, (_, y) => Array.from({ length: 4
   if (tear && Math.abs(x - 19 + (y - 7) * .7 + (y & 1)) < 3.2) return "."; if (r <= 1 && r > .77) return v < -.1 || u < -.72 ? "p" : (x + y) % 7 ? "o" : "O"; return d <= 1 && d > .8 ? "k" : "."; }).join(""));
 MORE.sprites.push(make => { for (const [n, rows] of [["tobell", BELL], ["toband", band(0)], ["totorn", band(1)]]) make(n, rows[0].length, rows.length, g => rows.forEach((s, y) => [...s].forEach((c, x) => c !== "." && g.p(x, y, rgb(INK[c]), .22)))); });
 // nine cuts in a row, as many of them raised as turns have gone since it struck
-const nine = (x, y, n, o = {}) => { for (let i = 0; i < 9; i++) { const up = i < 9 - n, X = x + (i - 4) * 4; spr({ w: 4, h: up ? 6 : 3 }, X + 1, y + 1, { m: 3, z: 1, ...o, c: [.1, .06, .08] }); spr({ w: 3, h: up ? 5 : 2 }, X, y, { m: 3, z: 1, ...o, c: up ? PALE : DUST, k: up ? 1.1 : .5 }); } };
+const nine = (x, y, n, o = {}) => { for (let i = 0; i < 9; i++) { const up = i < 9 - n, X = x + (i - 4) * 6; spr({ w: 5, h: up ? 9 : 4 }, X + 1, y + 1, { m: 3, z: 1, ...o, c: [.1, .06, .08] }); spr({ w: 4, h: up ? 8 : 3 }, X, y, { m: 3, z: 1, ...o, c: up ? PALE : DUST, k: up ? 1.1 : .5 }); } };
 MORE.heavy.bell = {
-  draw(o, x, y, light) {
-    const m = o.more, w = who.find(w => w.id === o.id); if (!m) return;
-    if (m.bell) { const [X, Y] = px2(m.bell), near = m.n < 3, sway = calm ? 0 : Math.round(Math.sin(time * (near ? 9 : 2)) * (near ? 3 : 1)); spr("tobell", X + sway, Y + 9, { m: 6, z: 44 }); nine(X, Y + 9, m.n, { z: 36 }); if (near) light(X, Y - 30, 12, 70, PALE, .5); }
+  draw(o, x, y, ...rest) {                                 // toys_heavy.js spreads `at`, which has a height in it as well: the light is what comes last
+    const m = o.more, light = rest.at(-1); if (!m) return;
+    if (m.bell) { const [X, Y] = px2(m.bell), near = m.n < 3, sway = calm ? 0 : Math.round(Math.sin(time * (near ? 9 : 2)) * (near ? 3 : 1)); spr("tobell", X + sway, Y + 9, { m: 6, z: 44 }); nine(X, Y + 9, m.n, { z: 68 }); if (near) light(X, Y - 30, 12, 70, PALE, .5); }
     if (o.asleep) return;
-    spr(m.held ? "toband" : "totorn", x, y + 9, { m: 6, z: 1, c: m.held ? [1, 1, 1] : [1.1, .62, .5] });
+    spr(m.held ? "toband" : "totorn", x, y + 12, { w: 58, h: 25, m: 6, z: 1, c: m.held ? [1, 1, 1] : [1.1, .62, .5] });
     let from = [x, y]; for (const c of m.back) { const [X, Y] = px2(c), dx = nigh(X - from[0], LX), dy = nigh(Y - from[1], LY); for (let i = 1; i < 4; i++) spr({ w: 5, h: 2 }, from[0] + dx * i / 4, from[1] + dy * i / 4 + 7, { m: 3, z: 1, c: PALE, k: calm ? .8 : .5 + .5 * Math.max(0, Math.sin(time * 6 - i)) }); from = [X, Y]; }
   },
   door(o, x, y, light) {                                   // dust in rings, one wider with every turn, and lying still for the moment after
@@ -22,6 +22,8 @@ MORE.heavy.bell = {
     nine(x, y + 12, n);
   }
 };
+// while nothing hurts it, its card does not send you to strike it because it has just attacked
+const told = tell; tell = () => { told(); for (const o of st.toys.heavy?.list || []) { const p = o.kind === "bell" && o.knows && o.more?.held && $("foes").querySelector(`[data-id="${o.id}"].open > p`); if (p) p.textContent = "Open, and nothing hurts it now"; } };
 MORE.acts.toll = f => { const [x, y] = px2(f.at);
   if (f.what === "strike") { hoop(x, y + 4, 4, 40, .6, PALE, { n: 50 }); hoop(x, y + 4, 2, 24, .45, [1, .82, .4], { n: 30 }); shake = Math.max(shake, 3); }
   else if (f.what === "under") hoop(x, y + 5, 34, 18, .35, PALE, { n: 40 });
