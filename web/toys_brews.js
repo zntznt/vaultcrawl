@@ -29,7 +29,7 @@ HANDS.splice(4, 0, { id: "make", key: "W", name: "Make", no: "It takes 2 to 4 ma
 // a number picks the thing, Space the tile you stand on, and a click the very tile
 addEventListener("keydown", e => { if (!aiming?.brew || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key === " " ? "Space" : e.key; if (!/^[1-5]$|^Space$/.test(k)) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) aim(k); }, true);
 addEventListener("pointerdown", e => { if (!aiming?.brew?.length || e.target.id !== "c") return; mouse.x = e.clientX; mouse.y = e.clientY; const [x, y] = cellAt(...toWorld()), w = aiming.brew.find(w => w[1] === x && w[2] === y); if (!w) return; e.stopImmediatePropagation(); unaim(); use1(w); }, true);
-LESSONS.push(["make", s => s.can.some(c => c[1] === "use" && c[2]?.[0] === "brews"), "You can make something", "Press W. A paper double draws an attack to where you put it, and a cup turns one mark into a crystal. Each says what it would do before you make it."]);
+LESSONS.push(["make", s => s.can.some(c => c[1] === "use" && c[2]?.[0] === "brews") || s.plain && s.toys.brews?.ways.length, "You can make something", "Press W. A paper double draws an attack to where you put it, and a cup turns one mark into a crystal. Each says what it would do before you make it."]);
 
 // ---- on the floor
 const drops = [], dots = (X, Y, n, z) => { for (let i = 0; i < n; i++) spr({ w: 5, h: 5 }, X + (i - (n - 1) / 2) * 8, Y, { m: 3, z, c: [1.2, 1.1, .8], k: 1.8 }); };
