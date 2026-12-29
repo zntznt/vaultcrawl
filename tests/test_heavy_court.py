@@ -182,3 +182,14 @@ def test_as_the_dark_thickens_it_keeps_them(court):
         g.wait()
     assert len(a.court) == MANY + 1
     assert TENDS < g.might()
+
+
+def test_what_it_says_of_the_next_turn_comes_true_while_it_stands(court):
+    g, a = court(still=True)
+    for i in range(20):
+        if i % 6 == 3:
+            for o in COURT.beside(g, a):
+                g._ping(o, 9)
+        said, at = g.takes(a, 4, "blast", 1), spot(a)
+        g.wait()
+        assert spot(a) != at or said == g.takes(a, 4), i
