@@ -115,9 +115,9 @@ class Court(Burden):
         return bool(self.at(g, a).get("mat")) and len(a.court) >= self.many(a) and o is a.court[-1]
 
     def _home(self, g, a, o, bad) -> tuple:
-        """And back to it, if it was sent off."""
+        """And back to it, if it was sent off, or had to step aside."""
         far = g._reach(self.at(g, a)["mat"])
-        near = [c for c, (n, _) in self._walk(g, a, o).items() if n <= RUN and c in far and (c == spot(o) or c not in bad)]
+        near = [c for c, (n, _) in self._walk(g, a, o).items() if n <= RUN and c in far and c not in bad]
         return min(near, key=lambda c: (max(far[c], 1), c != spot(o), far[c], c), default=spot(o))
 
     def _walk(self, g, a, o) -> dict:
@@ -180,7 +180,7 @@ class Court(Burden):
                 o.x, o.y = to
         if a.awake and self.beside(g, a) and not getattr(a, "down", 0):
             a.hp = min(a.max_hp, a.hp + TENDS)
-        if len(a.court) < self.many(a) and (a.court or not a.awake) and me != at["mat"]:
+        if len(a.court) == was < self.many(a) and (a.court or not a.awake) and me != at["mat"]:
             if c := self._inside(g, a):
                 self._one(g, a, c)
 
