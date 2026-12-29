@@ -29,7 +29,7 @@ def know(g, a) -> bool:
     if not burden(a) or a.burden in known:
         return False
     known.append(a.burden)
-    g.fx.append(dict(t="heavy", what="known", at=[a.x, a.y], say=f"{a.name.split(' of ')[0]}. {burden(a).rule}"))
+    g.fx.append(dict(t="heavy", what="known", at=[a.x, a.y], say=f"{a.name[0].upper()}{a.name.split(' of ')[0][1:]}. {burden(a).rule}"))
     return True
 
 

@@ -83,6 +83,7 @@ class Errands(Toy):
         if e["over"]:
             return f"Done: {room}." if e["over"] == "done" else f"It came to nothing: {room}."
         who = f"{a.name.split(' of ')[0]} holds that room" if a else "Nobody holds that room any more"
+        who = who[0].upper() + who[1:]
         return dict(fetch=f'"I left a parcel in the room of {room}. Bring it to me." {who}' + (", and wakes when you take it." if a else "."),
                     burn=f'"The room of {room} is overgrown. Burn it out: nothing dry may be left there." Any fire will do.',
                     bring=f'"Take me to the room of {room}. I have something to say there." ' + (f"{who}, and will lose half its life when it hears that." if a else f"{who}."))[e["k"]]
