@@ -6,7 +6,7 @@ let before = null, lost = null, over = null, looking = false;
 const parting = (was, now) => { before = was; lost = now; };
 function redraw(s) { glance = null; run = null; glow(s.lit); take({ ...s, fx: [], log: [], again: true }); for (const o of [me, ...who]) o.mt = 1; cam.set = 0; }
 function lookBack() { looking = true; const { life, did, came } = lost.end;
-  panel({ do: "look", title: "One turn back", lines: [`The screen as it was. You had ${life} of ${before.me.max} life.`], options: [], back() { looking = false; redraw(lost); panel(over); } });
+  panel({ do: "look", title: "One turn back", lines: [`The board as it was. You had ${life} of ${before.me.max} life.`], options: [], back() { looking = false; redraw(lost); panel(over); } });
   menu.classList.add("look"); $("c").classList.remove("back"); menu.lastChild.before(make("h3", "", "What you did"), make("p", "", did), make("h3", "", "What came of it"), ...came.map(l => make("p", "", l)), make("p", "", "Your candle went out."));
   redraw(before); }
 // where that turn left you, if it was not where you stood
