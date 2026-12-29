@@ -222,3 +222,67 @@ def test_it_strikes_while_the_keeper_sleeps_and_does_not_wake_it(play):  # noqa:
             break                                          # it has seen you: that is another matter
     assert lit
     assert 1 <= BELL.outside(g, a)["n"] <= EVERY
+
+
+def beside(play, gap):  # noqa: F811
+    """It stands three steps from its bell with the stroke one turn off, and you are `gap` squares from it, on the side away from the bell or on the side toward it."""
+    for n in range(6):
+        g, a = tolling(play, n=n)
+        far = BELL.rings(g, a)
+        for (x, y), d in sorted(far.items()):
+            for i, j in CLOCK:
+                on = (x + i, y + j)
+                if d == 3 and far.get(on) == 2 and g.level.walkable(x - i * gap, y - j * gap) and (x - i * gap, y - j * gap) not in g._gates and (x - i * gap, y - j * gap) not in g.steps:
+                    a.x, a.y = x, y
+                    g.player.x, g.player.y = x - i * gap, y - j * gap
+                    until(g, a, 1)
+                    still(a)
+                    return g, a, (i, j)
+    pytest.skip("no such corner")
+
+
+def test_way_one_a_shove_toward_the_bell_at_the_right_turn(play):  # noqa: F811
+    g, a, way = beside(play, 1)
+    was = (a.x, a.y)
+    g.shove(*way)
+    assert (a.x, a.y) == (was[0] + way[0], was[1] + way[1]) and not a.held and g.alive
+    hp = a.hp
+    g._ping(a, 4)
+    assert a.hp == hp - 4
+
+
+def test_way_two_changing_places_with_it(play):  # noqa: F811
+    g, a = tolling(play)
+    far = BELL.rings(g, a)
+    for out, inner in [(c, d) for c in sorted(far) for d in sorted(far) if far[c] - far[d] in (2, 3) and (c[0] == d[0] or c[1] == d[1]) and max(map(abs, (c[0] - d[0], c[1] - d[1]))) in (2, 3) and d not in g.steps]:
+        a.x, a.y = out
+        g.player.x, g.player.y = inner
+        way = ((out[0] > inner[0]) - (out[0] < inner[0]), (out[1] > inner[1]) - (out[1] < inner[1]))
+        if next(iter(g.in_reach(way)), None) is not a:
+            continue
+        until(g, a, 1)
+        still(a)
+        g.sparks = 1
+        assert g.art("Phase", way) and (a.x, a.y) == inner and not a.held and g.alive
+        return
+    pytest.skip("nothing in line")
+
+
+def test_striking_and_nothing_else_gets_nowhere(play):  # noqa: F811
+    g, a = tolling(play)
+    for _ in range(3 * EVERY):
+        g.player.hp = g.player.max_hp
+        d = next(((i, j) for i, j in CLOCK if (g.player.x + i, g.player.y + j) == (a.x, a.y)), None)
+        g.try_move(*d) if d else g.wait(False)
+    assert a.hp == a.max_hp
+
+
+def test_you_can_leave_at_any_time(play):  # noqa: F811
+    g, a = tolling(play)
+    for _ in range(40):
+        me, far = (g.player.x, g.player.y), g._reach((a.x, a.y))
+        ok = [d for d in CLOCK if (c := (me[0] + d[0], me[1] + d[1])) in far and g.haven(c) and not g.actor_at(*c) and c not in g.steps and c not in g._gates]
+        d = max(ok, key=lambda d: (far[me[0] + d[0], me[1] + d[1]], d), default=None)
+        g.try_move(*d) if d else g.wait(False)
+        assert g.alive
+    assert g.player.hp * 2 > g.player.max_hp
