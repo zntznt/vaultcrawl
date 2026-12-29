@@ -18,7 +18,7 @@ const there = (cx, cy) => (known[idx(2 * cx, 2 * cy)] || 0) > .5;
 const HEARS = [1.25, .86, .34];
 function noise(o) { const [x, y] = px2(o), beat = calm ? .5 : time * .9 % 1; spr("sncrack", x, y + 8, { m: 6, z: 2 });
   for (const id of o[3] || []) { const w = find(id); if (!w) continue; const [X, Y] = at(w), dx = nigh(X - x, LX), dy = nigh(Y - y, LY), many = Math.max(3, Math.hypot(dx, dy) / 10 | 0), run = calm ? -1 : (time * 9 | 0) % many;
-    for (let i = 1; i < many; i++) spr("dot", x + dx * i / many, y + 8 + dy * i / many, { m: 6, z: 2, c: HEARS, k: i === run ? 2.4 : 1.3 });
+    for (let i = 1; i < many; i++) spr(Math.abs(dx) > Math.abs(dy) ? { w: 6, h: 3 } : { w: 3, h: 6 }, x + dx * i / many, y + 8 + dy * i / many, { m: 3, z: 1, c: HEARS, k: i === run ? 2.6 : 1.5 });
     spr("fttag20", X, Y + 24, { m: 6, z: 76, k: .4 }); tagline(w.asleep ? "!" : "?", X, Y + 25, 80, HEARS); }
   if (!calm) for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, r = beat * Math.min(o[2], 6) * T * 1.6; spr("dot", x + Math.cos(a) * r, y + 4 + Math.sin(a) * r * .8, { m: 3, z: 1, c: PAPER, k: 1.1 * (1 - beat) }); } }
 const lure = () => { const all = aiming?.brew?.filter(w => w[0] === "lure"); if (!all?.length) return null; const [cx, cy] = mouse.on ? cellAt(...toWorld()) : [], w = all.find(w => w[1] === cx && w[2] === cy) || all[0]; return [w[1], w[2], 15, w[5]]; };
