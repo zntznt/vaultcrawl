@@ -111,6 +111,16 @@ def test_hands_take_and_lay_and_the_cord_puts_all_of_it_back_and_leaves_you_what
     assert o["tray"] == was and g.held is None and not ROUND.moved(g, o)
 
 
+def test_what_lies_loose_there_is_taken_back_once_and_the_rest_is_left(laid):
+    g, o = laid()
+    e, free = o["start"][0], [c for c in o["tiles"] if g.level.walkable(*c) and c not in g.loads and c != o["cord"]][:2]
+    o["tray"][0] = None
+    for c in free:
+        g.system("structures").crystals[c], g.level.bodies[c] = 0, e
+    ROUND.undo(g, o)
+    assert o["tray"] == o["start"] and sum(c in g.loads for c in free) == 1
+
+
 def test_nonsense_from_a_page_does_nothing(laid):
     g, o = laid()
     for arg in (None, "0", 99, -1, [], {}, 1.0, True):

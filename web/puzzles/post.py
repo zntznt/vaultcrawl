@@ -185,9 +185,11 @@ class Round(Puzzle):
         if o["on"] is not None and bag.get("e") in want:
             want.remove(bag["e"])
             bag.update(e=None, by=None, to=None)
-        for c in [c for c in o["tiles"] if c in shards and g.loads[c] in want]:
-            want.remove(g.level.bodies.pop(c))
-            del shards[c]
+        for c in o["tiles"]:
+            if c in shards and g.loads[c] in want:
+                want.remove(g.loads[c])
+                g.level.bodies.pop(c, None)
+                del shards[c]
         g.held = over.pop() if over else None
         for e in over:                         # one in your hand, the rest beside you
             (c := (w := self.look(g)).spot(o["cord"], 3)) and w.lay(c, e)
