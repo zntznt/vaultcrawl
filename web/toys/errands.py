@@ -96,13 +96,11 @@ class Errands(Toy):
     def take(self, g, e):
         self.at(g).pop(e["at"], None)
         e.update(at=None, held=True, hp=g.player.hp)
-        g.fx.append(dict(t="errands", what="take", at=[g.player.x, g.player.y]))
-        a = g.holders.get(e["note"])
+        a, say = g.holders.get(e["note"]), "You have the parcel. Get it to the Keeper."
         if a and not a.awake and (g.player.x, g.player.y) in g._room(e["note"]):
             g._rouse(a)
-            g.log(f"You have the parcel, and {a.name.split(' of ')[0]} is awake. Get it to the Keeper.")
-        else:
-            g.log("You have the parcel. Get it to the Keeper.")
+            say = f"You have the parcel, and {a.name.split(' of ')[0]} is awake. Get it to the Keeper."
+        g.fx.append(dict(t="errands", what="take", at=[g.player.x, g.player.y], say=say))      # said here and not in the log, most of which is not shown while you walk
 
     # ---------------------------------------------------------------- the Keeper, on its way
     def leads(self, g, a):
@@ -144,15 +142,14 @@ class Errands(Toy):
             elif g.player.hp < e["hp"] and me not in g._busy(("errands",)) - {me} and me not in g.steps and me not in g._gates:
                 self.lay(g, e, me)
                 e["fell"] = True
-                g.fx.append(dict(t="errands", what="drop", at=[*me]))
-                g.log("The parcel falls out of your hands.")
+                g.fx.append(dict(t="errands", what="drop", at=[*me], say="The parcel falls out of your hands."))
             e["hp"] = g.player.hp
         elif e["k"] == "burn" and not self.dry(g, e["note"]):
             self.thanks(g, e, who)
         elif e["k"] == "bring" and led is who:
             if who.hp < e["hp"]:
                 g.led = None
-                g.log("The Keeper is hurt, and stays where it is. Go and fetch it.")
+                g.fx.append(dict(t="errands", what="hurt", at=[who.x, who.y], say="The Keeper is hurt, and stays where it is. Go and fetch it."))
             elif (who.x, who.y) in room or me in room and max(abs(who.x - me[0]), abs(who.y - me[1])) <= 2:
                 g.led = None
                 if a := g.holders.get(e["note"]):
