@@ -12,7 +12,7 @@ MORE.puzzles.tailor = {
   draw(o, light) {
     const all = o.gongs.filter(c => c[2] >= 0), first = Math.max(...all.map(c => c[2]), 0), now = [];
     for (const c of o.gongs) { const [x, y] = px2(c), hot = o.done || c[2] >= 0 && c[2] < 2; spr(hot ? "tagonglit" : "tagong", x, y + 16, { m: 5 }); if (hot) light(x, y, 10, 60, GOLD, .7); if (c[2] === 0) now.push([x, y]);
-      if (!o.done && c[2] >= 0 && o.on) tagline(c[2] === first ? "1st" : `+${first - c[2]}`, x, y + 14, 30, c[2] === first ? GOLD : LATE); }      // it was struck, and so many turns after the first
+      if (!o.done && c[2] >= 0 && o.on) tagline(c[2] === first ? "1st" : `+${first - c[2]}`, x, y + 14, 40, c[2] === first ? GOLD : LATE); }      // it was struck, and so many turns after the first
     if (rang !== st) { rang = st; for (const [x, y] of now) hoop(x, y, 5, 44, .7, GOLD, { n: 44 }); }
     if (o.on && !o.done) { const [x, y] = px2(o.box); tagline(o.late > 0 ? `${o.late} late` : `${all.length} of ${o.gongs.length}`, x, y + 14, 50, o.late > 0 ? LATE : GOLD); }
   },
