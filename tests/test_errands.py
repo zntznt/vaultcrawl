@@ -199,5 +199,5 @@ def test_a_keeper_takes_nothing_without_a_word(asked):
     bag.add({"scrap": 5})
     had = bag.total()
     for _ in range(3):
-        s.reply({"do": "act"})
+        g.interact()                               # what A comes to when nothing else is to be had
     assert bag.total() == had
