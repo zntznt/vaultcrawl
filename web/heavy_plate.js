@@ -14,19 +14,19 @@ const sheet = (g, torn) => { const hole = (x, y) => torn && Math.hypot((x - 14) 
 MORE.sprites.push(make => { make("hvplate", W, H, g => sheet(g)); make("hvtorn", W, H, g => sheet(g, true));
   make("hvstain", W, H, g => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (on(x, y) && y > 9 + Math.sin(x * .9) * 1.6 + (x % 5 === 0 ? 2 : 0) && y !== 15 && x > 1 && x < W - 2) g.p(x, y, [255, 255, 255], .25); }); });
 
-const plate = (x, y, z, worn, o = {}) => { spr("hvplate", x, y, { m: 6, z, ...o }); if (worn !== null) spr("hvstain", x, y + .5, { m: 6, z, c: EL[NAMES[worn]], ...o }); };
+const plate = (x, y, z, worn, o = {}) => { spr("hvplate", x, y, { m: 6, z, ...o }); if (worn !== null) spr("hvstain", x, y + .5, { m: 6, z: z + .5, c: EL[NAMES[worn]], ...o }); };
 
 MORE.heavy.plate = {
-  draw(o, x, y, light) {
-    const { worn, bare, lies, off } = o.more;
-    if (!bare) { const s = off && !calm ? Math.sin(time * 40) * 1.5 : 0; plate(x + s, y + 1, 12, worn); if (worn !== null) light(x, y - 20, 14, 40, EL[NAMES[worn]], .35); return; }
+  draw(o, x, y, ...more) {
+    const light = more.at(-1), { worn, bare, lies, off } = o.more;
+    if (!bare) { const s = off && !calm ? Math.sin(time * 40) * 1.5 : 0; plate(x + s, y + 16, 34, worn, { w: 34, h: 31 }); if (worn !== null) light(x, y - 20, 14, 40, EL[NAMES[worn]], .35); return; }
     if (!lies) return;
     const [X, Y] = px2(lies), far = Math.hypot(X - x, Y - y) || 1, run = calm ? 0 : time * .8 % 1;
-    spr({ w: 34, h: 12 }, X + 3, Y + 8, { m: 3, c: [.03, .03, .06], k: .5 }); plate(X, Y + 6, 0, worn, { w: 34, h: 15 });      // it lies flat
+    spr({ w: 34, h: 12 }, X + 3, Y + 8, { m: 3, c: [.03, .03, .06], k: .5 }); plate(X, Y + 6, 0, worn, { w: 40, h: 20 });      // it lies flat
     for (let u = 16 + run * 12; u < far - 14; u += 12) spr({ w: 4, h: 3 }, x + (X - x) / far * u, y + 2 + (Y - y) / far * u, { m: 3, c: PALE, k: .9 });      // and that is where it wants to go
     brackets(X, Y, PALE, .8);
   },
-  door(o, x, y) { spr({ w: 24, h: 6 }, x + 4, y + 3, { m: 3, c: [.03, .03, .06], k: .5 }); spr("hvtorn", x, y + 2, { m: 6 }); },
+  door(o, x, y) { spr({ w: 28, h: 7 }, x + 5, y + 9, { m: 3, c: [.03, .03, .06], k: .5 }); spr("hvtorn", x, y + 8, { m: 6, w: 32, h: 30 }); },
 };
 MORE.acts.plate = f => { const [x, y] = px2(f.at), [X, Y] = px2(f.to); shake = Math.max(shake, 5); cry("plate off", x, y, PALE, 52); hoop(x, y + 4, 4, 40, .4, BARE, { n: 40 }); if (!calm) { burst(x, y, "", 16, BARE, 1.1); later(.18, () => hoop(X, Y + 5, 26, 4, .25, BARE, { n: 24 })); } };
 MORE.acts.plated = f => { const [x, y] = px2(f.at); cry("plate on", x, y, BARE, 48); hoop(x, y + 4, 30, 6, .35, BARE, { n: 30 }); };
