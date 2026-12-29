@@ -415,9 +415,9 @@ def silverfish(w, f):
         return w.did(f, "eat")
     if body:
         return w.to(f, body, 2)
-    page = next((d for d in w.s["drops"] if d["k"] == "page" and w.gap(d["at"], f["at"]) <= 5), None)
+    page = None if f["rest"] else next((d for d in w.s["drops"] if d["k"] == "page" and w.gap(d["at"], f["at"]) <= 5), None)
     if page and page["at"] == f["at"]:
-        page["k"], page["left"] = "scrap", 40
+        page["k"], page["left"], f["rest"] = "scrap", 40, 40      # one page fills it for a while, as a crumb does the hen
         return w.did(f, "ate")
     if page:
         return w.to(f, page["at"])
@@ -1458,7 +1458,7 @@ class Life(Toy):
     def act(self, g):
         from web.toys import TOYS
         do = next((o[5] for o in self.deeds(g) if o[1] == "a"), None)
-        if do is None or any(t.name == "puzzles" and t.corded(g) for t in TOYS):      # there the page offers the cord
+        if do is None or any(o[0] == "a" for t in TOYS if t is not self for o in t.can(g)):      # what the page offers is what is done: `can` steps back for these as well
             return False
         do()
         g.pass_turn()

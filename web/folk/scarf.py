@@ -35,6 +35,12 @@ class Scarf(Person):
             return w.g.level.bodies.get(c, CHARGE)
         return next((d["k"] for d in w.s["drops"] if d["at"] == c and d["k"] in ("scrap", "page")), None)
 
+    def game(self, w):
+        """A page laid out for a run (web/puzzles/scarf.py), if there is one: (where it lies, where home is, are you there to play)."""
+        o = next((o for o in w.g.level.toys.get("puzzles", {}).get("list", ()) if o["k"] == "scarf" and not o["done"]), None)
+        c = o and next((d["at"] for d in w.s["drops"] if d["id"] == o["page"]), None)
+        return (c, o["home"], w.me in o["tiles"]) if c else (None, None, False)
+
     def loose(self, w, at, r) -> list:
         lie = {*w.shards, *(d["at"] for d in w.s["drops"] if d["k"] in ("scrap", "page"))}
         return sorted(c for c in lie if w.gap(c, at) <= r and c != w.me and c in w.s["floor"] and c not in w.s["dark"] and c not in w.g.marks)
@@ -117,8 +123,8 @@ class Scarf(Person):
             return self.play(w, f)
         f["rest"] = max(0, f.get("rest", 0) - 1)
         tailor = w.person("tailor")
-        if f["rest"]:                          # she tells him all about it
-            if not (tailor and 1 < w.gap(tailor["at"], f["at"]) <= FAR and w.to(f, tailor["at"], 2)):
+        if f["rest"]:                          # she tells him all about it, unless there is a page to run with
+            if not (tailor and not self.game(w)[2] and 1 < w.gap(tailor["at"], f["at"]) <= FAR and w.to(f, tailor["at"], 2)):
                 w.wander(f, .7)
             return True
         if self.seek(w, f) or self.tease(w, f):
@@ -151,7 +157,9 @@ class Scarf(Person):
     def seek(self, w, f) -> bool:
         """The thing that somebody else would most like to have; and what the cook is after, because he is so slow."""
         cook = w.person("cook")
-        near = [c for c in self.loose(w, f["at"], FAR) if c not in f.get("dull", ())]
+        page, home, on = self.game(w)          # that one is no fun without you, and with you there is nothing better
+        near = [c for c in self.loose(w, f["at"], 2 * FAR if on else FAR) if (on and w.gap(c, home) > 2 if c == page else c not in f.get("dull", ()))]
+        near = [page] if page in near else [c for c in near if w.gap(c, f["at"]) <= FAR]
         fun = lambda c: (sum(1 + (o["k"] == "hen") for o in self.keen(w, c)) + 2 * bool(cook and w.gap(cook["at"], c) <= 5), -w.gap(c, f["at"]), c)
         c = f.get("aim") if f.get("aim") in near else max(near, key=fun, default=None)
         if not c:
@@ -204,6 +212,9 @@ class Scarf(Person):
 
     def goal(self, w, f, tow=None) -> tuple:
         """Where home is, this time: by the tailor; or, if she likes you, near what you have yet to see to; or anywhere."""
+        page, home, _ = self.game(w)
+        if tow and tow == page:
+            return home
         if f["pose"] == "glad":
             return f["home"]
         way = self.path(w, f, f["at"], tow)
