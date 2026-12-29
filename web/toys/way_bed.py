@@ -55,6 +55,12 @@ class Bed(Toy):
         """Does it have you? Beside you, always."""
         return Senses.far(g, spot(a), (g.player.x, g.player.y)) < 2 or a.awake and g.knows(a)
 
+    @staticmethod
+    def will_have(g, a, bed) -> bool:
+        """Would it have you if you were on its bed and kept still? A step that was heard is over: the blind lose you when you lie down."""
+        with g.as_if([], bed):
+            return Senses.far(g, spot(a), bed) < 2 or a.awake and not wits(a)["blank"] and bool(g.sense.would(g, a))
+
     # ---------------------------------------------------------------- behind a door
     @staticmethod
     def shut_out(g, a, me) -> bool:
@@ -199,7 +205,7 @@ class Bed(Toy):
         full = {spot(o) for o in g.actors if o is not a and o.allegiance == "monster"} | g._town_tiles
         for k in range(turns + 1):
             with g.as_if([(a, at)], bed):
-                if g.sense.senses(g, a):
+                if g.sense.would(g, a):
                     return True
             d = bfs_step(g.level, at, bed, full)
             if not d or d == (0, 0):
@@ -215,7 +221,7 @@ class Bed(Toy):
     def offer(self, g) -> list:
         me = g.player.x, g.player.y
         note, a = self.beds(g).get(me, ("", None))
-        if not note or not self.out(g, a, me) or self.has(g, a):
+        if not note or not self.out(g, a, me) or self.will_have(g, a, me):
             return []
         left = STAY - self.at(g).get("n", 0)
         late, far = self.soon(g, a, me, left), self.steps(g, a, me)
@@ -226,7 +232,7 @@ class Bed(Toy):
         if o := self.offer(g):
             return o
         for bed, (n, a) in sorted(self.beds(g).items()):
-            if self.out(g, a, bed) and not self.has(g, a) and bed in g._eyes and bed not in g.marks and g.actor_at(*bed) is None and Senses.far(g, bed, (g.player.x, g.player.y)) <= 9 and g.route(bed):
+            if self.out(g, a, bed) and bed in g._eyes and not self.will_have(g, a, bed) and bed not in g.marks and g.actor_at(*bed) is None and Senses.far(g, bed, (g.player.x, g.player.y)) <= 9 and g.route(bed):
                 return [["g", "goto", [*bed], f"Go to the empty bed: stay {STAY} turns, and {g._title(n)} lights", not self.soon(g, a, bed, STAY)]]
         return []
 
@@ -249,7 +255,7 @@ class Bed(Toy):
             if bed in known:
                 away = self.out(g, a, bed)
                 out.append(dict(at=[*bed], title=g._title(n), who=short(a), out=int(away), n=s.get("n", 0) if bed == me else 0, of=STAY,
-                                has=int(away and self.has(g, a)), far=self.steps(g, a, bed) if away and (bed == me or bed in g._eyes) else 0))
+                                has=int(away and self.will_have(g, a, bed)), far=self.steps(g, a, bed) if away and (bed == me or bed in g._eyes) else 0))
         return dict(beds=out) if out else None
 
 

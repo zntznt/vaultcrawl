@@ -57,13 +57,13 @@ def test_stepping_over_it_or_off_it_begins_again(empty):
 def test_nothing_begins_while_it_has_you_or_lies_beside_you(empty):
     _, g, note, a, bed = empty
     wits(a).update(pin=None)
-    assert BED.has(g, a) and not BED.offer(g)
+    assert BED.has(g, a) and BED.offer(g)          # it heard you come: lie still, and it loses you
     BED.settled(g)
     assert not BED.at(g)["n"]
     wits(a).update(pin=bed)
     a.x, a.y = bed[0] + 1, bed[1]
     BED.settled(g)
-    assert not BED.at(g)["n"]
+    assert not BED.at(g)["n"] and not BED.offer(g)
 
 
 def test_it_feels_you_from_the_first_turn_and_comes_home(empty):
@@ -135,8 +135,9 @@ def test_when_that_room_lights_too_it_goes_on_and_never_stays_on_lit_ground(empt
         BED.turn(g)
         assert spot(a) not in g._town_tiles and a.guest not in seen
     assert a._home is None and a in g.actors and not a.awake
-    g.kill(a, "struck down")                      # and it is worth going after: once
-    assert g.taken[note] == 1 and sum(g.boons.values()) == 1
+    had = sum(g.boons.values())
+    g.kill(a, "struck down")                      # and it is worth going after
+    assert g.taken[note] == 1 and sum(g.boons.values()) == had + 1
 
 
 def test_it_still_comes_after_you_while_it_has_you(empty):
