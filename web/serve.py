@@ -451,10 +451,10 @@ class Session:
         g, p = self.game, self.game.player
         if g._on_surface():
             lamps = g.lamps()
-            goals = {(a.x, a.y): "the nearest dark room" for a in g.holders.values() if not self.spared(a)} | {
+            goals = {(a.x, a.y): "the nearest dark room" for a in g.holders.values() if not self.spared(a) and not getattr(a, "burden", "")} | {
                 pos: "the open way down" for r, pos in g.doors.items() if lamps[r][0] >= lamps[r][1] and r in self.unwon()}
             if not goals and g.land != g.last_region and lamps.get(g.land, (0, 0))[0] < lamps.get(g.land, (0, 0))[1]:
-                goals = {(a.x, a.y): "a dark room whose keeper leaves you be" for a in g.holders.values()}
+                goals = {(a.x, a.y): "a dark room whose keeper is too much for you as you are" if getattr(a, "burden", "") else "a dark room whose keeper leaves you be" for a in g.holders.values()}
             if g.land == HALL and g.came is not None:
                 goals = {at: "the door that was not here before" if self.new_door() else "the door to the last way down" for at, to in g.ways.items() if to == g.last_region}
             if not goals:                          # nothing left here: the door that is fewest doors from something

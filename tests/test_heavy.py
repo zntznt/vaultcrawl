@@ -1,0 +1,72 @@
+"""Keepers that are too much for you as you are: who carries what, what shows before you go in, and that you can always do without them."""
+import pytest
+
+from tests.test_relight import play  # noqa: F401
+from web.heavy import BURDENS
+from web.relight import LAMPS, LAND
+from web.toys import TOYS
+from web.toys.heavy import know
+
+HEAVY = next(t for t in TOYS if t.name == "heavy")
+
+
+def test_every_burden_says_what_it_is():
+    assert len(BURDENS) == 8 and all(b.name == k and b.word and b.rule.endswith(".") and b.sign.endswith(".") for k, b in BURDENS.items())
+
+
+def test_there_are_a_few_and_you_can_do_without_them(play):  # noqa: F811
+    g = play().game
+    met = 0
+    for r in g.m["regions"]:
+        if r["still"]:
+            continue
+        g._go(LAND + r["id"])
+        those = [a for a in g.holders.values() if getattr(a, "burden", "")]
+        met += len(those)
+        assert len({a.burden for a in those}) == len(those) and len(g.holders) - len(those) >= min(LAMPS, max(2, len(g.holders) - 1))
+        assert all(a.danger >= 3 and BURDENS[a.burden].word in a.name for a in those)
+        assert not (on := play_onward(g)) or not getattr(on, "burden", "")
+    assert met
+
+
+def play_onward(g):
+    near = g._reach((g.player.x, g.player.y))
+    return min((a for a in g.holders.values() if (a.x, a.y) in near and not getattr(a, "burden", "")), key=lambda a: near[a.x, a.y], default=None)
+
+
+def test_a_sign_first_and_the_rule_once_you_know(play):  # noqa: F811
+    g = play().game
+    a = next(a for a in g.holders.values() if getattr(a, "burden", ""))
+    door = HEAVY.at(g)["doors"][a.source]
+    g._eyes = set()
+    assert HEAVY.show(g, set()) is None
+    o = next(o for o in HEAVY.show(g, {tuple(door)})["list"] if o["note"] == a.source)
+    assert o["sign"] and "rule" not in o and "at" not in o
+    assert know(g, a) and not know(g, a)
+    o = next(o for o in HEAVY.show(g, {tuple(door)})["list"] if o["note"] == a.source)
+    assert o["rule"] == BURDENS[a.burden].rule
+
+
+def test_its_room_gives_twice(play):  # noqa: F811
+    g = play().game
+    a, b = (next(a for a in g.holders.values() if bool(getattr(a, "burden", "")) == is_) for is_ in (True, False))
+    for x, n in ((a, 2), (b, 1)):
+        g.fx = []
+        was = dict(g.boons)
+        g._relight(x.source, (x.x, x.y))
+        f = next(f for f in g.fx if f["t"] == "relit" and f["note"] == x.source)
+        assert g.boons[f["got"]] - was.get(f["got"], 0) == n
+
+
+@pytest.mark.parametrize("k", sorted(BURDENS))
+def test_the_page_gets_something_plain(play, k):  # noqa: F811
+    import json
+    g = play().game
+    a = next(iter(sorted(g.holders.items())))[1]
+    a.__dict__.pop("burden", None)
+    HEAVY.load(g, a, k, set(g._room(a.source)))
+    know(g, a)
+    a.awake = True
+    g._eyes = {(a.x, a.y)}
+    json.dumps(HEAVY.show(g, set(g._eyes)))
+    assert g.takes(a, 5, "blow") >= 0

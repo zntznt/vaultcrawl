@@ -97,6 +97,9 @@ class Toy:
         """The tiles on which no creature can mark this element. Its attack is laid with holes there, or not at all if nothing is left."""
         return set()
 
+    def arms(self, g, a):
+        """This creature has just been given its life and its attacks, or given them again: the place to change them."""
+
     def rests(self, g, c, element, own=None) -> str:
         """What the page should add to words that would leave something loaded lying on this tile, brought from `own`. It must change nothing."""
         return ""
@@ -126,10 +129,11 @@ from web.toys.fates import TOYS as FATES  # noqa: E402
 from web.toys.feet import TOYS as FEET  # noqa: E402
 from web.toys.growth import TOYS as GROWTH  # noqa: E402
 from web.toys.hands import TOYS as HAND  # noqa: E402
+from web.toys.heavy import TOYS as HEAVY  # noqa: E402
 from web.toys.hunters import TOYS as HUNTERS  # noqa: E402
 from web.toys.life import TOYS as LIFE  # noqa: E402
 from web.toys.lines import TOYS as LINES  # noqa: E402
 from web.toys.locks import TOYS as LOCKS  # noqa: E402
 from web.toys.sigils import TOYS as SIGILS  # noqa: E402
 
-TOYS = [t() for t in (*COUNTRY, *LOCKS, *GROWTH, *LIFE, *BEINGS, *SIGILS, *ALLIES, *HUNTERS, *BREWS, *GROUND, *HAND, *LINES, *FEET, *CORNERS, *FATES)]
+TOYS = [t() for t in (*COUNTRY, *LOCKS, *GROWTH, *LIFE, *BEINGS, *SIGILS, *ALLIES, *HUNTERS, *BREWS, *GROUND, *HAND, *LINES, *FEET, *CORNERS, *FATES, *HEAVY)]

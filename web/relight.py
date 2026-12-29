@@ -1067,6 +1067,8 @@ class Relit(Game):
         a.kind = self.creature_look(a)[0]
         if t := self.trade(a):
             t.arm(self, a)
+        for toy in TOYS:
+            toy.arms(self, a)
 
     def trade(self, a):
         """What this one is known for, if its kind is known for anything. A warden and a loose line go by other rules."""
@@ -1987,7 +1989,7 @@ class Relit(Game):
                 self.kill(a, "scattered")
         kind, node = self.subject(note), self.m["graph"]["nodes"].get(note, {})
         self._mend(MEND)
-        copies = (2 if note in self.hearts else 1) + chain
+        copies = (2 if note in self.hearts or getattr(lord, "burden", "") else 1) + chain       # and twice what is in it for one that was too much for you
         got = self.last_boon or "sword" if kind == "bench" else kind
         self._grant(got, copies)
         self.last_boon = got
