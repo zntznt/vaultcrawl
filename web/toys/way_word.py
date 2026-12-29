@@ -16,7 +16,7 @@ It lives on there. It keeps to its room and sleeps. While you are in there nobod
 one you struck just now. Whoever is of a house at odds with it goes for it, and it for them, with its own figure, which hurts you too. Hurt it yourself,
 and its house holds that against you.
 
-And the Keeper of a land speaks for its house. An errand done for it counts as two good turns. It takes matter as well, a piece more each time: to call
+And the Keeper of a land speaks for its house. One errand done for it, and its house stands with you. It takes matter as well, a piece more each time: to call
 off whoever was sent, for a room that is held against you, or for a good word. From nothing that is twelve, so an errand is the short way: but there is
 a way to be on good terms in any world, also where no rival of that house lives.
 """

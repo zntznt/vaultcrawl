@@ -6,6 +6,7 @@ import pytest
 from tests.test_relight import play  # noqa: F401
 from web.relight import CLOCK, Relit, gap, tag
 from web.toys import TOYS
+from web.toys.hunters import STAND
 from web.toys.senses import RUN, spot, wits
 from web.toys.way_gift import LEAD
 
@@ -146,3 +147,26 @@ def test_the_page_is_told_where_it_stands(room):
     d = s.state()["toys"]["way_gift"]
     assert d["near"]["note"] == note and next(o for o in d["list"] if o["note"] == note)["id"] == tag(a)
     assert all(gap(c, spot(a)) <= 4 for c in d["near"]["now"])
+
+
+def test_no_friend_is_robbed_for_nothing(room):
+    """Else you would have its power, and then its room for the asking."""
+    s, g, note, a = room()
+    hunters = next(t for t in TOYS if t.name == "hunters")
+    house = hunters.house(a)
+    assert house and "house" not in GIFT.words(g, note)
+    hunters.mind(g)["hurts"][house] = -STAND
+    assert hunters.spares(g, a) and "no longer stands with you" in GIFT.words(g, note)
+    lift(s, note)
+    assert hunters.mind(g)["hurts"][house] == 1 - STAND and not hunters.spares(g, a)
+    for _ in range(LEAD + 1):
+        a.awake or s.act("wait", None)
+    assert a.awake
+
+
+def test_whoever_owes_you_nothing_only_comes_after_you(room):
+    s, g, note, a = room()
+    hunters = next(t for t in TOYS if t.name == "hunters")
+    hunters.mind(g)["hurts"][hunters.house(a)] = 0
+    lift(s, note)
+    assert hunters.mind(g)["hurts"][hunters.house(a)] == 0

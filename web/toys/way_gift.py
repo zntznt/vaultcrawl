@@ -15,6 +15,7 @@ from functools import lru_cache
 
 from web.marks import ORTH
 from web.toys import Toy
+from web.toys.hunters import STAND, Hunters
 from web.toys.senses import RUN, WAKES, ears, spot, way, wits
 from web.toys.ways import ajar
 from web.worlds import HALL
@@ -33,6 +34,11 @@ def _rays(r, dx, dy) -> tuple:
             if (dx, dy) in line:
                 out.add(tuple(line[:line.index((dx, dy))]))
     return tuple(sorted(out, key=lambda line: (len(line), line)))
+
+
+def _toys():
+    from web.toys import TOYS             # this one is in it
+    return TOYS
 
 
 class Gift(Toy):
@@ -150,8 +156,16 @@ class Gift(Toy):
             return
         s.update(taken=True, due=LEAD + 1)
         g._hand(n, s["at"], 1, a)
+        if (house := Hunters.house(a)) and self.favour(g, a):      # no friend is robbed for nothing: else you would have its power, and then its room for the asking
+            next(t for t in _toys() if t.name == "hunters")._sway(g, house, 1)
         g.log(f"You lift the power out of {g._title(n)}. The room stays dark.")
         g.pass_turn()
+
+    @staticmethod
+    def favour(g, a) -> int:
+        """How many good turns its house has to your credit."""
+        house = Hunters.house(a)
+        return max(0, -next(t for t in _toys() if t.name == "hunters").mind(g)["hurts"][house]) if house else 0
 
     def words(self, g, n) -> str:
         from web.relight import BOONS
@@ -159,7 +173,7 @@ class Gift(Toy):
         what = BOONS[g.last_boon or "sword" if k == "bench" else k][0]
         a = g.holders[n]
         does = "is after you" if not g.sense.minds(g, a) else "comes here" if a.awake else "wakes, comes here"
-        return f"Lift {what}, once. No light, no lamp. In {LEAD} turns its keeper {does}"
+        return f"Lift {what}, once. No light, no lamp. In {LEAD} turns its keeper {does}" + (". Its house no longer stands with you" if (f := self.favour(g, a)) >= STAND else ". Costs a good turn with its house" if f else "")
 
     def offers(self, g):
         n = self.reached(g)

@@ -283,14 +283,15 @@ def keeper(play):  # noqa: F811
     return s, g, g.lands[g.land]["factionId"]
 
 
-def test_an_errand_done_is_a_good_turn(keeper):
+def test_an_errand_done_and_its_house_stands_with_you(keeper):
     s, g, house = keeper
     who, note = E.keeper(g), next(n for n in sorted(g.holders) if n not in g.hearts)
     e = dict(k="burn", note=note, over="", at=None, held=False, hp=0, land=g.land)
     g.errands = {g.land: e}
-    assert "good turn" in E.words(g, e)
+    assert "stand with you" in E.words(g, e)
+    H.mind(g)["hurts"][house] = 2          # whatever was before
     E.thanks(g, e, who)
-    assert H.mind(g)["hurts"][house] == -2 and house in H.mind(g)["owes"]
+    assert H.mind(g)["hurts"][house] == -STAND and house in H.mind(g)["owes"]
 
 
 def test_matter_calms_a_house_at_a_price_that_goes_up_and_says_so(keeper):
