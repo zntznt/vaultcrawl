@@ -17,7 +17,8 @@ const still = light => { const W = waits(), hid = new Set(W.map(key)); if (!W.le
     for (let q = 0; q < 4; q++) spr("threat" + q, X + (q & 1 ? 8 : -8), Y + (q > 1 ? 16 : 0), { m: 5, c: c[q % c.length].map(v => v * .42), k: .42 });
     es.forEach((e, i) => spr("sign" + e, X + (i - (es.length - 1) / 2) * 9, Y + 34, { m: 6, z: 19, c: [.62, .6, .6], k: .55 })); } };
 MORE.heavy.gloam = {
-  draw(o, x, y, light) { const n = o.more.light, sway = calm ? 0 : Math.sin(time * 1.6 + x) * 1.5;
+  draw(o, x, y, ...rest) { const light = rest.at(-1), n = o.more.light,      // the last one: a height comes before it
+      sway = calm ? 0 : Math.sin(time * 1.6 + x) * 1.5;
     spr(n ? "gloamlit" : "gloamout", x + sway, y + 3, { m: 6, z: 62, c: n ? [1.2, 1.1, .9] : [.8, .78, .8], k: n ? 1.2 : .2 });
     if (!n) return; for (let i = 0; i < Math.min(n, o.more.most); i++) spr({ w: 4, h: 4 }, x + (i - (n - 1) / 2) * 7, y + 3, { m: 3, z: 56, c: [1.2, 1, .55], k: 1.7 }); light(x, y, 40, 120, [1, .8, .42], .8); },
   door(o, x, y) { spr("gloamlaid", x + 9, y + 6, { m: 6, c: [.95, .92, .9], k: .25 }); },
