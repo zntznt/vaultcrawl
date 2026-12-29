@@ -729,7 +729,7 @@ class Session:
         if do in ("move", "goto", "explore"):
             blow = next((f for f in g.fx if f["t"] == "hit" and f["a"] == tag(p) and f["b"] in who), None)
             if blow:
-                return f"You struck {who[blow['b']]}" + (f" for {blow['n']}" if blow["n"] else ", which did nothing") + "."
+                return f"You struck {who[blow['b']]}" + (f" for {blow['n']}" if blow["n"] else ", to no effect") + "."
             rig = next((RIGS[f["what"]][0] for f in g.fx if f["t"] == "rig"), "") if do != "explore" else ""
             if rig:
                 return f"You chose: {rig}."
