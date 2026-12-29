@@ -16,7 +16,8 @@ from web.marks import ELEMENTS, forecast
 from web.puzzles import Puzzle
 
 NEAR = [(i, j) for i in (-1, 0, 1) for j in (-1, 0, 1) if i or j]
-DEALS = {1: ((5, 6, 6), (3,), 0), 2: ((5, 6, 6), (4,), .8), 3: ((6,), (5, 6), .8)}      # by difficulty: how many things, how many deeds it takes (a thing picked up is one, handing it over is one), how often one of them is there twice
+ASKS = 9                                                         # three on each, all different and nothing undone: it takes all six of them, so nothing that is lost or carried off ever helps
+DEALS = {1: ((3,), 0), 2: ((4,), .8), 3: ((5, 6), .5)}           # by difficulty: how many deeds it takes (a thing picked up is one, handing it over is one), and how often one of the six is there twice
 add = lambda p, *es: tuple(sorted((*p, *es)))                    # noqa: E731
 
 
@@ -102,13 +103,13 @@ def way(pans, n, deep=8, hand=None, pocket=None) -> list | None:
 
 
 def holds(pans, lies, deeds) -> bool:
-    """The same on the squares: whichever they go to first, and whoever stands in the way, nothing comes to lie where it was not meant to."""
-    seen, todo = set(), [(tuple(sorted(lies.items())), None, None, 0, (tuple(add((), *(lies[c] for c in p if c in lies)) for p in pans), None))]
+    """The same on the squares: whichever they go to first, and even if somebody stands in the way once, nothing comes to lie where it was not meant to."""
+    seen, todo = set(), [(tuple(sorted(lies.items())), None, None, 0, False, (tuple(add((), *(lies[c] for c in p if c in lies)) for p in pans), None))]
     while todo:
         if (s := todo.pop()) in seen:
             continue
         seen.add(s)
-        lies, hand, pocket, n, want = s
+        lies, hand, pocket, n, met, want = s
         lies, at = dict(lies), lambda c: next((k for k, p in enumerate(pans) if c in p), None)
         if any(c < d and lies[c] == lies[d] and (c[0] == d[0] or c[1] == d[1]) for c in lies for d in lies):      # two of a kind in line go off (web/toys/lines.py)
             return False
@@ -116,10 +117,10 @@ def holds(pans, lies, deeds) -> bool:
         go = [(c, d) for c in lone for d in lone if goes(lies[c], lies[d])] if pocket is None else [(None, d) for d in lone if goes(pocket, lies[d])]
         for c, d in go:
             rest = {t: e for t, e in lies.items() if t != c}
-            bare = [t for t in sorted(((d[0] + i, d[1] + j) for i, j in NEAR), key=lambda t: (abs(t[0] - d[0]) + abs(t[1] - d[1]), t)) if t not in rest][:2]
+            bare = [t for t in sorted(((d[0] + i, d[1] + j) for i, j in NEAR), key=lambda t: (abs(t[0] - d[0]) + abs(t[1] - d[1]), t)) if t not in rest][:2 - met]
             if any(at(t) != at(d) for t in bare):
                 return False
-            todo += [(tuple(sorted({**rest, t: pocket if c is None else lies[c]}.items())), hand, None, n, want) for t in bare]
+            todo += [(tuple(sorted({**rest, t: pocket if c is None else lies[c]}.items())), hand, None, n, met or t != bare[0], want) for t in bare]
         if go:
             continue
         if (tuple(add((), *(e for c, e in lies.items() if at(c) == k)) for k in (0, 1)), pocket) != want:
@@ -128,14 +129,14 @@ def holds(pans, lies, deeds) -> bool:
             continue
         if deeds[n] is None:
             (end,) = after(want[0], hand)
-            todo.append((tuple(sorted(lies.items())), None, hand, n + 1, end))
+            todo.append((tuple(sorted(lies.items())), None, hand, n + 1, met, end))
             continue
         k, e = deeds[n]
         left = less(want[0][k], e) if hand is None else add(less(want[0][k], e), hand)
         (end,) = after(tuple(left if i == k else p for i, p in enumerate(want[0])), pocket)
         for c in [c for c in lies if lies[c] == e and at(c) == k]:
             left = {t: x for t, x in lies.items() if t != c} | ({c: hand} if hand is not None else {})
-            todo.append((tuple(sorted(left.items())), e, pocket, n + 1, end))
+            todo.append((tuple(sorted(left.items())), e, pocket, n + 1, met, end))
     return True
 
 
@@ -147,12 +148,12 @@ class Scales(Puzzle):
         f = self.two(g)
         if not f or f.get("half"):
             return None
-        (x, y), (w, h), (many, deeds, twice) = at, size, DEALS[hard]
+        (x, y), (w, h), (deeds, twice) = at, size, DEALS[hard]
         flat, wide = w >= h, max(w, h) == 7
         spots = [(x + k + i, y + 1 + j) if flat else (x + 1 + j, y + k + i) for k in ((0, 4) if wide else (-1, 3)) for i in range(3) for j in range(3)]
         pans = [spots[:9], spots[9:]]
         for _ in range(600):
-            es = rng.sample(range(6), rng.choice(many))
+            es = rng.sample(range(6), 6)
             if rng.random() < twice:
                 es[0] = es[1]
                 rng.shuffle(es)
@@ -162,11 +163,9 @@ class Scales(Puzzle):
                 continue
             sure, maybe, _ = known(start, deeds[-1])
             first = lambda have, n: min((d for s, d in have.items() if level(s[0], n)), default=99)      # noqa: E731
-            asked = [n for n in (4, 9) if first(sure, n) in deeds and first(maybe, n) > 2]
-            if not asked:
+            if first(sure, ASKS) not in deeds or first(maybe, ASKS) < 3:
                 continue
-            n = rng.choice(asked)
-            plan = way(start, n, deeds[-1])
+            plan = way(start, ASKS, deeds[-1])
             for _ in range(60):
                 lies = {c: e for p, es in zip(pans, start) for c, e in zip(rng.sample(p, len(es)), es)}
                 if holds(pans, lies, plan):
@@ -175,7 +174,7 @@ class Scales(Puzzle):
                 continue
             mid = (x + 2 + wide, y + 2) if flat else (x + 2, y + 2 + wide)
             f.update(e=None, found=6, want=None, at=mid, home=mid)      # what lies there came out of their pockets, and this is what they want now
-            o = dict(box=(mid[0], y) if flat else (x, mid[1]), cord=(mid[0], y + h - 1) if flat else (x + w - 1, mid[1]), pans=pans, mid=mid, flat=flat, asks=n, laid=lies, deeds=len(plan), had=None, lent=False, was=lies)
+            o = dict(box=(mid[0], y) if flat else (x, mid[1]), cord=(mid[0], y + h - 1) if flat else (x + w - 1, mid[1]), pans=pans, mid=mid, flat=flat, asks=ASKS, laid=lies, deeds=len(plan), had=None, lent=False, was=lies)
             self.put(g, lies)
             return o
         return None
