@@ -223,7 +223,7 @@ class Tail(Puzzle):
             how += " The girl with the scarf is walking with you, and not playing."
         elif mind(g, "scarf")["you"] < -1:
             how += " The girl with the scarf does not play with you any more."
-        return f"The page has to pass over all {n} stamps. {how}"
+        return f"The page has to pass over {'both' if n == 2 else f'all {n}'} stamps. {how}"
 
     def shows(self, g, o):
         at = self.lies(g, o)
