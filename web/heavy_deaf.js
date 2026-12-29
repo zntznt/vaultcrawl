@@ -19,8 +19,8 @@ MORE.heavy.deaf = {
       arcs(ear, you ? RED : GOLD, 1, calm ? 0 : 2 * Math.abs(sway)); light(X, Y + 4, 12, 44, you ? RED : GOLD, .3);
       if (n < 40) for (let i = 1; i < n; i++) spr({ w: 4, h: 3 }, x + dx * i / n, y + dy * i / n + 5, { m: 3, z: 2, c: you ? RED : GOLD, k: calm ? 1 : .6 + .6 * Math.max(0, Math.sin(time * 6 + i)) }); }
     if (you && next) arcs(next, DIM, 1.2, 0);
-    for (const s of [-1, 1]) spr("dfear", x + s * (you ? 17 : 10) + (you ? 0 : lean), y + 3, { m: 6, z: you ? 14 : 32 + (s === Math.sign(lean) && !calm ? sway : 0), flip: s, ...(you ? { c: RED } : {}) });
+    for (const s of [-1, 1]) spr("dfear", x + s * (you ? 17 : 10) + (you ? 0 : lean), y + 3, { m: 6, z: you ? 14 : 32 + (s === Math.sign(lean) && !calm ? sway : 0), flip: s, ...(you ? { c: [1.05, .6, .48] } : {}) });
   },
-  door(o, x, y) { spr("dffelt", x, y + 9, { m: 5 }); },
+  door(o, x, y) { spr("dffelt", x - 17, y + 8, { m: 6, c: [.95, .95, .95], k: .3 }); },      // to one side: you stand in front of the middle
 };
 }
