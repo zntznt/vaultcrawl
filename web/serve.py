@@ -131,9 +131,10 @@ class Stage(Relit):
 
 
 class Session:
+    plain = False                # did the page ask for the facts and no advice? See `can` and `plainly`
+
     def __init__(self, world: str, vault: str | None, brain: str, chronicle: bool):
         self.opts = (world, vault, brain, chronicle)
-        self.plain = False       # the page asked for the facts and no advice: see `can` and `plainly`
         self.lock = threading.Lock()
         register_brains()
         self.new()
