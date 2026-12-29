@@ -1456,8 +1456,9 @@ class Life(Toy):
         return next((c for c, r in doors if waits(r)), None) or next((c for c, r in doors if f"land:{r}" not in g._realms), None)
 
     def act(self, g):
+        from web.toys import TOYS
         do = next((o[5] for o in self.deeds(g) if o[1] == "a"), None)
-        if do is None:
+        if do is None or any(o[0] == "a" for t in TOYS if t is not self for o in t.can(g)):      # what the page offers is what is done: `can` steps back for these as well
             return False
         do()
         g.pass_turn()
