@@ -93,6 +93,8 @@ class Corners(Toy):
         to = g.lap((p.x + i, p.y + j))
         if to not in self.skirt(g) or not self._worth(g, to, self.at(g)[to]["kept"]) or not g.level.walkable(*to) or g.actor_at(*to) or to in g.system("structures").traps:
             return False
+        if g.firm():
+            return g.stops(a, f"{a.name.split(' of ')[0]} pushes, and you do not budge.")
         marks = dict(g.marks)
         pile(marks, to, (self.at(g)[to]["kept"], 1, 99))
         p.x, p.y = to

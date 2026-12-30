@@ -149,6 +149,9 @@ class Heavy(Toy):
         """It has had enough of you. You lie before its room, and it is back in its bed, whole."""
         from web.relight import BODY
         p, door, name = g.player, self.at(g).get("doors", {}).get(a.source), a.name.split(" of ")[0]
+        if g.firm():
+            a.stir = 0
+            return g.stops(a, f"{name} would throw you out, and you do not budge. It has to begin again.")
         g.fx.append(dict(t="heavy", what="out", at=[p.x, p.y], say=f"{name} throws you out. Nothing you did to it has held: get something ready, or leave it be."))
         BODY.lame(g, a)
         if door and g.holders.get(a.source) is a and (a.x, a.y) in (room := set(g._room(a.source))):
@@ -179,8 +182,9 @@ class Heavy(Toy):
             return ""
         from web.relight import BODY
         left, (part, life) = ENOUGH - n, BODY.yields(g)
+        firm = ". But not if you stand still" * any(i.firm(g) for i in BODY.has(g))
         cost = "your Stand-in is gone" if g.standins else f"your {part} give{'s' * (part[-1] != 's')} way, for {life}"
-        return f"{n} attacks, and it is no worse off." + (f" {'One more' if left == 1 else f'{left} more'} and it throws you out: {cost}." if left < 4 else " It strikes wider and rests less.")
+        return f"{n} attacks, and it is no worse off." + (f" {'One more' if left == 1 else f'{left} more'} and it throws you out: {cost}{firm}." if left < 4 else " It strikes wider and rests less.")
 
     def show(self, g, known):
         from web.relight import tag           # it is what loads this file

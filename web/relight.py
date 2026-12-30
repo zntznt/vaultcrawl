@@ -48,6 +48,7 @@ BLOW = (0, 4, 6, 8, 10, 13, 15)
 LEASH = 9                             # as far as a keeper that knows where you are comes after you. When it wakes, and when it loses you: web/toys/senses.py
 BEHIND = 3                            # whoever is after you when you go through a door comes out of it as many turns later as it was steps behind, and never sooner than this
 LAMPS = 4                             # rooms that open a region's way down; wardens that open the last
+SHORT = 2                             # turns whoever tries to move you is open, when nothing can move you
 SNAP = 3                              # turns the one left standing is open, when what it was bound to falls
 CHAIN = 2                             # how many more of its power the last to fall can give, one for each tie snapped in the same fight
 KNOT, LEAD = 8, 3                     # rooms lit before anything may tie a knot, ground you cannot walk out of, and the turns you get
@@ -572,6 +573,7 @@ class Relit(Game):
         me, loads = (self.player.x, self.player.y), {c: e for c, e in self.loads.items() if c != own}
         stand, todo, lit, seeds, froze = {id(a): (a.x, a.y) for a in self.actors}, [(at, element)], [], [], set()
         foes = [a for a in self.actors if a.allegiance == "monster"]
+        ride = ride and not any(i.firm(self) for i in BODY.has(self))      # what you set off yourself, you set off standing still
         for c, e in todo:                          # it grows as charge finds more
             tiles = self.spread(c, e)
             lit.append((c, e))
@@ -861,6 +863,8 @@ class Relit(Game):
         at, me, far, who = c, (self.player.x, self.player.y), 0, self.actor_at(*c)
         while far < n or at in slick and far:      # on ice it goes on until something stops it
             t = self.lap((at[0] + way[0], at[1] + way[1]))
+            if t == me and who is not None and self.hostile(self.player, who) and self.firm():      # as good as a wall
+                return dict(to=at, far=far, stop="wall", at=t)
             if t == me or t in self.steps or t in self._gates:
                 break
             if (other := self.actor_at(*t)) is not None and other is not who:

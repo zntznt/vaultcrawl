@@ -57,6 +57,10 @@ class Ill:
     def struck(self, g, run):
         """You have just struck, with this much of a run behind it."""
 
+    def firm(self, g) -> bool:
+        """Is there nothing that moves you while you stand still?"""
+        return False
+
     def offers(self, g, fight: bool) -> list:
         """What you can do now that you could not before: [argument, words, is it pressing]. The argument is a list of strings, sent back to `do`."""
         return []

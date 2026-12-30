@@ -110,7 +110,7 @@ class Beings(Toy):
 
     def words(self, g, way, plain=False) -> str:
         n, who = turns(LASTS.get(way, 0)), "the nearest one" if plain else self.foes(g)[0].name.split(" of ")[0]
-        wind = f", and the wind takes you {'on' if plain else WAY[g.heading]}" if plain or g.heading else ""
+        wind = f", and the wind takes you {'on' if plain else WAY[g.heading]}" if plain or g.heading and not g.firm() else ""
         return {"drift": f"marks pass under you for {n}{wind}", "hush": f"{who} stops where it is for {n}",
                 "small": f"for {n} they go for where you {'were' if plain else 'stand now'}", "echo": f"for {n} whoever is awake near you goes the way you go",
                 "lantern": "you see much further", "eyeless": "you see the whole of wherever you are"}[way]
@@ -253,7 +253,7 @@ class Beings(Toy):
 
     def next(self, g):
         """Where the wind would take you from here, or None."""
-        if not g.heading:
+        if not g.heading or g.firm():
             return None
         to = g.lap((g.player.x + g.heading[0], g.player.y + g.heading[1]))
         return to if self._free(g, to) and to not in g.system("structures").traps else None

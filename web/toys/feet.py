@@ -61,7 +61,7 @@ class Feet(Toy):
             to = w["to"]
             if to in g.marks and g.signed.get(to) is a or to in g._town_tiles and a.allegiance == "monster":
                 continue                              # it would stand on a mark of its own, or on lit ground: a square less, then
-            if not w["far"] and w["stop"] in ("", "wall"):      # with no way to go it hurts nobody: back against a wall it just stands there
+            if not w["far"] and w["stop"] in ("", "wall") and w["at"] != (g.player.x, g.player.y):      # with no way to go it hurts nobody: back against a wall it just stands there
                 return None
             if you != NOWHERE and g.fair():
                 with g.as_if([(a, to)]):
@@ -97,11 +97,11 @@ class Feet(Toy):
         lies = [g.level.__dict__.setdefault("bodies", {}), g.system("decay").corpses, g.system("structures").crystals]
         was, had, loads = (g.marks, g.damp, g.actors, g.signed, getattr(g.level, "ice", {})), [dict(d) for d in lies], g.loads      # what falls now is not set off by what felled it
         left, wet, now = step(g.marks, g.wet(), g.law)
-        due = lambda c: now.get(c, (0,))[0]
+        due, firm = lambda c: now.get(c, (0,))[0], you == (g.player.x, g.player.y) and g.firm()      # who cannot be moved may well stay
         hit = {id(a): ((a.x, a.y), *now.get((a.x, a.y), (0, 0))[:2]) for a in g.actors}
         lost = {id(a): g.feels(a, due((a.x, a.y))) if due((a.x, a.y)) else 0 for a in g.actors}
         then = SimpleNamespace(hit=hit, lost=lost, held={k for k, (_, n, has) in hit.items() if n and has >> ICE & 1}, stray=set())
-        with g.as_if([(a, (a.x, a.y)) for a in g.actors], NOWHERE if due(you) else you):      # a square that goes off: nobody plans on your staying there
+        with g.as_if([(a, (a.x, a.y)) for a in g.actors], NOWHERE if due(you) and not firm else you):      # a square that goes off: nobody plans on your staying there
             try:
                 g.marks, g.damp, g.signed, g.level.ice = left, wet, {c: a for c, a in g.signed.items() if c in left}, wet.ice
                 self._felled(g, then)
