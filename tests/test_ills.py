@@ -69,9 +69,9 @@ def test_it_is_asked_everywhere(odd):
     assert g.born(Harm(4, 4, 1 << FIRE)) == 0 and g.born(4) == 4
     g._wound(None, Harm(4, 4, 1 << FIRE), what=1 << FIRE)
     assert g.felt_it == (0, 1 << FIRE)
-    was = g.player.hp
+    g.fx = []
     s.act("wait")
-    assert g.player.hp == was - 1
+    assert [f["n"] for f in g.fx if f["t"] == "body" and f["what"] == "price"] == [1]      # and the light you stand in may give it back
     st = s.state()
     assert st["toys"]["body"]["ills"] == {"odd": {"n": 1}} and any(o[2] == ["body", ["odd", "hum"]] for o in st["can"])
     s.act("use", ["body", ["odd", "hum"]])
