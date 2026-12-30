@@ -46,11 +46,11 @@ MORE.sprites.push(make => { const own = SHEETS[S.regions[S.land]?.biome] || SHEE
   make("foldeyes", 11, 4, g => { for (const x of [1, 7]) { g.r(x, 0, 3, 4, rgb("#fff0b8"), 1); g.r(x + 1, 1, 1, 2, DK); } }); make("foldlids", 11, 2, g => { for (const x of [1, 7]) g.r(x, 0, 3, 1, rgb("#8a93b8"), .5); });
 });
 const all = () => st.toys.folds || [], IN = [[0, -1], [-1, 0], [1, 0], [0, 1]];
-MORE.toys.folds = (l, light) => { for (const o of l) { const [x, y] = px2(o.at), [i, j] = IN[o.side], X = x - i * 32, Y = y - j * 32, on = o.dark ? 0 : 1, flip = o.side === 2 ? -1 : 1, wide = o.side === 1 || o.side === 2;
-  if (!o.open) { spr(o.side === 3 ? "foldshut3" : "foldshut0", x, y + 15, { m: 1 }); continue; }
+MORE.toys.folds = (l, light) => { for (const o of l) { const [x, y] = px2(o.at), [i, j] = IN[o.side], X = x - i * 32, Y = y - j * 32, on = o.dark ? 0 : 1, flip = o.side === 2 ? -1 : 1, wide = o.side === 1 || o.side === 2, z = isWall(o.at[0], o.at[1] + 1) ? 30 : 0;      // `z`: in front of the wall to the south, which would hide its foot
+  if (!o.open) { spr(o.side === 3 ? "foldshut3" : "foldshut0", x, y + 15 + z, { m: 1, z }); continue; }
   spr("foldsheet" + (wide ? 1 : 0), X, Y + 16, { m: 5, flip });
-  spr("foldopen" + (wide ? 1 : o.side) + on, x, y + (wide ? 19 : 15), { m: 1, flip }); light(x - i * 6, y - j * 8, 12, on ? 62 : 40, on ? [1.25, .82, .4] : [.32, .46, 1], on ? .6 : .4);
-  if (o.eyes) { const wink = !calm && (time * .23 + o.at[0] * .37) % 1 > .96, s = o.eyes < 2 || wink ? "foldlids" : "foldeyes"; if (!wide) spr(s, x, y + 16, { m: 6, z: o.side ? 7 : 24 }); else spr(s, x + i * 9, y + 20, { m: 6, z: 30, w: 8 }); } } };
+  spr("foldopen" + (wide ? 1 : o.side) + on, x, y + (wide ? 19 : 15) + z, { m: 1, flip, z }); light(x - i * 6, y - j * 8, 12, on ? 62 : 40, on ? [1.25, .82, .4] : [.32, .46, 1], on ? .6 : .4);
+  if (o.eyes) { const wink = !calm && (time * .23 + o.at[0] * .37) % 1 > .96, s = o.eyes < 2 || wink ? "foldlids" : "foldeyes"; if (!wide) spr(s, x, y + 16 + z, { m: 6, z: z + (o.side ? 7 : 24) }); else spr(s, x + i * 9, y + 20 + z, { m: 6, z: z + 30, w: 8 }); } } };
 // something has gone in: it is drawn as far as the paper, which shivers, and the rest of it is over there
 MORE.into = by => { const o = all().find(o => o.open && o.at[0] - IN[o.side][0] === by[0] && o.at[1] - IN[o.side][1] === by[1]); if (!o) return by; const [x, y] = px2(o.at); later(.14, () => { for (let k = 0; k < 14; k++) bit({ x: x + (hash(k, 1) - .5) * 26, y: y + 8, h: 6 + hash(k, 2) * 30, vx: -IN[o.side][0] * 40 + (hash(k, 3) - .5) * 50, vy: -IN[o.side][1] * 40, vh: 14, g: 60, life: .55, c: [1.1, 1, .8], k: 1.2 }); hoop(x, y + 6, 6, 24, .25, o.dark ? [.5, .65, 1.2] : [1.25, .9, .5], { n: 26 }); }); return o.at; };
 MORE.acts.fold = f => { for (const c of f.at) { const [x, y] = px2(c); hoop(x, y, calm ? 20 : 6, 26, .6, [1.2, .95, .6], { n: 36 }); for (let k = 0; k < 10; k++) bit({ x: x + (hash(k, c[0]) - .5) * 26, y: y + 10, h: 18, vx: (hash(k, 5) - .5) * 60, vh: 30, g: 90, life: .7, c: [1.1, .3, .3], k: 1.2 }); } };
