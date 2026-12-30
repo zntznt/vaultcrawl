@@ -1,15 +1,14 @@
-"""Capture the REAL game as an animated SVG for the GitHub Page.
+"""Capture the terminal game as an animated SVG.
 
 This drives the actual sandbox Game (same growth, same colours, same everything)
 and records a run of frames, then writes a single self-contained animated SVG.
-Because it calls the live game code, the demo is ALWAYS loyal to the current build
-— CI re-runs this on every push, so the page can never drift from reality.
+It calls the live game code, so what it shows is the build it is run from.
 
 No curses (headless-safe for CI): we read game.compose_frame() and colour each
 glyph with the same rules the terminal front-end uses, translating to ANSI-style
 colours baked straight into the SVG.
 
-Usage: python -m tools.capture_demo --world examples/world.json --out docs/demo.svg
+Usage: python -m tools.capture_demo --world examples/world.json --out demo.svg
 """
 from __future__ import annotations
 
@@ -188,7 +187,7 @@ def to_svg(frames, cell_w=8, cell_h=16, fps=6):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--world", default="examples/world.json")
-    ap.add_argument("--out", default="docs/demo.svg")
+    ap.add_argument("--out", default="demo.svg")
     ap.add_argument("--frames", type=int, default=48)
     ap.add_argument("--width", type=int, default=54)
     ap.add_argument("--height", type=int, default=22)

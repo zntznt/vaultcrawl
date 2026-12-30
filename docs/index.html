@@ -3,148 +3,218 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>vaultcrawl: your notes, as a roguelike</title>
-<meta name="description" content="Generate a terminal roguelike world from a folder of markdown notes. Notes are rooms, links are corridors, your most-linked obsession is the final boss.">
+<title>Vaultcrawl: a game that grows out of a folder of notes</title>
+<meta name="description" content="A turn-based roguelike made of cut paper. Every note in a folder becomes a room, and the links between them become the land. Play it in your browser, or on your own notes.">
+<link rel="canonical" href="https://zntznt.com/vaultcrawl/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Vaultcrawl">
+<meta property="og:title" content="Vaultcrawl">
+<meta property="og:description" content="A game that grows out of a folder of notes. Every note becomes a room. Play it in your browser.">
+<meta property="og:url" content="https://zntznt.com/vaultcrawl/">
+<meta property="og:image" content="https://zntznt.com/vaultcrawl/pic/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The word Vaultcrawl cut out of squared paper, and below it a hole in the sheet with a lit room in it, full of mushrooms, nets and small paper statues.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#dcc99c">
+<link rel="icon" type="image/png" href="pic/icon.png">
+<link rel="preload" href="vault.ttf" as="font" type="font/ttf" crossorigin>
 <style>
-  :root{
-    --bg:#0d0f14; --panel:#12141a; --ink:#d7dae0; --dim:#8b90a0;
-    --green:#8cc265; --cyan:#56b6c2; --gold:#e5c07b; --red:#e05561;
-    --mag:#c678dd; --blue:#61afef; --line:#232733;
-  }
-  *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{
-    margin:0; background:var(--bg); color:var(--ink);
-    font:16px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-    -webkit-font-smoothing:antialiased;
-  }
-  a{color:var(--cyan)} a:hover{color:var(--gold)}
-  .wrap{max-width:860px; margin:0 auto; padding:0 20px}
-  header{text-align:center; padding:64px 20px 20px}
-  h1{
-    font-size:clamp(38px,9vw,74px); margin:0; letter-spacing:2px; font-weight:800;
-    background:linear-gradient(90deg,var(--green),var(--cyan),var(--mag),var(--gold));
-    -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
-  }
-  .tag{color:var(--dim); font-size:clamp(14px,3.5vw,20px); margin-top:8px}
-  .cta{margin-top:26px; display:flex; gap:12px; justify-content:center; flex-wrap:wrap}
-  .btn{
-    display:inline-block; padding:10px 20px; border:1px solid var(--line);
-    border-radius:8px; text-decoration:none; color:var(--ink); background:var(--panel);
-    transition:border-color .15s,transform .1s;
-  }
-  .btn:hover{border-color:var(--cyan); transform:translateY(-1px); color:var(--ink)}
-  .btn.pri{border-color:var(--green); color:var(--green)}
-  .demo{margin:36px auto 8px; text-align:center}
-  .demo img{
-    width:100%; max-width:560px; border:1px solid var(--line); border-radius:10px;
-    box-shadow:0 12px 40px rgba(0,0,0,.5); image-rendering:auto;
-  }
-  .demo .cap{color:var(--dim); font-size:13px; margin-top:10px}
-  section{padding:44px 0; border-top:1px solid var(--line)}
-  h2{font-size:26px; margin:0 0 18px; color:var(--ink)}
-  .lede{color:var(--dim); max-width:64ch}
-  .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; margin-top:8px}
-  .card{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px}
-  .card h3{margin:0 0 8px; font-size:16px}
-  .card p{margin:0; color:var(--dim); font-size:14.5px}
-  .g{color:var(--green)} .c{color:var(--cyan)} .y{color:var(--gold)}
-  .r{color:var(--red)} .m{color:var(--mag)} .b{color:var(--blue)}
-  pre{
-    background:var(--panel); border:1px solid var(--line); border-radius:10px;
-    padding:16px 18px; overflow:auto; font-size:14px; line-height:1.5; color:var(--ink);
-  }
-  pre .p{color:var(--dim)}
-  .legend{display:flex; flex-wrap:wrap; gap:8px 18px; color:var(--dim); font-size:14px; margin-top:12px}
-  .legend b{color:var(--ink)}
-  footer{padding:40px 20px 60px; text-align:center; color:var(--dim); font-size:13px}
+  /* The page is the top sheet of a squared notebook, and one square of the paper is one floor square of the game: 32 pixels, 16 drawn ones.
+     Everything stands on those squares. A picture is a hole cut along them. Below the first sheet lie the others, in the order the holes show. */
+  @font-face{font-family:Vault;src:url(vault.ttf);font-display:swap}
+  :root{--q:32px;--n:45;--ink:#3a141c;--line:#6f4a6338;--face:#dcc99c;--under:#a98f68}
+  @media(max-width:1503px){:root{--n:41}} @media(max-width:1375px){:root{--n:39}} @media(max-width:1311px){:root{--n:31}} @media(max-width:1055px){:root{--n:29}} @media(max-width:991px){:root{--n:23}} @media(max-width:735px){:root{--n:19}} @media(max-width:607px){:root{--n:15}} @media(max-width:479px){:root{--n:11}} @media(max-width:351px){:root{--n:9}}
+  *{box-sizing:border-box} html{background:#1b2140;-webkit-text-size-adjust:100%}
+  body{margin:0;font:20px/32px Vault,Georgia,serif;color:var(--ink);-webkit-font-smoothing:none}
+  h1,h2,h3,p,ul,ol,pre,figure,dl,dd{margin:0;padding:0;font-weight:400;font-size:inherit} ul,ol{list-style:none} b,strong{font-weight:400}
+  h2{font-size:40px;line-height:48px;margin-top:-8px;margin-bottom:24px;text-wrap:balance} p,li,figcaption{text-wrap:pretty} p+p{margin-top:32px}
+  img{display:block} img,.live,.big,.beast,.folk button{image-rendering:pixelated}
+  a{color:inherit;text-decoration-thickness:2px;text-underline-offset:4px} :focus-visible{outline:4px solid var(--ring,#3a141c);outline-offset:4px}
+
+  /* a sheet. Its lower edge is cut along the squares, and it throws its shadow on the next */
+  .sheet{position:relative;overflow-x:clip;padding:var(--top,160px) 0 192px;margin-top:-96px;color:var(--ink)}
+  .sheet>i{position:absolute;inset:0;filter:drop-shadow(0 4px 0 var(--under)) drop-shadow(6px 14px 0 #0a0d1680);pointer-events:none}
+  .sheet>i::before{content:"";position:absolute;inset:0;background:linear-gradient(var(--line) 2px,#0000 2px) 50% 0/32px 32px,linear-gradient(90deg,var(--line) 2px,#0000 2px) 50% 0/32px 32px,url(pic/fleck.png) 50% 0/256px,var(--face);clip-path:polygon(0 0,100% 0,100% calc(100% - 64px),calc(50% + 624px) calc(100% - 64px),calc(50% + 624px) calc(100% - 32px),calc(50% + 336px) calc(100% - 32px),calc(50% + 336px) 100%,calc(50% + 80px) 100%,calc(50% + 80px) calc(100% - 64px),calc(50% - 16px) calc(100% - 64px),calc(50% - 16px) calc(100% - 32px),calc(50% - 496px) calc(100% - 32px),calc(50% - 496px) 100%,0 100%);image-rendering:pixelated}
+  .sheet:nth-of-type(even)>i::before{clip-path:polygon(0 0,100% 0,100% 100%,calc(50% + 560px) 100%,calc(50% + 560px) calc(100% - 32px),calc(50% + 176px) calc(100% - 32px),calc(50% + 176px) calc(100% - 64px),calc(50% + 48px) calc(100% - 64px),calc(50% + 48px) 100%,calc(50% - 144px) 100%,calc(50% - 144px) calc(100% - 32px),calc(50% - 560px) calc(100% - 32px),calc(50% - 560px) calc(100% - 64px),0 calc(100% - 64px))}
+  #top{--top:32px;margin-top:0;z-index:5} #fight{z-index:4;--face:#6a232c;--under:#2b0d14;--line:#ffd9a81c;--ink:#f6e2bd;--ring:#ffd978} #beasts{z-index:3;--face:#1f5150;--under:#0c2322;--line:#d8f0d81a;--ink:#f1ecca;--ring:#ffd978} #rest{z-index:2;--face:#1b2140;--under:#0a0d16;--line:#aab8ff17;--ink:#ece4cc;--ring:#ffd978;padding-bottom:96px} #rest>i::before{clip-path:none}
+  .wrap{position:relative;width:calc(var(--n)*var(--q));margin:0 auto}
+
+  /* ---- the first sheet */
+  .name{height:160px;padding-top:32px} .name img{width:912px;height:128px}
+  .first{position:relative;display:grid;grid-template:"say hole" auto "note hole" 1fr/448px 928px} .say{grid-area:say} .note{grid-area:note} .hole{grid-area:hole}
+  .say{padding-top:96px} .pitch{font-size:40px;line-height:48px;margin-bottom:16px;text-wrap:balance}
+  .press{display:inline-block;margin:32px 0 20px;padding:12px 26px 20px;font-size:30px;line-height:32px;text-decoration:none;color:#2a1410;background:#dca03a;box-shadow:inset 0 4px #ffd978,inset 0 -6px #a56c25,0 0 0 4px #3a2216,8px 12px 0 0 #3a22167a}
+  .press:hover{background:#ffcf70;box-shadow:inset 0 4px #fff3c4,inset 0 -6px #c98a2f,0 0 0 4px #3a2216,8px 12px 0 0 #3a22167a} .press:active{translate:0 4px;box-shadow:inset 0 4px #c98a2f,0 0 0 4px #3a2216,4px 6px 0 0 #3a22167a} .press:focus-visible{outline-offset:8px}
+  .note{margin:64px 32px 0 0} .note b{color:#8a2f1c} .note mark{background:none;color:#14504e}
+  .hole{position:relative;width:928px;height:736px} .hole img{width:928px;height:736px}
+  .live{position:absolute;background-repeat:no-repeat;pointer-events:none}
+  #you{width:96px;height:104px;background-image:url(pic/you.webp);background-size:768px 416px;left:608px;top:412px;animation:blink 4.1s step-end infinite} @keyframes blink{0%{background-position:0 0}97%{background-position:-96px 0}}
+  .walks{position:absolute;left:544px;bottom:-8px}
+  .hows{padding-top:128px}
+  .cols p{margin-top:0} .cols p+p,.cols h2+p+p{margin-top:32px} .cols{display:grid;column-gap:32px;row-gap:64px} .prose{max-width:608px}
+  .forms{grid-template-columns:368px 208px 208px 376px;justify-content:space-between;margin-top:32px} .forms div{height:256px;display:flex;align-items:end;padding-bottom:16px} .forms svg{display:block;height:160px;overflow:visible;margin-bottom:0}
+  .three{grid-template-columns:464px 464px 400px;column-gap:8px;margin:96px -16px 0} .three img{margin-bottom:0} .three figcaption{padding-left:16px}
+  /* ---- the second: fights */
+  .turns{grid-template-columns:704px minmax(0,1fr);margin-top:0} .turns .pic{position:relative;width:704px;height:608px;margin:-32px 0 0 -32px} .turns img{position:absolute;inset:0;width:704px;height:608px;visibility:hidden} .turns img.on{visibility:visible}
+  .now{min-height:128px;margin-top:32px} button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-font-smoothing:none}
+  button.press{color:#2a1410;background:#dca03a;margin:16px 0 0;font-size:20px;padding:6px 20px 14px} button.press:hover{background:#ffcf70}
+  .four{grid-template-columns:320px minmax(0,1fr);align-items:center;margin-top:128px}
+  .big{width:288px;height:312px;background:url(pic/you.webp) 0 0/2304px 1248px;animation:big 4.1s step-end infinite} @keyframes big{0%{background-position:0 0}97%{background-position:-288px 0}}
+  /* ---- the third: whoever lives there */
+  .beast{display:block;background-image:url(pic/beasts.webp);background-repeat:no-repeat;animation:beast 1.9s steps(12) infinite}
+  .habits{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:32px} .habits .beast{width:192px;height:192px;background-size:2304px 3456px;--w:-2304px;margin:0 0 16px -16px;background-position-y:calc(var(--i)*-192px)} .habits h3{font-size:30px;line-height:40px}
+  @keyframes beast{to{background-position-x:var(--w)}}
+  .herd{display:flex;flex-wrap:wrap;margin:64px -16px 0} .herd .beast{width:128px;height:128px;background-size:1536px 2304px;--w:-1536px;margin-right:-36px;background-position-y:calc(var(--i)*-128px)}
+  .worn{grid-template-columns:576px minmax(0,1fr);align-items:center;margin-top:128px} .worn img{width:576px;height:416px;margin-left:-32px}
+  /* ---- the last */
+  .ways{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:32px;margin-top:32px}
+  .folk{display:flex;flex-wrap:wrap;gap:16px 24px;margin:64px -16px 16px} .folk button{width:112px;height:112px;background:url(pic/people.webp) 0 calc(var(--i)*-112px)/336px 1120px;animation:none;position:relative} .folk button.on{background-position-x:-224px} .folk span,.hide{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .tells{min-height:96px;max-width:736px}
+  .card{position:relative;background:#dcc99c;color:#3a141c;padding:48px 48px 64px;margin-top:128px;box-shadow:0 0 0 2px #a98f68,0 0 0 4px #1a1016,12px 16px 0 #0a0d1699;--ring:#3a141c} .card .cols p+p{margin-top:0} .card .cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:64px;row-gap:32px}
+  pre{font:inherit;background:#1a1016;color:#f6ebc8;padding:16px 24px;margin:32px 0;overflow-x:auto;border-bottom:4px solid #6b421d;tab-size:2} pre i{font-style:normal;color:#ffcf70} code{font:inherit;color:#8a2f1c;white-space:nowrap} pre code{color:inherit;white-space:inherit} .forms figcaption{white-space:nowrap}
+  footer{padding-top:96px} footer p{max-width:736px}
+  @media(max-width:1503px){.first{grid-template-columns:384px 928px}}
+  @media(max-width:1375px){.first{grid-template-columns:320px 928px} .three{grid-template-columns:464px 464px;margin-left:0} .three figure:last-child{display:none}}
+  @media(max-width:1311px){.first{grid-template:"say" "hole" "note"/minmax(0,1fr)} .say{padding-top:48px;max-width:736px} .hole{margin:0 auto} .note{margin-top:96px;max-width:736px} .forms{grid-template-columns:400px 400px;justify-content:start;column-gap:96px} .turns,.worn{grid-template-columns:minmax(0,1fr)} .habits{grid-template-columns:repeat(2,minmax(0,1fr))} .folk{max-width:700px} .herd{max-width:712px}}
+  @media(max-width:991px){.name img{width:684px;height:96px;image-rendering:auto} .hole{left:50%;margin-left:-464px} .forms{column-gap:0;justify-content:space-between;grid-template-columns:352px 376px} .three,.ways,.card .cols{grid-template-columns:minmax(0,1fr)} .three figure:last-child{display:block} .three img{margin-left:-16px} .three figcaption{padding:0} .walks{left:448px;bottom:-48px}}
+  @media(max-width:735px){.name{height:96px;padding-top:32px} .name img{width:342px;height:48px;image-rendering:pixelated} .pitch,h2{font-size:30px;line-height:40px} h2{margin-bottom:16px} .press{padding-inline:14px;white-space:nowrap} .say{padding-top:32px}
+    .hole{margin-left:-624px} .forms{grid-template-columns:minmax(0,1fr);row-gap:48px} .forms div{height:auto} .turns .pic{left:50%;margin-left:-352px} .four{grid-template-columns:minmax(0,1fr)} .worn img{margin-left:-160px} .habits{column-gap:16px} .habits .beast{width:128px;height:128px;background-size:1536px 2304px;--w:-1536px;background-position-y:calc(var(--i)*-128px)} .three img{margin-left:calc(50% - 232px)}
+    .herd{margin-top:48px} .herd .beast{margin-right:-44px} .folk{gap:16px 0} .folk button{width:88px;background-position-x:-12px} .folk button.on{background-position-x:-236px} .card{padding:32px 16px 48px;margin-inline:-8px} pre{margin-inline:-16px;padding-inline:16px}}
+  @media(max-width:389px){.press{font-size:20px} .pitch{font-size:20px;line-height:32px}}
+  @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<header>
-  <h1>vaultcrawl</h1>
-  <div class="tag">your notes, explored as a roguelike</div>
-  <div class="cta">
-    <a class="btn pri" href="play/">play it now</a>
-    <a class="btn" href="https://github.com/zntznt/vaultcrawl">source on GitHub</a>
-    <a class="btn" href="#run">run it on your notes</a>
-    <a class="btn" href="#how">how it works</a>
-  </div>
-</header>
-
-<div class="wrap">
-  <p class="lede" style="margin:24px auto 0; text-align:center">Play the drawn version here, in a small invented notebook about an island.
-    Nothing to install: about 7 MB the first time, and your run stays in your browser.</p>
-  <div class="demo">
-    <!-- This SVG is captured from the ACTUAL game by CI on every push, so it never
-         drifts from the real build. A wanderer crossing the grown world of a vault. -->
-    <img src="demo.svg" alt="An animated ASCII map of a world grown from notes: buildings, colored terrain, a wandering @.">
-    <div class="cap">the real game, captured headlessly, regenerated by CI on every push, so this is always the current build</div>
-  </div>
-
-  <section id="what">
-    <h2>A knowledge graph <em>is</em> a world</h2>
-    <p class="lede">
-      Point vaultcrawl at a folder of markdown (an Obsidian vault, or any <code>.md</code>
-      directory) and it grows a traditional roguelike out of it. Your notes become
-      <span class="g">rooms</span>, links become <span class="c">corridors</span>, and your
-      most-linked obsession becomes the <span class="r">final boss</span>. Densely-connected
-      clusters grow into <span class="y">districts</span>; the words you actually wrote come
-      back to you, spoken by the things you meet.
-    </p>
-    <div class="cards">
-      <div class="card"><h3 class="g">Places, not levels</h3><p>A grown semilattice world (after Christopher Alexander): districts are note communities, buildings are notes, roads are graph seams. You wander it, not descend it.</p></div>
-      <div class="card"><h3 class="c">Colour is meaning</h3><p>Each place has a colour character: a grove blazes verdant, a market glows gold, a necropolis is ash grey. Crossing a border visibly shifts the world's hue.</p></div>
-      <div class="card"><h3 class="m">Your own words</h3><p>Creatures speak intact sentences from the note they grew out of. Recognition, not templates: it's unmistakably <em>your</em> vault talking back.</p></div>
-      <div class="card"><h3 class="y">Procedural faces</h3><p>Every creature you talk to has an ASCII portrait assembled Spore-style from its traits: a distinct face per note, deterministic.</p></div>
+<main>
+<section class="sheet" id="top"><i></i><div class="wrap">
+  <h1 class="name"><picture><source media="(max-width:735px)" srcset="pic/title_s.webp"><img src="pic/title.webp" width="912" height="128" alt="Vaultcrawl"></picture></h1>
+  <div class="first">
+    <div class="say">
+      <p class="pitch">A game that grows out of a folder of notes.</p>
+      <p>Every note is a room. You are a small book that got up and walks.</p>
+      <a class="press" href="play/">Play in your browser</a>
+      <p>Nothing to install. The first visit downloads about 8 MB. Your run stays in this browser.</p>
     </div>
-  </section>
-
-  <section id="how">
-    <h2>The one seam</h2>
-    <p class="lede">
-      A <b>deterministic mechanical skeleton</b> (tiers, depths, connectivity, what
-      region a thing lives in) authored by code, wearing a <b>semantic skin</b> (names,
-      lore, faction identities). The skin can never move a number. The same vault always
-      bakes the same world.
-    </p>
-    <div class="legend">
-      <span><b class="g">"</b> scrub</span>
-      <span><b class="c">o</b> well</span>
-      <span><b class="b">~</b> water</span>
-      <span><b>#</b> wall</span>
-      <span><b class="y">░</b> road</span>
-      <span><b class="y">&gt;</b> gate</span>
-      <span><b class="r">s</b> hostile</span>
-      <span><b>@</b> you</span>
+    <figure class="hole" id="hole">
+      <img src="pic/room.webp" width="928" height="736" fetchpriority="high" alt="A hole cut in the squared paper, and in it a lit room of the game: a knight on a wooden table, tall mushrooms, fishing nets, paper statues, a huge lotus that stands up out of the sheet. The words of the note lie on the floor.">
+      <div class="live" id="you"></div>
+      <figcaption class="walks" id="walks" hidden>Choose a square, and it walks there.</figcaption>
+    </figure>
+    <div class="note" role="group" aria-label="One note, as it is written">
+      <p><b># Model Ships</b></p>
+      <p style="margin-top:0">Every miniature on this shelf is a ship that sank. I build the figure of each one from the photographs. The small rigging takes longer than the grief. Painted from the <mark>[[Paint Shelf]]</mark>, named in the <mark>[[Storm of the Long Winter]]</mark>.</p>
     </div>
-  </section>
+  </div>
 
-  <section id="run">
-    <h2>Run it</h2>
-    <p class="lede">Pure Python, zero dependencies, no API key. The default generator is a
-      deterministic offline stub, so this runs on stock Python 3.10+.</p>
-<pre><span class="p"># bake a world from the sample vault (or point at your own folder)</span>
-python -m vaultcrawl.bake sample_vault -o world.json
+  <div class="hows">
+    <h2>The land comes from the links</h2>
+    <p class="prose">Here are the same six notes, linked four ways. The game drew each of these plans by itself.</p>
+    <div class="cols forms">
+      <figure><svg width="324" height="160" viewBox="0 0 162 80" aria-hidden="true"><g stroke="#a81f30" stroke-width="2" stroke-dasharray="6 4"><path d="M12 48L40 32"/><path d="M40 32L68 48"/><path d="M68 48L96 32"/><path d="M96 32L124 48"/><path d="M124 48L152 32"/></g><g shape-rendering="crispEdges"><path fill="#3a141c" d="M8 42h14v18h-14z"/><path fill="#fffbe8" d="M6 40h14v18h-14z"/><path fill="#b59e79" d="M8 44h10v2h-10zM8 48h10v2h-10zM8 52h6v2h-6z"/><path fill="#3a141c" d="M36 26h14v18h-14z"/><path fill="#fffbe8" d="M34 24h14v18h-14z"/><path fill="#b59e79" d="M36 28h10v2h-10zM36 32h10v2h-10zM36 36h6v2h-6z"/><path fill="#3a141c" d="M64 42h14v18h-14z"/><path fill="#fffbe8" d="M62 40h14v18h-14z"/><path fill="#b59e79" d="M64 44h10v2h-10zM64 48h10v2h-10zM64 52h6v2h-6z"/><path fill="#3a141c" d="M92 26h14v18h-14z"/><path fill="#fffbe8" d="M90 24h14v18h-14z"/><path fill="#b59e79" d="M92 28h10v2h-10zM92 32h10v2h-10zM92 36h6v2h-6z"/><path fill="#3a141c" d="M120 42h14v18h-14z"/><path fill="#fffbe8" d="M118 40h14v18h-14z"/><path fill="#b59e79" d="M120 44h10v2h-10zM120 48h10v2h-10zM120 52h6v2h-6z"/><path fill="#3a141c" d="M148 26h14v18h-14z"/><path fill="#fffbe8" d="M146 24h14v18h-14z"/><path fill="#b59e79" d="M148 28h10v2h-10zM148 32h10v2h-10zM148 36h6v2h-6z"/></g></svg><div><img src="pic/form_road.webp" width="368" height="152" loading="lazy" alt="Plan of a long, winding country with a path from end to end."></div><figcaption>One after another: a road.</figcaption></figure>
+      <figure><svg width="180" height="160" viewBox="0 0 90 80" aria-hidden="true"><g stroke="#a81f30" stroke-width="2" stroke-dasharray="6 4"><path d="M46 38L12 22"/><path d="M46 38L80 22"/><path d="M46 38L20 62"/><path d="M46 38L72 62"/><path d="M46 38L46 10"/></g><g shape-rendering="crispEdges"><path fill="#3a141c" d="M42 32h14v18h-14z"/><path fill="#fffbe8" d="M40 30h14v18h-14z"/><path fill="#b59e79" d="M42 34h10v2h-10zM42 38h10v2h-10zM42 42h6v2h-6z"/><path fill="#3a141c" d="M8 16h14v18h-14z"/><path fill="#fffbe8" d="M6 14h14v18h-14z"/><path fill="#b59e79" d="M8 18h10v2h-10zM8 22h10v2h-10zM8 26h6v2h-6z"/><path fill="#3a141c" d="M76 16h14v18h-14z"/><path fill="#fffbe8" d="M74 14h14v18h-14z"/><path fill="#b59e79" d="M76 18h10v2h-10zM76 22h10v2h-10zM76 26h6v2h-6z"/><path fill="#3a141c" d="M16 56h14v18h-14z"/><path fill="#fffbe8" d="M14 54h14v18h-14z"/><path fill="#b59e79" d="M16 58h10v2h-10zM16 62h10v2h-10zM16 66h6v2h-6z"/><path fill="#3a141c" d="M68 56h14v18h-14z"/><path fill="#fffbe8" d="M66 54h14v18h-14z"/><path fill="#b59e79" d="M68 58h10v2h-10zM68 62h10v2h-10zM68 66h6v2h-6z"/><path fill="#3a141c" d="M42 4h14v18h-14z"/><path fill="#fffbe8" d="M40 2h14v18h-14z"/><path fill="#b59e79" d="M42 6h10v2h-10zM42 10h10v2h-10zM42 14h6v2h-6z"/></g></svg><div><img src="pic/form_town.webp" width="196" height="204" loading="lazy" alt="Plan of a round country with houses about a square."></div><figcaption>All round one: a town.</figcaption></figure>
+      <figure><svg width="184" height="160" viewBox="0 0 92 80" aria-hidden="true"><g stroke="#a81f30" stroke-width="2" stroke-dasharray="6 4"><path d="M66 10L34 10"/><path d="M82 38L34 10"/><path d="M82 38L66 10"/><path d="M66 66L34 10"/><path d="M66 66L66 10"/><path d="M66 66L82 38"/><path d="M34 66L34 10"/><path d="M34 66L66 10"/><path d="M34 66L82 38"/><path d="M34 66L66 66"/><path d="M18 38L34 10"/><path d="M18 38L66 10"/><path d="M18 38L82 38"/><path d="M18 38L66 66"/><path d="M18 38L34 66"/></g><g shape-rendering="crispEdges"><path fill="#3a141c" d="M30 4h14v18h-14z"/><path fill="#fffbe8" d="M28 2h14v18h-14z"/><path fill="#b59e79" d="M30 6h10v2h-10zM30 10h10v2h-10zM30 14h6v2h-6z"/><path fill="#3a141c" d="M62 4h14v18h-14z"/><path fill="#fffbe8" d="M60 2h14v18h-14z"/><path fill="#b59e79" d="M62 6h10v2h-10zM62 10h10v2h-10zM62 14h6v2h-6z"/><path fill="#3a141c" d="M78 32h14v18h-14z"/><path fill="#fffbe8" d="M76 30h14v18h-14z"/><path fill="#b59e79" d="M78 34h10v2h-10zM78 38h10v2h-10zM78 42h6v2h-6z"/><path fill="#3a141c" d="M62 60h14v18h-14z"/><path fill="#fffbe8" d="M60 58h14v18h-14z"/><path fill="#b59e79" d="M62 62h10v2h-10zM62 66h10v2h-10zM62 70h6v2h-6z"/><path fill="#3a141c" d="M30 60h14v18h-14z"/><path fill="#fffbe8" d="M28 58h14v18h-14z"/><path fill="#b59e79" d="M30 62h10v2h-10zM30 66h10v2h-10zM30 70h6v2h-6z"/><path fill="#3a141c" d="M14 32h14v18h-14z"/><path fill="#fffbe8" d="M12 30h14v18h-14z"/><path fill="#b59e79" d="M14 34h10v2h-10zM14 38h10v2h-10zM14 42h6v2h-6z"/></g></svg><div><img src="pic/form_maze.webp" width="176" height="144" loading="lazy" alt="Plan of rooms joined to rooms, with no open ground."></div><figcaption>Each to all: a maze.</figcaption></figure>
+      <figure><svg width="336" height="160" viewBox="0 0 168 80" aria-hidden="true"><g stroke="#a81f30" stroke-width="2" stroke-dasharray="6 4"></g><g shape-rendering="crispEdges"><path fill="#3a141c" d="M10 12h14v18h-14z"/><path fill="#fffbe8" d="M8 10h14v18h-14z"/><path fill="#b59e79" d="M10 14h10v2h-10zM10 18h10v2h-10zM10 22h6v2h-6z"/><path fill="#3a141c" d="M50 48h14v18h-14z"/><path fill="#fffbe8" d="M48 46h14v18h-14z"/><path fill="#b59e79" d="M50 50h10v2h-10zM50 54h10v2h-10zM50 58h6v2h-6z"/><path fill="#3a141c" d="M72 8h14v18h-14z"/><path fill="#fffbe8" d="M70 6h14v18h-14z"/><path fill="#b59e79" d="M72 10h10v2h-10zM72 14h10v2h-10zM72 18h6v2h-6z"/><path fill="#3a141c" d="M110 36h14v18h-14z"/><path fill="#fffbe8" d="M108 34h14v18h-14z"/><path fill="#b59e79" d="M110 38h10v2h-10zM110 42h10v2h-10zM110 46h6v2h-6z"/><path fill="#3a141c" d="M142 10h14v18h-14z"/><path fill="#fffbe8" d="M140 8h14v18h-14z"/><path fill="#b59e79" d="M142 12h10v2h-10zM142 16h10v2h-10zM142 20h6v2h-6z"/><path fill="#3a141c" d="M154 56h14v18h-14z"/><path fill="#fffbe8" d="M152 54h14v18h-14z"/><path fill="#b59e79" d="M154 58h10v2h-10zM154 62h10v2h-10zM154 66h6v2h-6z"/></g></svg><div><img src="pic/form_plain.webp" width="376" height="244" loading="lazy" alt="Plan of a wide empty country with six rooms standing far apart."></div><figcaption>Not linked at all: a plain.</figcaption></figure>
+    </div>
+    <div class="cols three">
+      <figure><img src="pic/clock.webp" width="464" height="352" loading="lazy" alt="A blue room with a pendulum, a telescope, lamps and an orrery."><figcaption>Clock Repair</figcaption></figure>
+      <figure><img src="pic/paint.webp" width="464" height="352" loading="lazy" alt="A room with a rack of paints on a mat, easels, reeds and small ponds."><figcaption>Paint Shelf</figcaption></figure>
+      <figure><img src="pic/light.webp" width="400" height="352" loading="lazy" alt="A workshop with brick chimneys, heaps of coal, a boiler and a ladder."><figcaption>Lighthouse</figcaption></figure>
+    </div>
+  </div>
+</div></section>
 
-<span class="p"># walk it</span>
-python -m runtime.play world.json
+<section class="sheet" id="fight"><i></i><div class="wrap">
+  <div class="cols turns">
+    <div class="pic" id="pics"><img src="pic/six0.webp" width="704" height="608" alt="The fight, turn by turn, seen from above: a frozen room with two snowmen, you, a creature of red and white paper and the numbered squares." class=on loading="lazy"><img src="pic/six1.webp" width="704" height="608" alt="" loading="lazy"><img src="pic/six2.webp" width="704" height="608" alt="" loading="lazy"><img src="pic/six3.webp" width="704" height="608" alt="" loading="lazy"><img src="pic/six4.webp" width="704" height="608" alt="" loading="lazy"><img src="pic/six5.webp" width="704" height="608" alt="" loading="lazy"><img src="pic/six6.webp" width="704" height="608" alt="" loading="lazy"><img src="pic/six7.webp" width="704" height="608" alt="" loading="lazy"></div>
+    <div>
+      <h2>Fights are sums on the floor</h2>
+      <p>Most rooms are dark, and somebody holds them. It marks squares. The number is what a square will do when it goes off.</p>
+      <p>All that lies on one square adds up, and is multiplied by how many elements are in it. There are six: fire, water, charge, ice, acid and light.</p>
+      <p class="now" id="now" aria-live="polite">The keeper of this room has seen you. It is a Sentinel, and it has 18 life.</p>
+      <button class="press" id="next" type="button">Next turn</button>
+    </div>
+  </div>
+  <div class="cols four">
+    <div class="big" role="img" aria-label="You: a little book with a dark face, two lights for eyes and a lantern on a staff."></div>
+    <div class="prose">
+      <h2>You come in four parts</h2>
+      <p>What you do in a turn decides where you are hit. Standing still, it is the torso. A step, the legs. Your hands, the arms. A power, the head.</p>
+      <p>A part that comes to nothing is injured, and that is more odd than sad. An arm that has come off can be sent two or three squares away, to strike for you there. An eye that has come loose can be set down, and you see from there as well.</p>
+      <p>Whoever you were in earlier runs lies in the hall. What was never injured of them is still good, and can take the place of a ruined part.</p>
+    </div>
+  </div>
+</div></section>
 
-<span class="p"># or watch the headless AI demo</span>
-python -m runtime.play world.json --auto
+<section class="sheet" id="beasts"><i></i><div class="wrap">
+  <h2>Who lives there</h2>
+  <p class="prose">Eighteen kinds of creature, each with an attack of its own. The colour of its coat is the element, the pattern is the shape. Four of them have a habit as well.</p>
+  <div class="cols habits">
+    <div><i class="beast" style="--i:0"></i><h3>Echo</h3><p>Goes the way you just went. Nothing touches it while it has room to move.</p></div>
+    <div><i class="beast" style="--i:1"></i><h3>Wisp</h3><p>Shuts its wings and swallows what hits them. They open, and it comes out as a cross.</p></div>
+    <div><i class="beast" style="--i:2"></i><h3>Revenant</h3><p>Gets up again three turns after it falls, once, unless you set off its body.</p></div>
+    <div><i class="beast" style="--i:3"></i><h3>Scribe</h3><p>Uses you as its pen. Your steps write its title, and its title is what hurts it.</p></div>
+  </div>
+  <div class="herd" role="img" aria-label="The fourteen others, all moving: a frog with one big hand, a hedgehog, a swarm of bees, an owl, a peacock, a hare and more."><i class="beast" style="--i:4;animation-delay:-1.5s"></i><i class="beast" style="--i:5;animation-delay:-1.4s"></i><i class="beast" style="--i:6;animation-delay:-1.3s"></i><i class="beast" style="--i:7;animation-delay:-1.2s"></i><i class="beast" style="--i:8;animation-delay:-1.1s"></i><i class="beast" style="--i:9;animation-delay:-1.0s"></i><i class="beast" style="--i:10;animation-delay:-0.9s"></i><i class="beast" style="--i:11;animation-delay:-0.8s"></i><i class="beast" style="--i:12;animation-delay:-0.7s"></i><i class="beast" style="--i:13;animation-delay:-0.6s"></i><i class="beast" style="--i:14;animation-delay:-0.5s"></i><i class="beast" style="--i:15;animation-delay:-0.4s"></i><i class="beast" style="--i:16;animation-delay:-0.3s"></i><i class="beast" style="--i:17;animation-delay:-0.2s"></i></div>
+  <p class="prose" style="margin-top:32px">They are cut paper, after the alebrijes of Mexico: those of Pedro Linares and his family in Mexico City, and of the carvers of Oaxaca.</p>
+  <div class="cols worn">
+    <img src="pic/worn.webp" width="576" height="416" loading="lazy" alt="The little book in a blue room, with red moth wings on its back and a white blade on its arm.">
+    <div class="prose">
+      <h2>They leave something</h2>
+      <p>A Wisp leaves its wings, a Revenant one of its blades. Fold a piece on and the first hit takes it off. Staple it and it holds for three. Have the tailor sew it, and it stays.</p>
+      <p>Creatures want them too. One that is nearer to a piece than to you goes for the piece.</p>
+    </div>
+  </div>
+</div></section>
 
-<span class="p"># or play the drawn version in your browser, on your own notes</span>
-python -m web.serve world.json --vault sample_vault</pre>
-    <p class="lede" style="margin-top:16px">
-      Tag any note <code>#private</code> or <code>#nogame</code> and it never enters the
-      world. Not its words, not its title, not even a trace.
-    </p>
-  </section>
-</div>
+<section class="sheet" id="rest"><i></i><div class="wrap">
+  <h2>Not every dark room is a fight</h2>
+  <ul class="cols ways">
+    <li>Light every room its note links to, and whoever holds it may let go.</li>
+    <li>Stand well with a house, and its keepers give up a room for one good turn.</li>
+    <li>Stay on a keeper&rsquo;s bed while it is out looking for you.</li>
+    <li>Or leave the room dark, and lift what it holds from under the sleeper.</li>
+  </ul>
+  <p class="prose" style="margin-top:96px">Ten people go about their own business in there, whether you look or not.</p>
+  <div class="folk" id="folk"><button type="button" style="--i:0" class=on><span>The cook puts whatever lies about into his pot. The first bowl goes to whoever is hurt.</span></button><button type="button" style="--i:1"><span>The letter carrier takes what lies near one of them and leaves it beside the next. Nothing has ever stopped his round.</span></button><button type="button" style="--i:2"><span>The one with the map knows that the map is right. Where the ground is otherwise, he corrects the ground.</span></button><button type="button" style="--i:3"><span>The diver takes the floor for the top of the sea. He goes under and comes up somewhere else.</span></button><button type="button" style="--i:4"><span>The one with the cage has room for one thing. What is shut in is safe until she opens it.</span></button><button type="button" style="--i:5"><span>The two in one coat never agree. The red one takes what is warm, the blue one what is cool.</span></button><button type="button" style="--i:6"><span>The little one with the scarf hooks something loose and runs. Nobody has told the others that they are playing.</span></button><button type="button" style="--i:7"><span>The horn player knows three calls, plays them in the same order, and listens for an answer.</span></button><button type="button" style="--i:8"><span>The tailor cannot see anybody torn. In a fight he sews up whoever is hurt, on either side.</span></button><button type="button" style="--i:9"><span>The paper moon wants to see its own face, and for that it needs water.</span></button></div>
+  <p class="tells" id="tells" aria-hidden="true">The cook puts whatever lies about into his pot. The first bowl goes to whoever is hurt.</p>
 
-<footer>
-  vaultcrawl &middot; a terminal roguelike grown from your notes &middot;
-  <a href="https://github.com/zntznt/vaultcrawl">github.com/zntznt/vaultcrawl</a>
-</footer>
+  <div class="card" id="run">
+    <h2>Play it on your own notes</h2>
+    <p class="prose">The version on this site is set in an invented notebook about an island. For yours you need Python 3.10 or newer, and nothing else. Any folder of <code>.md</code> files will do.</p>
+<pre tabindex="0" aria-label="Commands"><code>git clone https://github.com/zntznt/vaultcrawl
+cd vaultcrawl
+python3 -m vaultcrawl.bake <i>sample_vault</i> -o my-world.json
+python3 -m web.serve my-world.json --vault <i>sample_vault</i></code></pre>
+    <div class="cols">
+      <p>That plays the sample notes that come with it. Put the path of your own folder in both places instead.</p>
+      <p>Your notes stay on your computer. The game sends nothing anywhere, and its page opens only on that computer. <code>my-world.json</code> holds pieces of your own wording, so keep it as private as the notes.</p>
+    </div>
+  </div>
+
+  <footer>
+    <p>The <a href="https://github.com/zntznt/vaultcrawl">source is on GitHub</a>, under the MIT license. There is a terminal version too: <code style="color:inherit">python3 -m runtime.play my-world.json</code></p>
+    <p style="margin-top:32px"><a href="play/">Play in your browser</a></p>
+  </footer>
+</div></section>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), calm = matchMedia("(prefers-reduced-motion: reduce)");
+// the fight, a turn at a time
+{ const pics = [...$("pics").children], says = ["The keeper of this room has seen you. It is a Sentinel, and it has 18 life.", "It marks five squares. Each will do 5, two turns from now, and you stand in the middle.", "You walk out from between them. The square you stand on now holds water and ice, 9 in all. Two elements, so it will do 18.", "You strike the Sentinel against the wall. Behind you the five go off, and nobody is there.", "You step out of the 18 as well. It has 8 life left.", "One more step, and you are beside the rod.", "You strike the rod. Lightning jumps from its corners and does 8.", "It falls, and the room is lit again."]; let n = 0;
+  $("next").onclick = () => { pics.forEach(p => { p.loading = "eager"; }); pics[n].className = ""; n = (n + 1) % pics.length; pics[n].className = "on"; $("now").textContent = says[n]; $("next").textContent = n === pics.length - 1 ? "From the start" : "Next turn"; }; }
+// who they are is said when you point at one, as in the game
+for (const b of $("folk").children) b.onclick = b.onfocus = b.onpointerenter = () => { $("folk").querySelector(".on").className = ""; b.className = "on"; $("tells").textContent = b.textContent; };
+// the little book walks: a square of the room is 64 wide. In the room, out by its door in the south, and then anywhere on the sheet
+{ const you = $("you"), hole = $("hole"), S = 64, room = (x, y) => x >= -9 && x <= 3 && y >= -4 && y <= 3, door = (x, y) => x === -3 && y > 3 && y < 6, paper = (x, y) => y > 4 && y < 7 && x > -23 && x < 5 || x > -23 && x < -11 && y > -8 && y < 7, free = (x, y) => room(x, y) || door(x, y) || paper(x, y);
+  let at = [0, 0], way = [], busy = 0, foot = 0, turn = 1;
+  const path = to => { const back = new Map([[at.join(), null]]), q = [at]; for (const c of q) { if (c.join() === to.join()) { const out = []; for (let k = c; back.get(k.join()); k = back.get(k.join())) out.unshift(k); return out; } for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const t = [c[0] + i, c[1] + j]; if (free(...t) && !back.has(t.join())) { back.set(t.join(), c); q.push(t); } } } return []; };
+  const put = (x, y) => { you.style.transform = `translate(${Math.round(x * S / 2) * 2}px,${Math.round(y * S / 2) * 2}px) scaleX(${turn})`; }, face = (row, f, flip) => { you.style.animation = "none"; you.style.backgroundPosition = `${-f * 96}px ${-row * 104}px`; turn = flip ? -1 : 1; };
+  const step = () => { const to = way.shift(); if (!to) { busy = 0; const r = +you.dataset.row; face(0, r === 2 ? 2 : r === 3 ? 4 : 0, turn < 0); put(...at); return; } const [x, y] = at, dx = to[0] - x, dy = to[1] - y, row = dx ? 2 : dy > 0 ? 1 : 3, t0 = performance.now(); you.dataset.row = row; foot ^= 4; at = to;
+    const go = now => { const k = Math.min(1, (now - t0) / 210); face(row, foot + Math.min(3, k * 4 | 0), dx < 0); put(x + dx * k, y + dy * k); k < 1 ? requestAnimationFrame(go) : step(); }; requestAnimationFrame(go); };
+  $("walks").hidden = false;
+  $("top").addEventListener("click", e => { if (e.target.closest("a,button") || String(getSelection())) return; const r = hole.getBoundingClientRect(), to = [Math.floor((e.clientX - r.left - 624) / S), Math.floor((e.clientY - r.top - 462) / S)]; if (!free(...to)) return; const p = path(to); if (calm.matches) { at = to; way = []; put(...to); return; } way = p; if (!busy) { busy = 1; step(); } }); }
+</script>
 </body>
 </html>
