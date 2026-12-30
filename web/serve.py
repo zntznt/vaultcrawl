@@ -747,6 +747,7 @@ class Session:
     def prices(self, out):
         """What an element on you asks for, said with everything it is asked for."""
         g, p = self.game, self.game.player
+        throw = "lay" if g.held is None else "hurl"
         def does(verb, arg):
             if verb == "move":
                 c = p.x + DIRS[arg][0], p.y + DIRS[arg][1]
@@ -755,8 +756,9 @@ class Session:
             if verb == "act":
                 return "take" if (p.x, p.y) in {*g.system("flora").plants, *g.system("structures").crystals} else ""
             if verb == "use":
-                return next(t for t in TOYS if t.name == arg[0]).hand(arg[1])
-            return {"wait": "still", "shove": "take", "toss": "lay", "build": "lay"}.get(verb, "")
+                hand = next(t for t in TOYS if t.name == arg[0]).hand(arg[1])
+                return throw if hand == "throw" else hand
+            return {"wait": "still", "shove": "take", "toss": throw, "build": "lay"}.get(verb, "")
         for o, i, verb, arg in (*((o, 3, o[1], o[2]) for o in out["can"]), *((o, 1, v, o[0]) for v, k in (("shove", "shoves"), ("toss", "throws"), ("build", "builds")) for o in out[k])):
             if n := BODY.price(g, does(verb, arg)):
                 o[i] += f". Costs you {n} life"

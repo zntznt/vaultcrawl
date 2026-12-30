@@ -702,7 +702,7 @@ class Relit(Game):
                      "Nothing that way to throw at." if self.system("salvage").inventory(self).total() else "You have no matter to throw.")
             return False
         self.fx.append(dict(t="throw", at=[self.player.x, self.player.y], to=list(hit["at"])))
-        self.deed = "lay"
+        self.deed = "lay" if self.held is None else "hurl"
         if hit["kind"] == "held":
             self.held = None
             self._let_go(hit)

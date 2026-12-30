@@ -57,6 +57,7 @@ FRESH, PRICE = 2, 1                   # turns for which the ground keeps what ha
 STAYS = {FIRE: 3, WATER: 3, CHARGE: 3, ICE: 3, ACID: 3, LIGHT: 9}      # turns for which it stays on you
 CALM = 9                              # LEASH in web/relight.py: with nobody awake so near, and nothing marked, it is over
 FURTHER = 4                           # squares further off from which you are seen with light on you
+LIKE = {"hurl": "lay", "throw": "lay"}                # to throw what you hold is to throw. Only an injury may tell them apart
 ASKS = {FIRE: "still", WATER: "lay", CHARGE: "strike", ICE: "step", ACID: "take"}
 SAYS = {FIRE: "Standing still", WATER: "Throwing, laying or making something", CHARGE: "Striking", ICE: "A step straight after a step", ACID: "Picking up, lifting, shoving or pulling"}
 DOES = {"still": "torso", "step": "legs"}                             # the rest is done with your hands
@@ -133,7 +134,7 @@ class Body(Toy):
     def price(self, g, does) -> int:
         """What it costs you to do this now. You are told beforehand."""
         on = (g.__dict__.get("flesh") or {}).get("on", {})
-        n = PRICE * any(ASKS.get(e) == does for e in on) if does and (does != "step" or g.run) else 0
+        n = PRICE * any(ASKS.get(e) == LIKE.get(does, does) for e in on) if does and (does != "step" or g.run) else 0
         n += sum(i.price(g, does) for i in self.has(g)) if does else 0
         return max(0, min(n, g.player.hp - 1))
 
@@ -141,7 +142,7 @@ class Body(Toy):
         """At once, before anything goes off."""
         does = self.does(g)
         if n := self.price(g, does):
-            e = next((e for e in g.flesh["on"] if ASKS.get(e) == does and (does != "step" or g.run)), None)
+            e = next((e for e in g.flesh["on"] if ASKS.get(e) == LIKE.get(does, does) and (does != "step" or g.run)), None)
             f, part = self.of(g), self.part(g)
             gone = self._take(f, part, n)
             g.player.hp -= n

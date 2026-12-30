@@ -65,7 +65,7 @@ class Toy:
 
     # ---- the four that reach into a fight. What they offer there goes in `strike`, as ["e", "use", [self.name, anything], words, hot]
     def hand(self, arg) -> str:
-        """What choosing this comes to, for what an element on you may ask for it (web/toys/body.py): "lay" to throw, lay or make something, "take" to
+        """What choosing this comes to, for what an element on you may ask for it (web/toys/body.py): "lay" to lay or make something, "throw", "take" to
         pick something up, lift it or shove it, "step", or "still". Nothing for anything else. `arg` is anything a page could send."""
         return ""
 
