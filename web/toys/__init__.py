@@ -64,6 +64,11 @@ class Toy:
         return []
 
     # ---- the four that reach into a fight. What they offer there goes in `strike`, as ["e", "use", [self.name, anything], words, hot]
+    def hand(self, arg) -> str:
+        """What choosing this comes to, for what an element on you may ask for it (web/toys/body.py): "lay" to throw, lay or make something, "take" to
+        pick something up, lift it or shove it, "step", or "still". Nothing for anything else. `arg` is anything a page could send."""
+        return ""
+
     def do(self, g, arg):
         """You chose what you offered: the page sent ["use", [name, arg]], where `arg` is anything a page could send. Spend the
         turn if it takes one (`g.wait()`), or do nothing and say why."""

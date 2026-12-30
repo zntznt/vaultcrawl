@@ -17,11 +17,21 @@ anything that is not so. It puts a price on something, or shows you less, and it
     Loose Page     one of your powers sleeps. Lay the page on the floor: within three squares of it that power counts double. Creatures go for it. Thread ends it, or a workbench
     Stutter        steps do not add up to a run; but you can blink two squares, over whatever is between. Working a machine ends it
 
+And before anything is injured, there is what the ground leaves on you. Where an attack has just gone off, its elements lie for two more turns, and whoever ends a turn there
+has them on them. While you have one, ONE thing you do costs 1 life, out of the part that does it. The page says so before you do it, and it never takes your last:
+
+    fire      standing still                               water   throwing, laying or making something
+    charge    striking                                     acid    picking up, lifting, shoving or pulling
+    ice       a step straight after another step           light   nothing. But you are seen from further off, and it clings for longer
+
+What undoes an element on the ground undoes it on you, and any water puts fire out. Once nobody is after you and nothing is marked, all but light is gone. The arts, the
+machines and a blink cost nothing, ever: they are the way round all six.
+
 One injury to a part, for now: FROM says which, and what kind of harm makes which is a matter of adding rows to it.
 """
 from __future__ import annotations
 
-from web.marks import CHARGE, ELEMENTS, FIRE, survivable
+from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, WATER, pair
 from web.toys import Toy
 
 PARTS = ("head", "arms", "torso", "legs")
@@ -41,6 +51,13 @@ INJURIES = {
     "loose": ("Loose Page", "One of your powers sleeps.", "Lay its page on the floor, and within three squares of it that power counts double. Creatures go for it.", "a thread of the tailor's, or a workbench and 2 matter"),
     "stutter": ("Stutter", "Steps do not add up to a run.", f"Every {AGAIN} turns you can blink two squares, over whatever is between. It leaves charge where you were.", "working a machine"),
 }
+FRESH, PRICE = 2, 1                   # turns for which the ground keeps what has gone off on it, and what the deed costs that an element asks for
+STAYS = {FIRE: 3, WATER: 3, CHARGE: 3, ICE: 3, ACID: 3, LIGHT: 9}      # turns for which it stays on you
+CALM = 9                              # LEASH in web/relight.py: with nobody awake so near, and nothing marked, it is over
+FURTHER = 4                           # squares further off from which you are seen with light on you
+ASKS = {FIRE: "still", WATER: "lay", CHARGE: "strike", ICE: "step", ACID: "take"}
+SAYS = {FIRE: "Standing still", WATER: "Throwing, laying or making something", CHARGE: "Striking", ICE: "A step straight after a step", ACID: "Picking up, lifting, shoving or pulling"}
+DOES = {"still": "torso", "step": "legs"}                             # the rest is done with your hands
 WAYS = {"l": (1, 0), "h": (-1, 0), "j": (0, 1), "k": (0, -1), "y": (-1, -1), "u": (1, -1), "b": (-1, 1), "n": (1, 1)}
 
 
@@ -58,7 +75,7 @@ class Body(Toy):
         p = g.player
         f = g.__dict__.get("flesh")
         if f is None:
-            f = g.flesh = dict(has=shares(p.max_hp), ill={}, whole=p.max_hp, max=p.max_hp, base=p._base_max_hp, page=None, blink=0)
+            f = g.flesh = dict(has=shares(p.max_hp), ill={}, whole=p.max_hp, max=p.max_hp, base=p._base_max_hp, page=None, blink=0, on={})
         if p._base_max_hp != f["base"] or p.max_hp != f["max"]:
             f["whole"] = f["whole"] + p._base_max_hp - f["base"] if p._base_max_hp != f["base"] else p.max_hp
             f["base"] = p._base_max_hp
@@ -100,10 +117,63 @@ class Body(Toy):
                 out.append(q)
         return out
 
-    @staticmethod
-    def part(g) -> str:
+    def part(self, g) -> str:
         """Which part a blow finds if it lands now."""
-        return g.deed or ("legs" if g.at and g.at != (g.player.x, g.player.y) else "torso")
+        does = self.does(g)
+        return does if does in PARTS else DOES.get(does, "arms")
+
+    @staticmethod
+    def does(g) -> str:
+        """What you did this turn: strike, lay or take; the part it was done with, if no element asks anything for it; or else a step, or standing still."""
+        return g.deed or ("step" if g.at and g.at != (g.player.x, g.player.y) else "still")
+
+    # ---------------------------------------------------------------- what the ground leaves on you
+    def price(self, g, does) -> int:
+        """What it costs you to do this now. You are told beforehand."""
+        on = (g.__dict__.get("flesh") or {}).get("on", {})
+        return PRICE * any(ASKS.get(e) == does for e in on) if g.player.hp > PRICE and (does != "step" or g.run) else 0
+
+    def pays(self, g):
+        """At once, before anything goes off."""
+        does = self.does(g)
+        if n := self.price(g, does):
+            e = next(e for e in g.flesh["on"] if ASKS.get(e) == does)
+            f, part = self.of(g), self.part(g)
+            gone = self._take(f, part, n)
+            g.player.hp -= n
+            g.fx.append(dict(t="body", what="price", part=part, e=ELEMENTS[e], n=n))
+            g.log(f"{SAYS[e]} with {ELEMENTS[e]} on you costs you {n}.")
+            for q in gone:
+                self._harm(g, f, q)
+
+    def fresh(self, g) -> dict:
+        """{tile: [the elements that lie there, turns left]}: where something has just gone off."""
+        return self.at(g).setdefault("fresh", {})
+
+    def lit(self, g) -> int:
+        """How much further off you are seen."""
+        return FURTHER * (LIGHT in (g.__dict__.get("flesh") or {}).get("on", {}))
+
+    def _clings(self, g, f, me):
+        """The end of a turn: one turn less of what is on you, and then what lies where you stand."""
+        on, lies = {e: n - 1 for e, n in f["on"].items() if n > 1}, self.fresh(g)
+        for e in range(6) if me in lies and me not in g._town_tiles else ():
+            if lies[me][0] >> e & 1:
+                if pair(e) in on:
+                    del on[pair(e)]
+                else:
+                    on[e] = STAYS[e]
+        if FIRE in on and me in g.wet():
+            del on[FIRE]
+        if not g.marks and not any(a.awake and g.hostile(g.player, a) and max(map(abs, g.off((a.x, a.y), me))) <= CALM for a in g.actors if hasattr(a, "awake")):
+            on = {e: n for e, n in on.items() if e == LIGHT}
+        for e in sorted(on.keys() - f["on"].keys()):
+            g.fx.append(dict(t="body", what="on", e=ELEMENTS[e]))
+        f["on"] = on
+        for c in [*lies]:
+            lies[c][1] -= 1
+            if not lies[c][1]:
+                del lies[c]
 
     def wounds(self, g, n):
         """You lose `n` life. `Relit._wound` has seen to everything that makes it less."""
@@ -215,6 +285,7 @@ class Body(Toy):
 
     def blown(self, g, gone):
         """An attack that lands on it is a hand on it."""
+        self.fresh(g).update({t: [what[1], FRESH + 1] for t, what in gone.items() if what[1] and t not in g._town_tiles and g.level.walkable(*t)})
         c = self.lying(g)
         a = g.went.get(c) if c in gone else None
         if a is not None and a in g.actors and a.hp > 0 and a.allegiance == "monster":
@@ -226,6 +297,7 @@ class Body(Toy):
         f = self.of(g)
         me, page = (g.player.x, g.player.y), f["page"]
         f["blink"] = max(0, f["blink"] - 1)
+        self._clings(g, f, me)
         if page and page["who"] is not None:
             a = page["who"]
             if a in g.actors and a.allegiance == "monster":
@@ -296,6 +368,9 @@ class Body(Toy):
     def can(self, g):
         return self._offers(g, False)
 
+    def hand(self, arg):
+        return "lay" if arg == ["lay"] else ""
+
     def do(self, g, arg):
         if not (isinstance(arg, list) and arg and all(isinstance(v, str) for v in arg)):
             return
@@ -344,7 +419,8 @@ class Body(Toy):
                         who=page["who"].name.split(" of ")[0] if page["who"] is not None else "", id=tag(page["who"]) if page["who"] is not None else 0, on=page["on"], near=REACH,
                         others=[[k, BOONS[k][0]] for k, n in g.boons.items() if n > 0 and k not in ONCE and k != page["kind"]] if page["at"] is None and not g.marks else [])
         full = shares(f["whole"])
-        return dict(parts=[dict(k=q, has=f["has"][q], most=self.holds(f, q), whole=full[q], ill=(i := f["ill"].get(q)) and [i["what"], *INJURIES[i["what"]], i["bad"], WORDS[i["bad"]], max(0, ROOMS - g.relit + i["lit"]) if i["bad"] == 1 else 0]) for q in PARTS],
+        on = [[ELEMENTS[e], n, f"{SAYS[e]} costs you {PRICE} life." if e in ASKS else f"You are seen from {FURTHER} squares further off.", ASKS.get(e, ""), self.price(g, ASKS.get(e))] for e, n in sorted(f["on"].items())]
+        return dict(on=on, fresh=[[*c, [e for i, e in enumerate(ELEMENTS) if has >> i & 1], n] for c, (has, n) in sorted(self.fresh(g).items()) if c in known and c not in g._town_tiles], parts=[dict(k=q, has=f["has"][q], most=self.holds(f, q), whole=full[q], ill=(i := f["ill"].get(q)) and [i["what"], *INJURIES[i["what"]], i["bad"], WORDS[i["bad"]], max(0, ROOMS - g.relit + i["lit"]) if i["bad"] == 1 else 0]) for q in PARTS],
                     whole=f["whole"], page=kept, blink=f["blink"], ways=[[k, [*c], g.felt(ahead.get(c, (0,))[0]), g.haven(c)] for k, c in self.blinks(g).items()])
 
 

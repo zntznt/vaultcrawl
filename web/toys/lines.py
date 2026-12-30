@@ -184,6 +184,9 @@ class Lines(Toy):
                 out.append([*do, (f"Shove the {g.lying(own)} there" if own else "Set your crystal down") + f": no attack in {ELEMENTS[e]} is drawn on you here", False])
         return out
 
+    def hand(self, arg):
+        return "lay"
+
     def do(self, g, arg):
         me = g.player.x, g.player.y
         if arg != "set" or not self._room(g, me):

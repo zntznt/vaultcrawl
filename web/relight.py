@@ -543,6 +543,7 @@ class Relit(Game):
         self.rigs[plan["at"]] = [plan["kind"], 0]
         self.fx.append(dict(t="build", what=plan["kind"], at=list(plan["at"])))
         self.log(f"You raise a {plan['kind']}.")
+        self.deed = "lay"
         super().wait(allow_heal=False)
         return True
 
@@ -684,7 +685,7 @@ class Relit(Game):
                      "Nothing that way to throw at." if self.system("salvage").inventory(self).total() else "You have no matter to throw.")
             return False
         self.fx.append(dict(t="throw", at=[self.player.x, self.player.y], to=list(hit["at"])))
-        self.deed = "arms"
+        self.deed = "lay"
         if hit["kind"] == "held":
             self.held = None
             self._let_go(hit)
@@ -707,7 +708,7 @@ class Relit(Game):
         if not self.dark_rules or me not in shards or me in self.system("sacrifice").shrines:
             return False
         had, self.held = self.held, FIRE if BODY.ails(self, "smoulder") else self.loads[me]
-        self.deed = "arms"
+        self.deed = "take"
         if had is None:
             del shards[me]
         self.level.bodies.pop(me, None)
@@ -846,7 +847,7 @@ class Relit(Game):
                 a.x, a.y = would["stand"][id(a)]
                 self._rouse(a)
         self.rigs[c][1] = COOL + 1
-        self.phased, self.deed, self.deed_rig = True, "arms", True      # a machine moved the ground: that is not a dodge
+        self.phased, self.deed, self.deed_rig = True, self.deed or "arms", True      # a machine moved the ground: that is not a dodge
         self.fx.append(dict(t="rig", what=kind, at=list(c), way=list(way)))
         super().wait(allow_heal=False)
         return True
@@ -935,7 +936,7 @@ class Relit(Game):
         if would is None:
             return self.log("Nothing to shove there.")
         kind, foe, p = would["kind"], would["foe"], self.player
-        self.deed = "arms"
+        self.deed = "take"
         if kind == "pull":
             return self._haul(would, dx, dy)
         if kind == "rig":
@@ -1919,7 +1920,7 @@ class Relit(Game):
         if not hasattr(foe, "awake"):
             self._arm(foe, 1)
         self.blows += 1
-        self.deed = "arms"
+        self.deed = "strike"
         at, me = (foe.x, foe.y), (self.player.x, self.player.y)
         self.struck_way = octant(*self.off(me, at))
         if n["sword"]:
@@ -2353,6 +2354,7 @@ class Relit(Game):
         for a in self.holders.values():            # asleep in its own room it mends, one a turn
             if a.allegiance == "monster" and not getattr(a, "awake", True) and 0 < a.hp < a.max_hp:
                 a.hp += 1
+        BODY.pays(self)
         self._tick()
         if self.steam:
             self._look()                           # some of it has only just come up

@@ -131,6 +131,9 @@ class Ground(Toy):
         name, turns = a.name.split(" of ")[0], ("now", "next turn")[-k] if k > -2 else f"in {-k} turns"
         return [["e", "use", ["ground", list(best["at"])], ("Throw a light into the " if best["cost"] else "Light the ") + ("weed" if self._weed(g, best["at"]) else "grass") + f": fire is at {name} {turns}, for {n}" + ("" if sure else " if it stays"), sure]]
 
+    def hand(self, arg):
+        return "lay"
+
     def do(self, g, arg):
         if not (isinstance(arg, list) and len(arg) == 2 and all(type(v) is int for v in arg)) or not (w := self.lit(g, tuple(arg))):
             return g.log("There is no dry grass there that you could light now.")

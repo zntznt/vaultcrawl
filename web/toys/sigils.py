@@ -98,6 +98,9 @@ class Sigils(Toy):
         free = [(k, c) for (i, j), k in KEYS.items() if self.free(g, c := (x + i, y + j))]
         return [(kind, k, w) for kind, s in self.carried(g).items() for k, c in free if (w := self.would(g, s, c))["way"]]
 
+    def hand(self, arg):
+        return "lay"
+
     def do(self, g, arg):
         if not (isinstance(arg, list) and len(arg) == 2 and all(isinstance(v, str) for v in arg) and arg[1] in WAYS):
             return

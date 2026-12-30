@@ -172,6 +172,7 @@ class Beings(Toy):
         elif arg in LASTS:
             self._start(g, arg, fight)
             g.show("become", what=arg)
+            g.deed = "arms"                        # you change: that is not standing still
             g.wait(False)
 
     def _start(self, g, way, foes):

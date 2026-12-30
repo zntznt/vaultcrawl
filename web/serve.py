@@ -370,6 +370,7 @@ class Session:
             marks=self.marks(ahead), kinds=g.law.kinds, steam=[[*c, n] for c, n in g.steam.items()], sparks=g.sparks, most=g.most(),
             arts=self.arts(), can=self.can(ahead), shoves=self.shoves(), throws=self.throws(), builds=self.builds(), goal=self.goal(), safe=self.safe(ahead), knot=self.knot(), held="" if g.held is None else ELEMENTS[g.held], spare=g.spare, alive=g.alive, won=g.won, fx=g.fx)
         out["noise"] = self.carries(out)
+        self.prices(out)
         if self.end and not g.alive:
             out["end"] = self.end
         g.fx, self.had = [], out
@@ -735,6 +736,23 @@ class Session:
                 out["push"][k]["say"] += say
         return rings
 
+    def prices(self, out):
+        """What an element on you asks for, said with everything it is asked for."""
+        g, p = self.game, self.game.player
+        def does(verb, arg):
+            if verb == "move":
+                c = p.x + DIRS[arg][0], p.y + DIRS[arg][1]
+                a = g.actor_at(*c)
+                return "strike" if a is not None and g.hostile(p, a) else "" if c in g.rigs or any(c in t.solid(g) for t in TOYS) else "step"
+            if verb == "act":
+                return "take" if (p.x, p.y) in {*g.system("flora").plants, *g.system("structures").crystals} else ""
+            if verb == "use":
+                return next(t for t in TOYS if t.name == arg[0]).hand(arg[1])
+            return {"wait": "still", "shove": "take", "toss": "lay", "build": "lay"}.get(verb, "")
+        for o, i, verb, arg in (*((o, 3, o[1], o[2]) for o in out["can"]), *((o, 1, v, o[0]) for v, k in (("shove", "shoves"), ("toss", "throws"), ("build", "builds")) for o in out[k])):
+            if n := BODY.price(g, does(verb, arg)):
+                o[i] += f". Costs you {n} life"
+
     def lamps(self) -> list:
         """The sealed ways down: where, how many lamps burn, how many it takes, whose region, which rooms count."""
         g, names = self.game, {r["id"]: r["name"] for r in self.game.m["regions"]}
@@ -764,6 +782,7 @@ class Session:
             return {}
         if not g.alive or g.won:
             return {}
+        g.deed = ""
         if self.talk is not None and do != "talk":
             self.talk = self.parley = None
         fn = self.converse if self.talk is not None else getattr(self, "do_" + do, None)
@@ -939,6 +958,7 @@ class Session:
             return None
         sac, me = g.system("sacrifice"), (g.player.x, g.player.y)
         if me not in sac.shrines:
+            g.deed = "take" if me in g.system("flora").plants else ""
             g.interact()
             return None
         offers = sac.offers_for(g, sac.shrines[me])
@@ -953,6 +973,7 @@ class Session:
     def do_use(self, arg):
         """[which toy, whatever it asked for]"""
         if isinstance(arg, list) and len(arg) == 2 and (toy := next((t for t in TOYS if t.name == arg[0]), None)):
+            self.game.deed = toy.hand(arg[1])
             return toy.do(self.game, arg[1])
 
     def do_cast(self, arg):
@@ -983,6 +1004,7 @@ class Session:
                 g.show("cast", what=skill.title())
         if ok:
             exercise(skill)
+            g.deed = "head"
             g.wait()
 
     def do_art(self, arg):

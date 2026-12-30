@@ -16,7 +16,7 @@ from functools import lru_cache
 from web.marks import ORTH
 from web.toys import Toy
 from web.toys.hunters import STAND, Hunters
-from web.toys.senses import RUN, WAKES, ears, spot, way, wits
+from web.toys.senses import RUN, WAKES, ears, shines, spot, way, wits
 from web.toys.ways import ajar
 from web.worlds import HALL
 
@@ -58,7 +58,7 @@ class Gift(Toy):
         if g.prey(a) != me or wits(a)["blank"]:
             return [set() for _ in louds]
         part = 4 if any(getattr(o, "awake", False) and g.holders.get(o.source) is o for o in g.actors) else 2
-        r, hear = WAKES // (part // 2), sense.minds(g, a)
+        r, hear = WAKES // (part // 2) + shines(g), sense.minds(g, a)
         far, eyes, out = sense.carry(g, bed, r), g._eyes, [set() for _ in louds]
         try:
             for i in range(-r, r + 1):
@@ -145,6 +145,9 @@ class Gift(Toy):
         """The room whose power you could lift from here, if its keeper lets you."""
         me = (g.player.x, g.player.y)
         return next((n for n, s in sorted(self.stands(g).items()) if self.full(g, n) and max(map(abs, g.off(me, s["at"]))) < 2 and g._sees(me, s["at"])), None)
+
+    def hand(self, arg):
+        return "take"
 
     def do(self, g, arg):
         n = self.reached(g)

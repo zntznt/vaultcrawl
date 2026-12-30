@@ -241,6 +241,9 @@ class Brews(Toy):
                 out.setdefault(kind, ["w", "use", [self.name, [kind, x, y]], f"{MAKES[kind][0]}, {MAKES[kind][1]} matter: {words}", hot])
         return [*out.values()]
 
+    def hand(self, arg):
+        return "lay"
+
     def do(self, g, arg):
         if not (isinstance(arg, list) and len(arg) == 3 and isinstance(arg[0], str) and arg[0] in MAKES and all(type(v) is int for v in arg[1:])):
             return None

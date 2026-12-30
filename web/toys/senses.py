@@ -43,6 +43,12 @@ def ails(g, what) -> bool:
     return BODY.ails(g, what)
 
 
+def shines(g) -> int:
+    """How much further off you are seen, with light on you."""
+    from web.relight import BODY
+    return BODY.lit(g)
+
+
 def spot(a) -> tuple:
     return a.x, a.y
 
@@ -99,13 +105,13 @@ class Senses(Toy):
     def senses(self, g, a, part=1) -> str:
         """What tells it where you are, without a sound of yours, or nothing."""
         r, me, here = profile(a).ranges, (g.player.x, g.player.y), spot(a)
-        d = self.far(g, here, me)
+        d, lit = self.far(g, here, me), shines(g)
         if d < 2:
             return "touch"
         for k, m in (("life", LIFE), ("mind", MIND)):
             if m in r and d <= min(NEAR, r[m]) // part:
                 return k
-        if SIGHT in r and d <= r[SIGHT] // part and self.seen(g, a, me, r[SIGHT]):
+        if SIGHT in r and d <= (r[SIGHT] + lit) // part and self.seen(g, a, me, r[SIGHT] + lit):
             return "sight"
         return "smell" if way(a) == "smell" and d <= r[SMELL] // (2 * part) and not self.masked(g) else ""
 
@@ -266,7 +272,7 @@ class Senses(Toy):
         if w["blank"]:
             w["blank"] -= 1
             return False
-        near = spot(a) in g._eyes and self.far(g, spot(a), (g.player.x, g.player.y)) <= WAKES // (part // 2)
+        near = spot(a) in g._eyes and self.far(g, spot(a), (g.player.x, g.player.y)) <= WAKES // (part // 2) + shines(g)
         if near and g.prey(a) == (g.player.x, g.player.y) and (how := self.senses(g, a, part) or noise and noise[3] and "hear"):
             self.woke(g, a, None, how)
         elif noise and not noise[3]:
@@ -312,7 +318,7 @@ class Senses(Toy):
     def empty(self, g, a, c) -> bool:
         """Can it tell from here that nobody is on this square? What it would sense if you were."""
         r, d = profile(a).ranges, self.far(g, spot(a), c)
-        return d < 2 or any(m in r and d <= min(NEAR, r[m]) for m in (LIFE, MIND)) or SIGHT in r and self.seen(g, a, c, r[SIGHT])
+        return d < 2 or any(m in r and d <= min(NEAR, r[m]) for m in (LIFE, MIND)) or SIGHT in r and self.seen(g, a, c, r[SIGHT] + shines(g))
 
     def leads(self, g, a) -> bool:
         """It has no more than a square to go by. It strikes there if you might be, once. Else it goes and looks."""
@@ -348,8 +354,9 @@ class Senses(Toy):
         if not self.minds(g, a) or a.is_boss and not a.awake:
             return None
         w, k, r = wits(a), way(a), profile(a).ranges
-        n = dict(sight=r.get(SIGHT, 0), hear=ears(a, 1), smell=r.get(SMELL, 0)).get(k, NEAR)
-        goes = GOES[k].format(n=n, m=ears(a, RUN), e=r.get(SIGHT, 0), s=n // 2)
+        sees = r.get(SIGHT, 0) + shines(g)
+        n = dict(sight=sees, hear=ears(a, 1), smell=r.get(SMELL, 0)).get(k, NEAR)
+        goes = GOES[k].format(n=n, m=ears(a, RUN), e=sees, s=n // 2)
         if not a.awake:
             return dict(mood="asleep", by=k, goes=goes)
         if w["lost"]:
