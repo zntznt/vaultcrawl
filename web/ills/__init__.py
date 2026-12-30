@@ -80,9 +80,6 @@ class Ill:
         """May you throw at this square, in reach, given that you may or may not by its lying open to you?"""
         return can
 
-    def entered(self, g, c):
-        """You have just stepped onto this square. The turn is already spent."""
-
     def rest(self, g, n) -> int:
         """How much of the rest in a light this much life takes out of it."""
         return n
