@@ -24,6 +24,7 @@ has them on them. While you have one, ONE thing you do costs 1 life, out of the 
     charge    striking                                     acid    picking up, lifting, shoving or pulling
     ice       a step straight after another step           light   nothing. But you are seen from further off, and it clings for longer
 
+Caught by the same element again before it is gone, you pay 1 more for that thing, and then 1 more: ground that is safe to stand on is not free to stay on.
 What undoes an element on the ground undoes it on you, and any water puts fire out. Once nobody is after you and nothing is marked, all but light is gone. The arts, the
 machines and a blink cost nothing, ever: they are the way round all six.
 
@@ -53,6 +54,7 @@ INJURIES = {
     **{k: (i.name, i.takes, i.gives, i.ends) for k, i in ILLS.items()},
 }
 BROUGHT = {(i.part, e): k for k, i in ILLS.items() for e in i.by}
+DEEPEST = 3                           # and how many times over, once it has caught you again and again
 FRESH, PRICE = 2, 1                   # turns for which the ground keeps what has gone off on it, and what the deed costs that an element asks for
 STAYS = {FIRE: 3, WATER: 3, CHARGE: 3, ICE: 3, ACID: 3, LIGHT: 9}      # turns for which it stays on you
 CALM = 9                              # LEASH in web/relight.py: with nobody awake so near, and nothing marked, it is over
@@ -133,16 +135,21 @@ class Body(Toy):
     # ---------------------------------------------------------------- what the ground leaves on you
     def price(self, g, does) -> int:
         """What it costs you to do this now. You are told beforehand."""
-        on = (g.__dict__.get("flesh") or {}).get("on", {})
-        n = PRICE * any(ASKS.get(e) == LIKE.get(does, does) for e in on) if does and (does != "step" or g.run) else 0
+        f = g.__dict__.get("flesh") or {}
+        n = max((self.deep(f, e) for e in f.get("on", {}) if ASKS.get(e) == LIKE.get(does, does)), default=0) if does and (does != "step" or g.run) else 0
         n += sum(i.price(g, does) for i in self.has(g)) if does else 0
         return max(0, min(n, g.player.hp - 1))
+
+    @staticmethod
+    def deep(f, e) -> int:
+        """What this element on you asks: more for every time it has caught you again before it was gone."""
+        return PRICE * f.get("deep", {}).get(e, 1)
 
     def pays(self, g):
         """At once, before anything goes off."""
         does = self.does(g)
         if n := self.price(g, does):
-            e = next((e for e in g.flesh["on"] if ASKS.get(e) == LIKE.get(does, does) and (does != "step" or g.run)), None)
+            e = next((e for e in sorted(g.flesh["on"], key=lambda e: -self.deep(g.flesh, e)) if ASKS.get(e) == LIKE.get(does, does) and (does != "step" or g.run)), None)
             f, part = self.of(g), self.part(g)
             gone = self._take(f, part, n)
             g.player.hp -= n
@@ -168,13 +175,13 @@ class Body(Toy):
         from web.toys.beings import UP
         over = UP if next(t for t in TOYS if t.name == "beings").on(g, "drift") else 63
         over = self.sticks(g, over)
-        on, lies = {e: n - 1 for e, n in f["on"].items() if n > 1}, self.fresh(g)
+        on, lies, again = {e: n - 1 for e, n in f["on"].items() if n > 1}, self.fresh(g), dict(f.get("deep", {}))
         for e in range(6) if me in lies and me not in g._town_tiles else ():
             if lies[me][0] & over & 1 << e:
                 if pair(e) in on:
                     del on[pair(e)]
                 else:
-                    on[e] = STAYS[e]
+                    on[e], again[e] = STAYS[e], min(DEEPEST, f.get("deep", {}).get(e, 1) + 1) if e in f["on"] else 1
         if FIRE in on and me in g.wet():
             del on[FIRE]
         f["calm"] = not g.marks and not any(a.awake and g.hostile(g.player, a) and max(map(abs, g.off((a.x, a.y), me))) <= CALM for a in g.actors if hasattr(a, "awake"))
@@ -182,7 +189,7 @@ class Body(Toy):
             on = {e: n for e, n in on.items() if e == LIGHT}
         for e in sorted(on.keys() - f["on"].keys()):
             g.fx.append(dict(t="body", what="on", e=ELEMENTS[e]))
-        f["on"] = on
+        f["on"], f["deep"] = on, {e: again.get(e, 1) for e in on}
         for c in [*lies]:
             lies[c][1] -= 1
             if not lies[c][1]:
@@ -491,7 +498,7 @@ class Body(Toy):
                         who=page["who"].name.split(" of ")[0] if page["who"] is not None else "", id=tag(page["who"]) if page["who"] is not None else 0, on=page["on"], near=REACH,
                         others=[[k, BOONS[k][0]] for k, n in g.boons.items() if n > 0 and k not in ONCE and k != page["kind"]] if page["at"] is None and not g.marks else [])
         full = shares(f["whole"])
-        on = [[ELEMENTS[e], n, f"{SAYS[e]} costs you {PRICE} life." if e in ASKS else f"You are seen from {FURTHER} squares further off.", ASKS.get(e, ""), self.price(g, ASKS.get(e))] for e, n in sorted(f["on"].items())]
+        on = [[ELEMENTS[e], n, f"{SAYS[e]} costs you {self.deep(f, e)} life. Caught by it again before it is gone, you pay 1 more each time, up to {DEEPEST * PRICE}." if e in ASKS else f"You are seen from {FURTHER} squares further off.", ASKS.get(e, ""), self.price(g, ASKS.get(e)), min(self.deep(f, e), DEEPEST - 1)] for e, n in sorted(f["on"].items())]
         return dict(on=on, fresh=[[*c, [e for i, e in enumerate(ELEMENTS) if left >> i & 1], n] for c, (has, n) in sorted(self.fresh(g).items()) if c in known and c not in g._town_tiles and (left := self.sticks(g, has))], parts=[dict(k=q, has=f["has"][q], most=self.holds(f, q), whole=full[q], ill=(i := f["ill"].get(q)) and [i["what"], *INJURIES[i["what"]], i["bad"], WORDS[i["bad"]], max(0, ROOMS - g.relit + i["lit"]) if i["bad"] == 1 else 0]) for q in PARTS],
                     whole=f["whole"], step=self.price(g, "step"), page=kept, ills={i.key: i.show(g, known) for i in self.has(g)}, blink=f["blink"], ways=[[k, [*c], g.felt(ahead.get(c, (0,))[0]), g.haven(c)] for k, c in self.blinks(g).items()])
 

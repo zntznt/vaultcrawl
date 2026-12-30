@@ -11,11 +11,15 @@ from web.relight import BODY
 from web.serve import DIRS
 from web.toys.body import ASKS, FRESH, FURTHER, STAYS
 
-BIT = ". Costs you 1 life"
+BIT = ". Costs you "
 
 
 def on(g, *es):
     BODY.of(g)["on"] = {e: STAYS[e] for e in es}
+
+
+def told(words):
+    return int(words.split(BIT)[1].split(" ")[0]) if BIT in words else 0
 
 
 def noisy(g):
@@ -119,7 +123,7 @@ def test_with_light_on_you_you_are_seen_from_further_off(game):  # noqa: F811
 
 @pytest.mark.parametrize("seed", range(6))
 def test_the_page_says_the_price_of_everything_it_offers(play, seed):  # noqa: F811
-    """Played at random with things on you: whatever says it costs a life costs one, and nothing else does."""
+    """Played at random with things on you: whatever says it costs life costs that, and nothing else does."""
     s, dice, seen = play(), random.Random(seed), set()
     g = s.game
     a = foe(g, 2)
@@ -132,17 +136,19 @@ def test_the_page_says_the_price_of_everything_it_offers(play, seed):  # noqa: F
         st = s.state()
         if not g.alive or g.won:
             break
-        costs = {e for e, _, _, _, now in st["toys"]["body"]["on"] if now}
-        steps = [("move", k, "ice" in costs or st["toys"]["body"]["step"] > 0) for k, (i, j) in DIRS.items() if g.level.walkable(c := g.player.x + i, d := g.player.y + j) and g.actor_at(c, d) is None and (c, d) not in g.rigs and not any((c, d) in t.solid(g) for t in _toys())]
-        all_ = [(o[1], o[2], BIT in o[3]) for o in st["can"] if o[1] not in ("explore", "goto", "down", "up", "talk", "forge", "grave")]
-        all_ += [(v, o[0], BIT in o[1]) for v, k in (("shove", "shoves"), ("toss", "throws"), ("build", "builds")) for o in st[k]] + [("wait", None, "fire" in costs)] + steps
+        costs = {e: now for e, _, _, _, now, _ in st["toys"]["body"]["on"]}
+        steps = [("move", k, st["toys"]["body"]["step"]) for k, (i, j) in DIRS.items() if g.level.walkable(c := g.player.x + i, d := g.player.y + j) and g.actor_at(c, d) is None and (c, d) not in g.rigs and not any((c, d) in t.solid(g) for t in _toys())]
+        all_ = [(o[1], o[2], told(o[3])) for o in st["can"] if o[1] not in ("explore", "goto", "down", "up", "talk", "forge", "grave")]
+        all_ += [(v, o[0], told(o[1])) for v, k in (("shove", "shoves"), ("toss", "throws"), ("build", "builds")) for o in st[k]] + [("wait", None, costs.get("fire", 0))] + steps
         do, arg, says = dice.choice(all_)
         turn = g.turn
         s.act(do, arg)
         if g.turn > turn:
-            assert bool(paid(g)) == says, (do, arg, says, paid(g))
+            assert sum(f["n"] for f in paid(g)) == says, (do, arg, says, paid(g))
             seen.add((do if do != "use" else arg[0], says))
-        BODY.of(g)["on"].update({dice.randrange(6): 3})
+        f, e = BODY.of(g), dice.randrange(6)
+        f["on"][e] = 3
+        f.setdefault("deep", {})[e] = dice.randint(1, 3)
     assert any(says for _, says in seen)
 
 
@@ -170,3 +176,27 @@ def test_light_alone_never_says_it_costs_a_life(game):  # noqa: F811
     s, g = game
     on(g, LIGHT)
     assert [o[4] for o in s.state()["toys"]["body"]["on"]] == [0]
+
+
+def test_caught_again_before_it_is_gone_it_asks_for_more(game):  # noqa: F811
+    s, g = game
+    g.actors[:], me = [], (g.player.x, g.player.y)
+    g._town_tiles = set()
+    noisy(g)
+    said = []
+    for n in range(5):
+        BODY.fresh(g)[me] = [1 << FIRE, 2]
+        g.player.hp = g.player.max_hp
+        said.append(BODY.price(g, "still"))
+        assert s.state()["toys"]["body"]["on"][0][4] == said[-1] if n else not said[-1]
+        g.fx = []
+        g.wait(False)
+        assert sum(f["n"] for f in paid(g)) == said[-1]
+    assert said == [0, 1, 2, 3, 3]
+    BODY.fresh(g).clear()
+    for _ in range(STAYS[FIRE]):
+        g.wait(False)
+    assert not BODY.of(g)["on"] and not BODY.of(g)["deep"]
+    BODY.fresh(g)[me] = [1 << FIRE, 2]
+    g.wait(False)
+    assert BODY.price(g, "still") == 1               # and it begins again
