@@ -17,6 +17,7 @@ def beside(at, me) -> list:
 class Blade(Piece):
     name, slot, kind = "blade", "arms", "revenant"
     words = "Your blow finds the square on either side as well"
+    theirs = "Its attack finds the square on either side of you as well"
 
     def wider(self, g, a, p, tiles):
         x, y = me = g.prey(a)

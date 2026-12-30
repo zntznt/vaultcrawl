@@ -27,7 +27,7 @@ const rest = MORE.body; MORE.body = (w, x, y, b, light) => { if (!ours(w)) retur
   const i = q === "h" ? Math.min(states.h - 1, w.lt / 3 * states.h | 0) : (q === "m" ? (calm ? 0 : gone * 16) : t * (q === "w" && soon ? 14 : FAST[q]) | 0) % states[q], id = wanted(w, look, q, i), a = atlas.S[id], hot = q === "w" ? EL[look[2]] || EL.fire : null, dim = q === "z", up = w.size = w.boss ? 62 : 46;
   const at = { flip: w.face, z: b + a.dz }, X = x + a.dx * w.face - w.face * w.flash * 5;
   if (!w.foe && w.side === "wild") spr(id, X, y + 2, { ...at, m: 6, seed: .5 + (calm ? 0 : .12 * Math.sin(time * 1.3)), c: w.tint, k: .55 });      // wild, and no harm to you: only half there
-  else { if (w.foe) spr(wanted(w, look, "@", 0), x, y + 7, { m: 5, c: dim ? [.6, .6, .7] : [1, 1, 1], k: 0 }); spr(id, X, y + 2, { ...at, m: 9, flash: w.flash * .45, c: dim ? [.78, .78, .9] : [1.06, 1.04, 1.02] }); }       // whoever stands on a card is against you
+  else { if (w.foe) spr(wanted(w, look, "@", 0), x, y + 7, { m: 5, c: dim ? [.6, .6, .7] : [1, 1, 1], k: 0 }); spr(id, X, y + 2, { ...at, m: 9, flash: w.flash * .45, c: dim ? [.78, .78, .9] : st.toys.pieces?.come[w.id]?.[2] ? [.7, .68, .76] : [1.06, 1.04, 1.02] }); }       // whoever stands on a card is against you
   trade?.draw?.(w, x, y, light);
   if (w.side === "companion") spr("signlight", x, y, { m: 6, z: up + 14 + (calm ? 0 : Math.sin(time * 2)), c: w.tint, k: .8 });
   light(x, y + 4, 24, (hot ? 96 : 70) * (w.boss ? 1.7 : 1), hot || (w.foe ? [1, .86, .66] : w.tint), hot ? .55 + (calm ? 0 : .25 * Math.sin(time * (soon ? 16 : 9))) : dim ? .1 : .42);

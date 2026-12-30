@@ -90,6 +90,8 @@ const EYE = {
   comb(g, x, y, z, m, shut) { g.sheet([[x - 3, y - 4], [x + 3, y - 5], [x + 5, y], [x + 1, y + 4], [x - 4, y + 2]], z, Z.ink, { e: 0, t: (a, b) => Math.floor(a / 2) + Math.floor(b / 2) & 1 && !shut ? [m || Z.red, 4] : 2 }); } };
 const st3 = (t, q) => ({ w: S1(t * TA), v: C1(t * TA), up: q === "w", hit: q === "h", zz: q === "z", go: q === "m", open: q === "o", j: q === "w" ? S1(t * TA * 2) : 0 });
 // each creature lives in its own file, kinds/NAME.js. FIT: tuck shifts it sideways so its weight stands on the middle of its square, wide and tall scale it about its feet
+// what comes off whom, and the attack its marks are of
+const OFF = { wings: ["cross", "veil"], blade: ["scythe", "blades"], hand: ["leap", "grasp"], horns: ["tread", "charge"], fists: ["ripple", "fists"], tail: ["spiral", "coil"], feet: ["flicker", "legs"] };
 const PIECE = {}, NAHUI = {}, FIT = {}, STATES = { i: 12, m: 8, w: 8, h: 5, o: 6, z: 4 };
 const nahui = (n, t, q, k) => { const F = FIT[n]; return cutout(NW, NH, g => g.at(32 + F.tuck, 60, 0, g => g.at(-32, -60, 0, g => NAHUI[n](g, t, q, q === "w" ? { ...k, lit: t } : k)), { sx: F.wide, sy: F.tall })); };
 // the card it stands on: four folded corners, exactly the size of its square, in the colour of its element
@@ -259,6 +261,9 @@ const puff = (g, x, y, r) => { for (const [d, e, m] of [[0, 0, 1], [-r * 1.1, r 
 // its own eye: a bull's bar of a pupil, the white showing under it, a lid pulled down hard
 const glare = (g, look, how) => { if (how === "z") return g.sheet([[-3, 6], [4, 8], [4, 10], [-3, 8]], 7.2, Z.cream, { t: 3, e: 0 }); g.sheet([[-4, 4], [5, 5], [5, 9], [1, 10], [-3, 9]], 7.2, Z.cream, { t: 4, e: 0 }); if (how === "o") return g.sheet(rg(1, 7, 2, 7), 7.4, Z.ink, { t: 0, e: 0 }); g.sheet([-1 + look, 6, 4, 3], 7.4, Z.ink, { t: 0, e: 0 }); g.sheet([[-5, 0], [7, 5], [7, 8], [-5, 4]], 7.5, Z.night, { t: 2, e: 0 }); };
 
+// cut off with the brow they grew on, a strap of its own coat folded over it
+PIECE.horns = (g, k) => { for (const [d, z] of [[-1, 5], [1, 6]]) g.at(32, 0, 0, g => horn(g, bd([8, 44], [31, 41], [19, 12], 14), 12, z, k, d < 0 ? 1 : 0), { sx: d }); g.sheet([[17, 42], [24, 35], [40, 35], [47, 42], [43, 51], [32, 55], [21, 51]], 7, k.L, { t: (x, y) => x > 32 ? 2 : 3 });
+  g.sheet([[18, 41], [46, 41], [44, 48], [20, 48]], 7.6, k.G, { t: skin(k, 18, 41, (x, y) => x > 32 ? 3 : 4) }); };
 NAHUI.charge = function (g, t, q, k) { const f = Math.round(t * STATES[q]) % STATES[q], s = S1(t * TA); let p, look = 1, ear = 0, how = q, air = [], notes = [];
   if (q === "i") { const bow = [0, 0, 0, 0, .5, 1, 1, 1, 1, 1, .5, 0][f], saw = [0, 0, 0, 0, 0, 0, 5, -1, 5, 1, 0, 0][f], br = [0, 0, 1, 1, 0, 0, 0, 0, 0, 0, -1, -1][f]; look = f > 2 && f < 10 ? -2 : 1; ear = f === 7 || f === 9 ? -.5 : f > 9 ? .3 : 0;
     p = add(REST, { 1: br, 6: br, 4: -br * .02, 5: f > 9 ? -2 : 0, 7: f > 9 ? -.3 : f > 3 ? .08 : 0, 8: f > 9 ? -.2 : f > 3 ? .06 : 0 }); p[11] = mx(11, 33 + saw * .7, bow); p[12] = mx(60, 25 - saw * .8, bow); p[10] -= bow * 1; if (f > 5 && f < 10) notes = [[19 + (f & 1) * 3, 15 - (f - 6) * 2.5]]; }
@@ -355,6 +360,7 @@ const dog = (g, X, Y, k, o = {}) => g.at(X, 60, 0, g => { const y = (Y - 60) / .
     g.at(-1, -5, o.ear || 0, g => g.sheet([[-2.5, 1], [-3, -8], [3, 0]], 9.6, k.C, { t: 2 })); g.at(2, -5, o.ear2 ?? .9, g => g.sheet([[-2.6, 1], [-1, -8], [2.6, 1]], 13, k.C, { t: 4 }));
     g.at(3, 2, (o.jaw || 0) * .45, g => { g.sheet([[-2, 0], [6, 1], [5, 3], [-1, 3.4]], 10.5, k.C, { t: 2, e: 0 }); if (o.tongue) g.sheet([[2.6, .6], [6, 1], [6.6, 1 + o.tongue], [3.6, 1.4 + o.tongue]], 12, k.C === Z.red ? Z.cream : Z.red, { t: 4, e: 0 }); });
     g.sheet([[-4, -5], [4, -6], [6, -1], [11, 0], [11, 3], [4, 3.4], [-3, 4]], 11, k.L, { t: (u, v) => u > 6 ? 4 : v < 1 ? 3 : 2 }); g.sheet([9, -1.4, 3.4, 3], 12, Z.ink, { t: 1, e: 0 }); turret(g, 2, -2, 12, k, o.look === undefined ? -1 : o.look, o.wide); }, { up: o.up || 0 }); }, { sx: .88, sy: .88 });
+PIECE.tail = (g, k) => { const cx = 33, cy = 30; tail(g, wheel([[17, 57], [14, 50], [14, 42]], cx, cy, 17.5, 2.6, 2.75, 1.42, { pow: 2.1 }), 9, 3, k, { count: 11, thorn: 5.4 }); bird(g, cx + 1, cy, 9, k, { k: 1.5 }); };
 NAHUI.coil = function (g, t, q, k) { const W = S1(t * TA), V = C1(t * TA), f = Math.round(t * STATES[q]);
   const ring = (cx, cy, tw = 0, lean = 0) => wheel([[19, 51], [14, 42]], cx, cy, 15.4, 2.6, 2.75 + lean, 1.42 + tw, { pow: 2.1 });
   const bare = u => u > .57; // no thorns where the wheel runs close over its ears
@@ -593,6 +599,8 @@ const head = (g, p, k) => g.at(...p.head, g => { const A = p.head[2];
   }, { sx: .88, sy: .88 });
 // a wet eye under a lid too heavy for it. Awake to the blow it is all white
 const eyelid = (g, p, k, glance) => g.at(...level(p.head, 6, -2, .88), 0, g => { if (p.lid > .94) return g.sheet([[-3, 0], [3, 1], [3, 3], [-3, 2]], 10.4, Z.night, { t: 0, e: 0 }); const wide = p.lid < .2; g.sheet([[-3, -2], [3, -2], [4, 0], [3, 3], [-3, 3], [-4, 0]], 10.4, Z.night, { t: 1, e: 0 }); g.sheet(wide ? [[-3, 0], [-2, -2], [2, -2], [3, -1], [3, 1], [1, 2.6], [-2, 2.6], [-3, 1]] : [-3, 0, 6, 2], 10.6, Z.cream, { t: 5, e: 0 }); g.sheet([wide ? 0 : glance ? -2 : 0, wide ? -1 : 0, 2, 2], 10.8, Z.ink, { t: 0, e: 0 }); g.sheet([[-5, wide ? -2 : 1], [-4, -4], [2, -4], [4, -3], [4, -2]], 11, k.L, { t: 4, e: 0 }); });
+// two of them, bound at the wrist in its own coat
+PIECE.fists = (g, k) => { for (const [d, z] of [[-1, 5], [1, 6]]) g.at(32, 0, 0, g => { arm(g, [[-2, 14], [17, 17], [17, 36], 0], z, k, d > 0); g.at(17, 40, 0, g => { fist(g, [0, 0, [0, 8], 0], z + 1, k, { squash: 0, sunk: 0 }, 0); g.sheet([[-6, -7], [5, -7], [6, 2], [-7, 2]], z + 2, k.G, { t: skin(k, -7, -7, u => u > 1 ? 3 : 4) }); }, { sx: 1.5 * d, sy: 1.5 }); }, { sx: d }); };
 NAHUI.fists = function (g, t, q, k) { const f = Math.round(t * STATES[q]), w = S1(t * TA); let p, look = 1, glance = 0, lick = 0, sway = Math.round(S1(t * TA - 1.2));
   // idle: it lifts a fist to see what it has put it down on. It is sorry. Then the weight lands, and only after that does the lodger look out
   if (q === "i") { const u = [0, .1, .2, .55, .9, 1, 1, .9, 0, 0, 0, 0][f], land = [0, 0, 0, 0, 0, 0, 0, 0, .6, 1, .45, .15][f]; p = mixP(mixP(STAND, LOOK, u), LAND, land); p.out = [.4, 0, 0, 0, 0, 0, 0, 0, 0, .5, 1, 1][f]; look = f === 9 ? -1 : 1; lick = f === 10 ? 1 : f === 11 ? 2 : 0; glance = f > 9 ? 1 : 0; }
@@ -628,6 +636,12 @@ const orb = (g, x, y, r, z, k, open, lx, ly, lid) => { const w = 1.1 + open * (r
   if (lid) { const T = y + r + 1 - lid * (r * 2 + 1); g.sheet(rg(x, y, r + .6, 14).map(([a, b]) => [a, Math.max(b, T)]), z + .8, k.G, { t: (a, b) => b - T < 2 ? lid > .9 ? [Z.ink, 1] : 4 : lid > .9 ? 3 : 2, e: 0 }); } };
 const toes = (g, x, y, d, z, k, a = 0) => g.at(x, y, a, g => { for (const [i, e] of [[-1, -4], [0, 2], [1, 7]]) { str(g, [[0, -4], [e * d, -1.8]], 2.6, z + i * .1, k.L, { flat: 1, t: 3 }); g.sheet(rg(e * d, -1.8, 2, 8), z + .3, k.L, { t: 4, e: 0 }); } });
 const arm = (g, A, B, C, z, k) => limb(g, bd(A, B, C), 6.5, 4.8, z, k.C, k.L, null, { n: 9 });
+// open, or shut on a crystal of whatever colour its coat is
+PIECE.hand = (g, k, shut) => { const sleeve = () => { g.sheet([[25, 50], [39, 50], [42, 60], [22, 60]], 8, k.G, { t: skin(k, 22, 50, x => x > 33 ? 3 : 4) }); g.sheet([24, 48, 16, 4], 8.6, Z.cream, { t: 4, e: 0 }); };
+  if (!shut) { palm(g, 32, 40, -1.57, 1.7, 4, k, () => .15, 1.05); return sleeve(); }
+  for (const [P, t] of [[[[32, 2], [44, 14], [32, 38]], 2], [[[32, 2], [20, 14], [32, 38]], 5], [[[32, 2], [37, 14], [32, 38], [27, 14]], 4]]) g.sheet(P, 5.4, k.G, { t, e: 0 });
+  g.sheet([[18, 38], [24, 34], [40, 34], [46, 38], [40, 50], [24, 50]], 6, k.L, { t: x => x > 34 ? 2 : 3 });
+  for (const [x, u, y, z] of [[20, 12, 22, 5], [44, 52, 22, 5], [25, 23, 25, 6.4], [39, 41, 25, 6.4]]) { str(g, [[x, 41], [u, 33], [mx(u, 32, .22), y]], 5, z, k.L, { flat: 1, t: z > 6 ? 3 : 2 }); g.sheet(rg(mx(u, 32, .22), y, 4, 10), z + .4, k.L, { t: 4, e: 0 }); } sleeve(); };
 NAHUI.grasp = function (g, t, q, k) { const { w, v, up, hit, zz, go, open, j } = st3(t, q), F = hit ? Math.min(4, Math.round(t * 5)) : 0;
   // the pose. b: body x y, width, height, lean. h: head x y, tilt, mouth. sac: the throat. A: the hand that wants. B: the other one, open. H: the other one, shut on what it has. f: feet, n: knees, left then right
   let b = [28, 47, 1, 1, .12], h = [29, 34, 0, 0], sac = [7, 5], n = [[14, 47], [43, 46]], f = [[17, 60, 0], [41, 60, 0]], A, B, H, eyes = [.1, -1, 1, 0, .4, 1, 0, 0], pet = null, el = [[6, 6], [-5, 7]];
@@ -761,6 +775,9 @@ const head = (g, x, y, a, k, o) => g.at(x, y, a, g => { const s = o.gape || 0;
   g.sheet(rg(-1.5, -1.5, 4.6, 10), 15, Z.cream, { t: 5, e: 0 }); const [u, v] = o.look || [0, 0], p = o.pin || 2; g.sheet(rg(-1.5 + u, -1.5 + v, p, 8), 15.3, Z.ink, { t: 0, e: 0 }); }, { sx: o.big || .88, sy: (o.big || .88) * (o.flip ? -1 : 1), up: o.up ?? -3 });
 const POSE = { i: [[14, 47], [22, 46], [31, 47], [37, 40], [32, 31], [26, 27], [26, 18.5]], m: [[15, 45], [21, 44], [27, 45], [33, 44], [38, 38]], w: [[19, 53], [25, 54], [31, 51], [32, 43], [31, 35], [31, 28], [29, 18]], h: [[15, 54], [13, 45], [17, 34], [26, 28], [35, 30], [41, 37], [43, 47]], o: [[50, 52], [43, 46], [33, 37], [23, 28], [25, 18], [35, 14], [44, 19], [42, 30], [31, 39], [23, 45.5]],
   z: Array.from({ length: 16 }, (_, i) => { const a = (3.8 - i * .22) * Math.PI, r = 1 + i * 1.2; return [30.5 + C1(a) * r, 40 + S1(a) * r * .8]; }).concat([[40, 53]]) }, COUNT = { w: 9, m: 5 };
+// a length of its body with all the feet on it
+PIECE.feet = (g, k) => { const n = 7, top = x => 27 + Math.abs(x - 32) * .22 + S1((x - 8) / 48 * TA) * 2.4; for (let i = 0; i < n; i++) { const x = 11 + i * 7, y = top(x) + 6, a = (i - 3) * .17, far = i & 1, q = [x + S1(a) * 11, y + 9], e = [q[0] + (far ? 1 : -2), 53]; bar(g, [x, y], q, 5, 4, 3 - far * .5, k.L, far ? 2 : 4); bar(g, q, e, 4, 3.4, 3.4 - far * .5, k.C, far ? 2 : 3); g.sheet([[e[0] - 2, 51], [e[0] + 2, 51], [e[0] + 6, 57], [e[0] - 2, 57]], 3.8 - far * .5, k.C, { t: far ? 3 : 4 }); }
+  const U = Array.from({ length: 13 }, (_, i) => [6 + i * 52 / 12, top(6 + i * 52 / 12)]); g.sheet([...U.map(([x, y], i) => [x, y - (i % 12 ? 5 : 1)]), ...U.reverse().map(([x, y], i) => [x, y + (i % 12 ? 6 : 1)])], 5, k.G, { t: skin(k, 6, 24, (x, y) => y > top(x) + 2 ? 2 : 4) }); for (const x of [18, 32, 46]) peep(g, x, top(x) + .5, 6, 0, 0); };
 NAHUI.legs = function (g, t, q, k) { const { w, v, j, up, hit, zz, go, open } = st3(t, q), idle = q === "i", oops = idle && t > .7 && t < .95; let P = POSE[q].map(p => [...p]);
   if (idle) P = P.map(([x, y], i) => i < 2 ? [x, y] : [x + S1((t - i * .12) * TA) * i * .28 + (oops ? -i * .4 : 0), y + (oops ? i * .25 : 0)]);
   if (go) P = P.map(([x, y], i) => [x + C1((t - i * .16) * TA) * .5, y + S1((t - i * .22) * TA) * 1.2]);
@@ -1086,5 +1103,5 @@ GREAT.archive = (g, t, q, k) => { const f = Math.floor(t * BSTATES[q] + .01), j 
   if (f < 11) bird(g, h[0] + 4, h[1] + 2 - (f === 10 ? 2 : 0), 7.7, 0, f > 1 ? 1 : -1); else if (f === 15) bird(g, 24, 42, 9, 2, 1); else bird(g, f === 11 ? 23 : 25, f === 11 ? 36 : 34, 7.6, f === 11 ? 2 : 1, 1, f === 13 ? .45 : 0);
   head(g, { x: 47, y: f > 9 && f < 14 ? 53 : 54, lid: f < 10 ? .5 : f < 13 ? .17 : f < 15 ? .34 : .67, look: f > 9 && f < 15 ? -1 : 1, ear: f === 10 ? -.4 : f === 11 ? .2 : 0 }, k); };
 GREAT.archive.trim = "kraft plum"; }
-return { kinds: Object.keys(NAHUI), states: STATES, frame: nahui, skin: skinOf, card: stand4, piece: (k, el, size, turn, shut) => cutout(NW, NH, g => g.at(32, 32, turn, g => g.at(-32, -32, 0, g => PIECE[k](g, skinOf(k === "wings" ? "cross" : "scythe", el, k === "wings" ? "veil" : "blades"), shut)), { sx: size, sy: size })), boss: { kinds: Object.keys(GREAT), states: BSTATES, frame: great, skin: (shape, el, n) => greatSkin(shape, el, GREAT[n].trim) } };
+return { kinds: Object.keys(NAHUI), states: STATES, frame: nahui, skin: skinOf, card: stand4, piece: (k, el, size, turn, shut) => cutout(NW, NH, g => g.at(32, 32, turn, g => g.at(-32, -32, 0, g => PIECE[k](g, skinOf(OFF[k][0], el, OFF[k][1]), shut)), { sx: size, sy: size })), boss: { kinds: Object.keys(GREAT), states: BSTATES, frame: great, skin: (shape, el, n) => greatSkin(shape, el, GREAT[n].trim) } };
 })();

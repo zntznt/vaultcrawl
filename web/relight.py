@@ -590,14 +590,15 @@ class Relit(Game):
         """What a machine, a body or a crystal lays on each tile it reaches."""
         return 5 + self.relit // 3
 
-    def goes(self, at, element, own=None, ride=True) -> dict:
+    def goes(self, at, element, own=None, ride=True, more=()) -> dict:
         """Everything a body or a crystal of this element would do, bursting there. Each does to the room what it is:
         fire reaches a step further, water washes everyone back and light draws them in, you with them, charge leaps to
         whatever else is loaded in sight, ice stops whoever is near for a turn, and acid goes on for two more.
         You ride along only on what you burst yourself (`ride`), so nothing moves you unannounced.
+        `more`: the elements that burst there along with it.
         Nothing is changed by asking: the page, the proof of a knot and the burst itself all read this."""
         me, loads = (self.player.x, self.player.y), {c: e for c, e in self.loads.items() if c != own}
-        stand, todo, lit, seeds, froze = {id(a): (a.x, a.y) for a in self.actors}, [(at, element)], [], [], set()
+        stand, todo, lit, seeds, froze = {id(a): (a.x, a.y) for a in self.actors}, [(at, element), *((at, e) for e in more)], [], [], set()
         foes = [a for a in self.actors if a.allegiance == "monster"]
         ride = ride and not any(i.firm(self) for i in BODY.has(self))      # what you set off yourself, you set off standing still
         for c, e in todo:                          # it grows as charge finds more
@@ -642,7 +643,7 @@ class Relit(Game):
         self._let_go(self.goes(at or c, self.loads[c], c, ride), c)
 
     def _let_go(self, would, *own):
-        for c in (*own, *(c for c, _ in would["lit"][1:])):
+        for c in (*own, *(c for c, _ in would["lit"][1:] if c != would["lit"][0][0])):
             self.system("structures").crystals.pop(c, None)
             self.system("decay").corpses.pop(c, None)
             self.level.bodies.pop(c, None)
@@ -696,7 +697,8 @@ class Relit(Game):
             if held is not None:
                 if not self.level.walkable(*c):
                     continue
-                w = dict(self.goes(c, held), kind="held", at=c, foe=foes.get(c), what="crystal", element=held)
+                more = PIECES.adds(self)
+                w = dict(self.goes(c, held, more=more), kind="held", at=c, foe=foes.get(c), what="crystal", element=held, more=more)
             elif c in foes:
                 w = dict(kind="foe", at=c, foe=foes[c], gain=self.feels(foes[c], SCRAP))
             elif c in loads:
@@ -723,6 +725,7 @@ class Relit(Game):
         self.deed = "lay" if self.held is None else "hurl"
         if hit["kind"] == "held":
             self.held = None
+            PIECES.thrown(self)
             self._let_go(hit)
             return True
         _spend_matter(self.system("salvage").inventory(self), 1)
@@ -751,6 +754,8 @@ class Relit(Game):
         if c not in shards or c in self.system("sacrifice").shrines:
             return False
         had, self.held = self.held, FIRE if BODY.ails(self, "smoulder") else self.loads[c]
+        if had is not None and PIECES.stows(self, had):
+            had = None
         if had is None:
             del shards[c]
         self.level.bodies.pop(c, None)
@@ -919,7 +924,7 @@ class Relit(Game):
         """How far a blow would send this one: as many squares as you have taken steps in a row, from two on, whichever way they went.
         (Only straight ones: that came about in one fight of eight, look/mech/run_vary.py.)"""
         still = foe.is_boss or getattr(foe, "kind", "") == "warden" or getattr(foe, "braced", False)
-        return min(self.run, FLY) if self.run > 1 and not still else 0
+        return 0 if still else max(PIECES.sends(self), min(self.run, FLY) if self.run > 1 else 0)
 
     def paced(self, way=None) -> int:
         """The run you will have behind you after a step this way."""
@@ -1178,9 +1183,14 @@ class Relit(Game):
         for toy in TOYS:
             toy.arms(self, a)
 
+    def apply_upheaval(self, a, src: str) -> str:
+        """Its note has grown or shrunk since the last time (web/grown.py). Here that is no number: web/toys/pieces.py says what it comes to."""
+        a.turned = "Ascendant" if src in self.up.ascended else "Fading" if src in self.up.waned else ""
+        return {"Ascendant": "empowered", "Fading": "diminished"}.get(a.turned, "untouched")
+
     def trade(self, a):
         """What this one is known for, if its kind is known for anything. A warden and a loose line go by other rules."""
-        return None if a.is_boss or getattr(a, "small", False) else TRADES.get(getattr(a, "kind", ""))
+        return None if a.is_boss or getattr(a, "small", False) or getattr(a, "bare", False) else TRADES.get(getattr(a, "kind", ""))
 
     def takes(self, a, n, how="blast", wait=0) -> int:
         """How much of a wound this one would feel: in what is left of this turn, or `wait` turns after it."""
@@ -1927,7 +1937,7 @@ class Relit(Game):
     def lent(self, a, element):
         """While two are tied, every mark either lays has a little of the other's element in it: two kinds, so it more than doubles."""
         other = getattr(a, "bound", None)
-        return next((e for e in other.kinds if e != element), None) if other else None
+        return next((e for e in other.kinds if e != element), None) if other else PIECES.lends(self, a, element)
 
     def _unbind(self, a):
         a.called, a.calling, a.chain = None, 0, 0
@@ -1958,7 +1968,7 @@ class Relit(Game):
             other.x, other.y = a.x, a.y            # it shoulders past whoever is in the way
             a.x, a.y = to
         elif other is None and to != (self.player.x, self.player.y) and to not in lit \
-                and (to not in self.marks or getattr(a, "small", False)):    # the loose ones do not look where they step
+                and (to not in self.marks or getattr(a, "small", False) or PIECES.treads(self, a, to, d)):    # the loose ones do not look where they step
             a.x, a.y = self.glide(to, d, a)
         a._acted_turn = self.turn
         return True
@@ -2036,7 +2046,7 @@ class Relit(Game):
                 for c in own[:n["wartable"]]:
                     pile(marks, at, marks.pop(c))
             self.sown.append(("wartable", drag))
-        sent, way = self.runs(foe), octant(*self.off(me, at))
+        sent, way, after = self.runs(foe), octant(*self.off(me, at)), PIECES.after(self, foe)
         for i in BODY.has(self):
             i.struck(self, self.run)
         foe.coated, self.stepped, self.run = True, False, 0
@@ -2062,6 +2072,8 @@ class Relit(Game):
                 self._fell(o)
         if d and sent:
             self._send(at, way, sent)
+            if after and self.actor_at(*after) is None and after not in self.loads:      # horns take you along
+                (self.player.x, self.player.y), self.phased = after, True
 
     def _ping(self, a, n, by=None):
         """A wound that is not a blow of yours: sparks, stars, one foe standing in another's way."""
@@ -2467,6 +2479,7 @@ class Relit(Game):
             if a.allegiance == "monster" and not getattr(a, "awake", True) and 0 < a.hp < a.max_hp:
                 a.hp += 1
         BODY.pays(self)
+        PIECES.steps(self)
         self._tick()
         if self.steam:
             self._look()                           # some of it has only just come up

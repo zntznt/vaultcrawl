@@ -32,6 +32,7 @@ from web.figures import CLOCK, SMALL, WIDE, plan
 from web.marks import ELEMENTS
 from web.ground import disc
 from web.places import PLACES, RIGS
+from web.grown import since
 from web.relight import ARTS, BODY, BOONS, BREATH, BUILD, LAND, PIECES, REST, ROLE, Relit, boon_line, gap, tag
 from web.toys import TOYS
 from web.toys.beings import NAMES
@@ -142,18 +143,18 @@ class Stage(Relit):
 
     def tale(self, w) -> str:
         """What a burst would do, in as few words as will say it."""
-        n, more = w["gain"], []
+        n, more, also = w["gain"], [], w.get("more", ())
         if "seeds" not in w:
             return "it goes off" + (f" for {n} next turn" if n else ", hurts nobody")
-        if len(w["lit"]) > 1:
-            more.append(f"sets off {len(w['lit']) - 1} more")
+        if len(w["lit"]) > 1 + len(also):
+            more.append(f"sets off {len(w['lit']) - 1 - len(also)} more")
         if w["froze"]:
             more.append(f"stops {len(w['froze'])} for a turn")
         if w["moved"]:
             more.append(f"{'washes' if any(e == 1 for _, e in w['lit']) else 'draws'} {w['moved']} {'back' if any(e == 1 for _, e in w['lit']) else 'in'}")
         if w["me"] != (self.player.x, self.player.y):
             more.append("carries you")
-        return ELEMENTS[w["element"]] + (f" for {n} next turn" if n else "") + "".join(", " + m for m in more) + ("" if n or more else ", hurts nobody")
+        return " and ".join(ELEMENTS[e] for e in (w["element"], *also)) + (f" for {n} next turn" if n else "") + "".join(", " + m for m in more) + ("" if n or more else ", hurts nobody")
 
     def watch(self):
         """Sigils fire and storms strike without telling anyone. Note when they do."""
@@ -197,7 +198,7 @@ class Session:
         if chronicle:
             from runtime.persistence import load_chronicle_events
             from runtime.upheaval import Upheaval
-            past = load_chronicle_events(str(m.get("seed", "")))
+            past = since(m, Path.home() / ".vaultcrawl") + load_chronicle_events(str(m.get("seed", "")))
             upheaval = Upheaval.from_events(past) if past else None
         Stage.fx, Stage.fell = [], {}           # the constructor may already strike
         g = self.game = Stage(m, 56, 20, upheaval=upheaval, systems=build_systems(), sandbox=True,
@@ -655,7 +656,7 @@ class Session:
             if s("sacrifice").offers_for(g, s("sacrifice").shrines[me]):
                 out.append(["a", "act", None, "Give something up at the shrine", False])
         elif me in s("structures").crystals:
-            left = f", and leave your {ELEMENTS[g.held]} there" + "".join(t.rests(g, me, g.held, me) for t in TOYS) if g.held is not None else ""
+            left = f", and leave your {ELEMENTS[g.held]} there" + "".join(t.rests(g, me, g.held, me) for t in TOYS) if g.held is not None and not PIECES.spare(g) else ""
             out.append(["a", "act", None, f"Pick up the crystal of {ELEMENTS[g.loads[me]]}{', and it turns to fire in your hands' * (BODY.ails(g, 'smoulder') and g.loads[me] != 0)}{left}", False])
         elif me in s("flora").plants:
             out.append(["a", "act", None, "Harvest the weed", False])
@@ -727,7 +728,7 @@ class Session:
                 self.loud["toss", k] = w["at"], LOUD[{"foe": "throw", "rig": "rig"}.get(w["kind"], "burst")][1]
                 foe = w.get("foe") and w["foe"].name.split(" of ")[0]
                 words = f"Throw scrap at {foe} for {n}" + g.more((w["foe"], n)) if w["kind"] == "foe" else \
-                    ("Throw your crystal" + (f" at {foe}" if foe else "") if w["kind"] == "held" else f"Throw scrap at the {w['what']}") + ": " + g.tale(w)
+                    ("Throw your crystal" + "s" * bool(w["more"]) + (f" at {foe}" if foe else "") if w["kind"] == "held" else f"Throw scrap at the {w['what']}") + ": " + g.tale(w)
                 out.append([k, words, n, w["kind"] != "foe" and bool(n or w.get("froze")), w["at"]])
         return sorted(out, key=lambda t: -t[2])
 

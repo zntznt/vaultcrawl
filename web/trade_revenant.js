@@ -18,8 +18,8 @@ MORE.sprites.push(make => { for (const [name, rows] of Object.entries(DRAWN)) ma
 
 const ROSE = [1, .42, .66], OF = 3, opened = new Map();      // which turn of its lying we have seen, and since when: a bud takes a moment to open
 MORE.trades.revenant = {
-  pose: w => w.trade.down || w.trade.broken ? "z" : null,
-  draw(w, x, y, light) { const { down, broken, rose, to } = w.trade;
+  pose: w => w.trade?.down || w.trade?.broken ? "z" : null,
+  draw(w, x, y, light) { if (!w.trade) return; const { down, broken, rose, to } = w.trade;
     if (!down) { if (rose) for (let i = 0; i < 4; i++) spr("rvpetal" + (i & 1), x + [-15, 13, -8, 17][i], y + [4, 1, 9, 8][i], { m: 5 }); return; }
     if (broken) { const e = EL[w.score[0][1]] || EL.fire, k = calm ? .8 : .6 + .4 * Math.sin(time * 16); if (!calm) w.flash = Math.max(w.flash, .5 * Math.abs(Math.sin(time * 24))); light(x, y, 18, 110, e, k); return; }
     const was = opened.get(w.id); if (!was || was[0] !== down) opened.set(w.id, [down, time]); const since = calm ? 9 : time - opened.get(w.id)[1], last = down === 1;

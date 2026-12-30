@@ -8,6 +8,7 @@ from web.pieces import Piece, has, on, quiet, spot
 class Wings(Piece):
     name, slot, kind, many = "wings", "torso", "wisp", True
     words = "Stand still and they shut: what would hit you goes in, and comes out as a cross round you"
+    theirs = "What hits it while they are shut goes in, and comes out as a cross round it"
 
     def shut(self, a, wait=0):
         """For certain, that is: while it winds up it does not move."""
