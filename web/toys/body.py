@@ -226,7 +226,7 @@ class Body(Toy):
                 self.heal(g, part, "That was loud enough to get through.")
             elif what == "stutter" and g.deed_rig:
                 self.heal(g, part, "The machine took the charge out of you.")
-            elif i["bad"] == 1 and g.relit - i["lit"] >= ROOMS and not (page and page["at"]):
+            elif i["bad"] == 1 and g.relit - i["lit"] >= ROOMS and not (what == "loose" and page and page["at"]):
                 self.heal(g, part, f"{ROOMS} rooms have been lit since.")
 
     @staticmethod

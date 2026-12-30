@@ -5,7 +5,7 @@ const FIG = ["....hhhhhh....", "...hhhhhhhh...", "...hhhhhhhh...", "...hhhhhhhh.
 const WHO = { h: "head", a: "arms", t: "torso", l: "legs" }, HIT = { head: "when you use one of the five arts", arms: "when you strike, shove, throw or make something", torso: "when you stand still", legs: "when you take a step" };
 const HUE = { hushed: "#8a93b8", smoulder: "#ff8a3a", loose: "#f6ebc8", stutter: "#ffe25a" }, BIG = 4, cap1 = s => s[0].toUpperCase() + s.slice(1);
 const span = Object.fromEntries("hatl".split("").map(k => [k, [FIG.findIndex(r => r.includes(k)), FIG.findLastIndex(r => r.includes(k))]]));
-const box = document.createElement("div"), cv = document.createElement("canvas"); box.id = "flesh"; cv.width = 14; cv.height = 20; cv.style.width = 14 * BIG + "px"; cv.style.height = 20 * BIG + "px"; box.append(cv); $("life").insertBefore(box, $("hp"));
+const box = document.createElement("div"), cv = document.createElement("canvas"); box.id = "flesh"; cv.width = 14; cv.height = 20; cv.style.width = 14 * BIG + "px"; cv.style.height = 20 * BIG + "px"; box.append(cv); document.getElementById("life").insertBefore(box, document.getElementById("hp"));
 const mine = () => st.toys.body, words = p => `${p.has} of ${p.most} life${p.most < p.whole ? `, ${p.whole} when it is well` : ""}. A blow finds ${/s$/.test(p.k) ? "them" : "it"} ${HIT[p.k]}.` + (p.ill ? ` ${told(p.ill)}` : "");
 const told = ([, name, takes, gives, ends, bad, word, rooms]) => `${name}, ${word}. ${takes} ${gives} ${bad > 2 ? "Nothing here ends it." : `It ends with ${ends}${rooms ? `, or when ${some(rooms, "more room")} ${rooms === 1 ? "is" : "are"} lit` : ""}.`}`;
 

@@ -103,6 +103,16 @@ def test_a_light_one_goes_with_two_rooms_and_a_serious_one_does_not(game):
     sums(g)
 
 
+def test_a_page_on_the_floor_keeps_only_its_own_injury_open(game):
+    _, g = game
+    g._grant("sword", 1)
+    ill(g, "head"), ill(g, "torso")
+    BODY.do(g, ["lay"])
+    g.relit += ROOMS
+    BODY.settled(g)
+    assert [*BODY.of(g)["ill"]] == ["torso"]
+
+
 def test_every_key_still_does_what_it_says(play):  # noqa: F811
     """The same walk, with every injury there is and without any: the same squares, turn for turn."""
     paths = []
