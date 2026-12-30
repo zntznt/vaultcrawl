@@ -4,30 +4,31 @@
 {
 const mine = () => st.toys.pieces, HOW = { fold: "folded on", staple: "stapled on", sew: "sewn on" };
 const NAMES = ["fire", "water", "charge", "ice", "acid", "light"], id = (k, e, how) => `pc${k}${e}${how}`;
-const HOLD = { staple: ["ksssssk", "kskkksk", ".......", "ksssssk", "kskkksk"], sew: ["rk.rk.rk.rk", "kr.kr.kr.kr"] }, INKS = { k: rgb("#180f26"), s: rgb("#f4f6ff"), r: rgb("#ff6a5a") };
+const HOLD = { staple: ["ksssssk", "kskkksk", ".......", "ksssssk", "kskkksk"], sew: ["rk.rk.rk.rk", "kr.kr.kr.kr"], tab: ["kkkkkkkkkkk", "ksssssssssk", "kssssssssck", ".ksssssscck", "..kssssccck", "...kssccck.", "....kscck..", ".....kkk..."] }, INKS = { k: rgb("#180f26"), c: rgb("#b9a58a"), s: rgb("#f4f6ff"), r: rgb("#ff6a5a") };
 // how large each is and how it is turned: [on the floor], on a creature, on you; and shut, if it can be: wings when nobody moves, a hand when it holds something
-const LOOK = { wings: [[.62, .16], .92, .84, .8, .5], blade: [[.85, 1.1], .85, .85], hand: [[.6, .5], .66, .5, .66, .5], horns: [[.66, .2], .62, .5], fists: [[.62, .25], .74, .56], tail: [[.66, .5], .95, .74], feet: [[.62, 0], .78, .54] };
+const LOOK = { wings: [[.62, .16], .92, .84, .8, .5], blade: [[.85, 1.1], .85, .85], hand: [[.6, .5], .66, .5, .66, .5], horns: [[.66, .2], .6, .46], fists: [[.62, .25], .8, .7], tail: [[.66, .5], .95, .74], feet: [[.62, 0], [.86, .5], [.6, .4]] };
 MORE.sprites.push(make => { for (const [k, rows] of Object.entries(HOLD)) make("pc" + k, rows[0].length, rows.length, g => rows.forEach((r, y) => [...r].forEach((c, x) => INKS[c] && g.p(x, y, INKS[c], c === "k" ? 0 : .5)))); const cut = (name, s) => { let x0 = s.w, y0 = s.h, x1 = 0, y1 = 0; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.p[(y * s.w + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     make(name, x1 - x0 + 1, y1 - y0 + 1, g => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = (y * s.w + x) * 4; if (s.p[i + 3]) g.p(x - x0, y - y0, [s.p[i], s.p[i + 1], s.p[i + 2]], .1); } }); };
-  for (const [k, [floor, on, me, shut, shutme]] of Object.entries(LOOK)) for (const e of NAMES) { cut(id(k, e, "lies"), Alebrijes.piece(k, e, ...floor)); cut(id(k, e, "on"), Alebrijes.piece(k, e, on, 0)); if (me !== on) cut(id(k, e, "onme"), Alebrijes.piece(k, e, me, 0));
+  for (const [k, [floor, on, me, shut, shutme]] of Object.entries(LOOK)) for (const e of NAMES) { cut(id(k, e, "lies"), Alebrijes.piece(k, e, ...floor)); cut(id(k, e, "on"), Alebrijes.piece(k, e, on, 0, k === "fists")); if (me !== on) cut(id(k, e, "onme"), Alebrijes.piece(k, e, me, 0, k === "fists"));
     if (shut) { cut(id(k, e, "shut"), Alebrijes.piece(k, e, shut, 0, true)); cut(id(k, e, "shutme"), Alebrijes.piece(k, e, shutme, 0, true)); if (k === "hand") cut(id(k, e, "full"), Alebrijes.piece(k, e, ...floor, true)); } } });
 
 // ---- on somebody. Where a brow is, on each kind that has room for something there: how far forward, how high
-const BROW = { drifter: [11, 14], wisp: [0, 41], myriad: [-3, 37], golem: [11, 27], gloom: [0, 32], construct: [6, 39], revenant: [-9, 32], seraph: [12, 31] };
-const hold = (how, x, y, z) => { if (how !== "fold") spr("pc" + how, x, y + 6, { m: 9, z: z + 6 }); };
-// behind the back or shut in front of it, at the side it faces, over the shoulders, on the brow, or under it all. c: pale, when it is somebody's own and coming off
-const dress = (list, x, y, face, tall, shut, me = "", arch = "", c = [1, 1, 1]) => { for (const [k, e, how, , , , held] of list) { const loose = how === "fold" && !calm ? Math.sin(time * 3 + x) * 1.2 : 0, on = (e, s = "on") => id(k, e, s + (me && LOOK[k][2] !== LOOK[k][1] ? "me" : "")), put = (n, x, y, z, o = {}) => spr(n, x, y, { m: 9, flip: face, z: z + loose, c, ...o });
+const BROW = { drifter: [11, 20], wisp: [0, 48], myriad: [-3, 40], golem: [11, 34], gloom: [0, 39], construct: [6, 46], revenant: [-9, 40], seraph: [12, 38] };
+// what is somebody's own and coming off is not drawn twice: two tabs of paper flap where it is folded on
+const hold = (how, x, y, z) => { if (how === "tab") for (const d of [-1, 1]) spr("pctab", x + d * 14, y + 6, { m: 9, flip: d, z: z + 10 + (calm ? 0 : Math.round(Math.sin(time * 7 + d) * 1.4)) }); else if (how !== "fold") spr("pc" + how, x, y + 6, { m: 9, z: z + 6 }); };
+// behind the back or shut in front of it, at the side it faces, over the shoulders, on the brow, or under it all.
+const dress = (list, x, y, face, tall, shut, me = "", arch = "") => { for (const [k, e, how, , , , held] of list) { const loose = how === "fold" && !calm ? Math.sin(time * 3 + x) * 1.2 : 0, on = (e, s = "on") => id(k, e, s + (me && LOOK[k][2] !== LOOK[k][1] ? "me" : "")), put = (n, x, y, z, o = {}) => how === "tab" || spr(n, x, y, { m: 9, flip: face, z: z + loose, ...o });
   if (k === "wings") { put(on(e, shut ? "shut" : "on"), x, y + (shut ? 3 : me ? -7 : -2), tall * (me ? shut ? 0 : .12 : shut ? .12 : .28), { m: me && !shut ? 0 : 9, flip: 1 }); hold(how, x, y + 4, tall * .5); }
   else if (k === "tail") { put(on(e), x - face * (me ? 11 : 10), y - (me ? 7 : 2), me ? 3 : 8, { m: me ? 0 : 9 }); hold(how, x - face * 10, y + 4, tall * .2); }
-  else if (k === "horns") { const [f, z] = me ? [0, tall * .78] : BROW[arch] || [0, tall * .7]; put(on(e), x + f * face, y + 4, z); hold(how, x + f * face, y + 5, z - 4); }
-  else if (k === "feet") { put(on(e), x, y + 5, 0); hold(how, x, y + 6, 10); }
-  else if (k === "fists") { put(on(e), x + (me ? 0 : face * 4), y + 4, tall * (me ? .02 : .1)); hold(how, x + face * 8, y + 5, tall * .4); }
+  else if (k === "horns") { const [f, z] = me ? [0, tall * .78 + 8] : BROW[arch] || [0, tall * .7]; put(on(e), x + f * face, y + 4, z); hold(how, x + (f + 7) * face, y + 5, z - (me ? 2 : 3)); }
+  else if (k === "feet") { put(on(e), x, y + 5, 0); hold(how, x, y + 6, 7); }
+  else if (k === "fists") { put(on(e), x, y + 4, tall * (me ? .02 : .08)); hold(how, x + face * (me ? 14 : 19), y + 5, tall * .3); }
   else { put(held ? id(k, held, me ? "shutme" : "shut") : on(e), x + face * 15, y + 3, tall * .26); hold(how, x + face * 11, y + 4, tall * .32); } } };
 MORE.toys.pieces = (d, light) => {
   for (const [cx, cy, k, e, torn, , , held] of d.lie) { const [x, y] = px2([cx, cy]); spr(held ? id(k, held, "full") : id(k, e, "lies"), x, y + 13, { m: 9, z: 1, c: torn ? [.62, .58, .6] : [1, 1, 1] }); light(x, y + 4, 12, torn ? 34 : 60, EL[e], torn ? .15 : .4); }
   for (const [who, o] of Object.entries(d.on)) { const w = find(+who); if (!w) continue; const [x, y] = at(w); dress(o.has, x, y, w.face, 40, o.shut, "", w.arch);
     if (o.full) for (let i = 0; i < 6; i++) { const a = i * 1.047 + (calm ? 0 : time * 2); spr({ w: 4, h: 4 }, x + Math.cos(a) * 20, y + 1 + Math.sin(a) * 6, { m: 3, z: 26, c: EL[o.has[0][1]], k: 1.5 }); } }
-  for (const [who, [, own]] of Object.entries(d.come)) { const w = own && find(+who); if (w) { const [x, y] = at(w); dress([own], x + (calm ? 0 : Math.sin(time * 5) * 1.5) + w.face * 3, y, w.face, 46, false, "", w.arch, [.72, .7, .78]); } }
+  for (const [who, [, own]] of Object.entries(d.come)) { const w = own && find(+who); if (w) { const [x, y] = at(w); dress([[own[0], own[1], "tab"]], x, y, w.face, 46, false, "", w.arch); } }
   // whoever goes for a piece has a line on the floor to it. While it puts it on, the line is a ring
   for (const [who, cx, cy, busy] of d.goes) { const w = find(who), it = d.lie.find(l => l[0] === cx && l[1] === cy); if (!w || !it) continue; const [x, y] = at(w), [X, Y] = px2([cx, cy]), dx = nigh(X - x, LX), dy = nigh(Y - y, LY), n = Math.max(2, Math.hypot(dx, dy) / 9 | 0), c = EL[it[3]];
     if (busy) for (let i = 0; i < 10; i++) { const a = i * .628 + (calm ? 0 : time * 3); spr({ w: 4, h: 2 }, X + Math.cos(a) * 15, Y + 6 + Math.sin(a) * 9, { m: 3, z: 1, c, k: 1.8 }); }

@@ -21,13 +21,15 @@ function wanted(w, look, q, i) {
   for (let y = 0; y < tall; y++) for (let x = 0; x < wide; x++) { const k = ((y + y0) * s.w + x + x0) * 4, j = (y * W + x) * 4; if (!s.p[k + 3]) continue; A[j + 3] = 255; for (let c = 0; c < 3; c++) { A[j + c] = s.p[k + c]; if (q === "w" && s.p[k] > 120) E[j + c] = s.p[k + c] * .1; } }
   for (const [t, d] of [[tx.sA, A], [tx.sE, E]]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, u, v, W, H, gl.RGBA, gl.UNSIGNED_BYTE, d); }
   atlas.S[id] = { u, v, w: wide, h: tall, dx: x0 + wide / 2 - foot[0], dz: foot[1] - y0 - tall }; shelf.set(id, at); return w[held] = id; }
+// whoever is coming apart has lost some of its colour, and most of it once its own piece is gone
+const pale = w => { const [, own, bare] = st.toys.pieces?.come[w.id] || []; return bare ? [.66, .64, .74] : own ? [.86, .84, .9] : null; };
 // ---- on the page. A step takes the game a sixth of a second and a blow no longer: both are held on to a little, or nobody would see them
 const rest = MORE.body; MORE.body = (w, x, y, b, light) => { if (!ours(w)) return rest(w, x, y, b, light);
   const look = coat(w), { states } = by(look[0]), t = calm ? 0 : time + w.seed * 9, soon = w.due === 1; if (w.mt < 1) w.went = time; const gone = time - (w.went ?? -9), q0 = w.asleep ? "z" : w.lt < 3 ? "h" : w.wind ? "w" : gone < .5 ? "m" : w.open > 0 ? "o" : "i", trade = w.asleep ? null : MORE.trades[w.arch], q = trade?.pose?.(w, q0) || q0;
   const i = q === "h" ? Math.min(states.h - 1, w.lt / 3 * states.h | 0) : (q === "m" ? (calm ? 0 : gone * 16) : t * (q === "w" && soon ? 14 : FAST[q]) | 0) % states[q], id = wanted(w, look, q, i), a = atlas.S[id], hot = q === "w" ? EL[look[2]] || EL.fire : null, dim = q === "z", up = w.size = w.boss ? 62 : 46;
   const at = { flip: w.face, z: b + a.dz }, X = x + a.dx * w.face - w.face * w.flash * 5;
   if (!w.foe && w.side === "wild") spr(id, X, y + 2, { ...at, m: 6, seed: .5 + (calm ? 0 : .12 * Math.sin(time * 1.3)), c: w.tint, k: .55 });      // wild, and no harm to you: only half there
-  else { if (w.foe) spr(wanted(w, look, "@", 0), x, y + 7, { m: 5, c: dim ? [.6, .6, .7] : [1, 1, 1], k: 0 }); spr(id, X, y + 2, { ...at, m: 9, flash: w.flash * .45, c: dim ? [.78, .78, .9] : st.toys.pieces?.come[w.id]?.[2] ? [.7, .68, .76] : [1.06, 1.04, 1.02] }); }       // whoever stands on a card is against you
+  else { if (w.foe) spr(wanted(w, look, "@", 0), x, y + 7, { m: 5, c: dim ? [.6, .6, .7] : [1, 1, 1], k: 0 }); spr(id, X, y + 2, { ...at, m: 9, flash: w.flash * .45, c: dim ? [.78, .78, .9] : pale(w) || [1.06, 1.04, 1.02] }); }       // whoever stands on a card is against you
   trade?.draw?.(w, x, y, light);
   if (w.side === "companion") spr("signlight", x, y, { m: 6, z: up + 14 + (calm ? 0 : Math.sin(time * 2)), c: w.tint, k: .8 });
   light(x, y + 4, 24, (hot ? 96 : 70) * (w.boss ? 1.7 : 1), hot || (w.foe ? [1, .86, .66] : w.tint), hot ? .55 + (calm ? 0 : .25 * Math.sin(time * (soon ? 16 : 9))) : dim ? .1 : .42);
