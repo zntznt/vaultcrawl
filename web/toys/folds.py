@@ -21,6 +21,7 @@ from web.toys.senses import spot
 ORTH = ((0, -1), (-1, 0), (1, 0), (0, 1))          # the far wall first: it is the one you see from the front, and the one across from a house's door
 MOST, HEART = 3, 5                                 # so many in one room, and in the room of the note everything hangs on
 APART = 3
+GLIMPSE = 3                                        # from how far beyond an open one somebody's eyes are seen in it
 
 
 class Folds(Toy):
@@ -148,6 +149,12 @@ class Folds(Toy):
         far = g.sense.carry(g, c, loud) if near else {}
         return [(o, loud - far[m] - 1) for m, o in near if far.get(m, loud) < loud - 1]
 
+    @staticmethod
+    def eyes(g, o) -> int:
+        """Whom one sees through it, close to the mouth on the other side: nobody, somebody asleep, or somebody awake."""
+        return max((1 + bool(getattr(a, "awake", True)) for a in g.actors if a.allegiance == "monster" and max(map(abs, g.off(o, spot(a)))) <= GLIMPSE
+                    and (spot(a) == o or g._sees(o, spot(a)))), default=0)
+
     def bump(self, g, c, way):
         g.log("A fold in the wall, pressed flat. It opens when light falls on one side of it.")
         return False
@@ -168,7 +175,8 @@ class Folds(Toy):
             if not ends or c not in known and not known & {(c[0] + i, c[1] + j) for i, j in ORTH if (c[0] + i, c[1] + j) in g._room(ends[0])}:
                 continue
             side = next(k for k, (i, j) in enumerate(ORTH) if self.at(g).get((c[0] - i, c[1] - j), 0) is None)
-            out.append(dict(at=[*c], to=[*to], side=side, open=not self.shut(g, c), title=nodes[ends[1]].get("title", ends[1]).strip("_ "), dark=ends[1] not in g.lit, note=ends[1]))
+            out.append(dict(at=[*c], to=[*to], side=side, open=not self.shut(g, c), title=nodes[ends[1]].get("title", ends[1]).strip("_ "), dark=ends[1] not in g.lit, note=ends[1],
+                            eyes=0 if self.shut(g, c) else self.eyes(g, to)))
         return out or None
 
 

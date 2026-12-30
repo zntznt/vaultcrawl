@@ -225,3 +225,24 @@ def test_you_step_out_beside_whoever_is_waiting_there(open_fold):
     g._rouse(k, dict(pin=o, how="noise"))
     g.try_move(*w)
     assert (g.player.x, g.player.y) != (k.x, k.y) == o and k.awake and max(abs(g.player.x - o[0]), abs(g.player.y - o[1])) < 3
+
+
+def test_the_page_is_told_whose_eyes_are_beyond_it(open_fold):
+    g, m, w, o, out, k = open_fold()
+    seen = lambda: next(f["eyes"] for f in FOLDS.show(g, {on(m, w), m}) if f["at"] == [*on(m, w)])
+    k.x, k.y = on(o, out)
+    assert seen() == 1
+    k.awake = True
+    assert seen() == 2
+    g.actors.clear()
+    assert not seen()
+
+
+def test_what_is_offered_says_where_it_goes(play, open_fold):  # noqa: F811
+    g, m, w, o, out, k = open_fold()
+    k.x, k.y = on(o, out)
+    lay(g, on(m, w, -1))
+    assert g.heft(*w)["by"] == m
+    g.player.x, g.player.y = on(o, out)
+    k.x, k.y = o
+    assert g.heft(-out[0], -out[1])["by"] == o
