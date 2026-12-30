@@ -31,6 +31,7 @@ from web.figures import CLOCK, KNOTS, LEAPS, OWN, REACH, SMALL, WIDE
 from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, ORTH, WATER, PLAIN, Floor, Law, add, beside, borne, forecast, moved, pair, pile, sent, step, survivable
 from web.places import COOL, KIND, PLACES, blown, printed, reach, spare
 from web.toys import TOYS, Toy
+from web.toys.body import EMBER
 from web.toys.senses import Senses
 from web.trades import TRADES
 from web.worlds import HALL

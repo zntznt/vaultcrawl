@@ -185,6 +185,7 @@ def test_every_power_does_what_it_says_to_the_ground(play):
     g._eyes, g.ground, at = {(x + 1, y)}, g.level, (x + 1, y)
 
     def reset(kind, copies=1, **on_foe):
+        p.max_hp, g.flesh = p._base_max_hp, None       # nobody comes into the next one injured by the last
         p.x, p.y, p.hp = x, y, 20
         g.actors[:] = [foe]
         foe.x, foe.y, foe.hp, foe.max_hp, foe.awake, foe.coated, foe.wind, foe.open = *at, 500, 500, True, True, None, 0
@@ -240,8 +241,9 @@ def test_every_power_does_what_it_says_to_the_ground(play):
     g._wound(foe, 3)
     assert p.hp == 18
     reset("sword")
+    most = p.max_hp                                # what it does to you may leave you with less of that
     g._wound(None, 999)
-    assert p.hp == 20 - p.max_hp // 3              # no single blast is the end of you
+    assert p.hp == 20 - most // 3              # no single blast is the end of you
     reset("rack")
     g.spare = 1
     add(g.marks, (x + 1, y), FIRE, 4, 3)

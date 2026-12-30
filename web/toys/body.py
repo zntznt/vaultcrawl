@@ -140,7 +140,7 @@ class Body(Toy):
         g.log(f"{name} is over. {why}")
 
     def ails(self, g, what) -> bool:
-        return any(i["what"] == what for i in g.__dict__.get("flesh", {}).get("ill", {}).values())
+        return any(i["what"] == what for i in (g.__dict__.get("flesh") or {}).get("ill", {}).values())
 
     def deaf(self, g) -> bool:
         """You are told nothing you would have to hear. With the long ears on you hear all the same."""

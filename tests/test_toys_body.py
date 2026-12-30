@@ -227,6 +227,21 @@ def test_no_run_adds_up_but_you_can_blink_and_only_when_you_say_so(game):
     assert BODY.blinks(g)
 
 
+def test_a_blow_from_smouldering_hands_leaves_fire_under_what_it_hits(game):
+    s, g = game
+    for q in PARTS:
+        ill(g, q)
+    a = next(a for _, a in sorted(g.holders.items()) if not getattr(a, "burden", ""))
+    way = next((i, j) for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)) if g.level.walkable(g.player.x + i, g.player.y + j) and g.actor_at(g.player.x + i, g.player.y + j) is None)
+    at = a.x, a.y = g.player.x + way[0], g.player.y + way[1]
+    g._arm(a, 2)
+    a.hp = a.max_hp = 40
+    s.state()
+    g.try_move(*way)
+    assert a.hp < 40 and g.marks.get(at, ((0,) * 6,))[0][FIRE] > 0
+    json.dumps(s.state())
+
+
 def test_nonsense_from_a_page_is_refused(game):
     s, g = game
     for arg in (None, [], ["blink"], ["blink", "q"], ["lay"], ["sew"], ["pick", "sword"], ["pick", "nothing"], [1], {"a": 1}, "blink"):

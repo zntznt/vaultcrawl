@@ -171,7 +171,7 @@ def test_another_way_pay_with_your_own(play):  # noqa: F811
         a._staggered = 9
         add(g.marks, (g.player.x, g.player.y), CHARGE, 9, 1)
         g.wait(False)
-    assert g.alive and a not in g.actors and g.player.hp == 3 + MEND      # and a lit room gives a little back
+    assert g.alive and a not in g.actors and g.player.hp == 4 + MEND      # the last of the three is felt less, for by then you can lose less at once. And a lit room gives a little back
 
 
 def test_you_can_leave(play):  # noqa: F811

@@ -201,13 +201,17 @@ def fight(g, a, turns=40):
 
 
 @pytest.mark.parametrize("kind", ("wisp", "revenant", "sentinel"))
-@pytest.mark.parametrize("power", (None, "jar", "orrery"))
-def test_striking_it_does_nothing_but_a_spark_or_a_circling_light_does(play, kind, power):  # noqa: F811
-    """Two ways. The crystals are in the bench: look/mech/heavy_gloam_ways.py"""
+@pytest.mark.parametrize("power", (None, "jar", "orrery", "smoulder"))
+def test_striking_it_does_nothing_but_a_spark_or_a_circling_light_does(play, kind, power, monkeypatch):  # noqa: F811
+    """Three ways, and the third is an injury: hands that smoulder leave fire under what they hit. The crystals are in the bench: look/mech/heavy_gloam_ways.py"""
     g, a = room(play, kind, n=1)
     g.wait()                                       # this game gives you three powers as it begins, and one of them shines
     g.boons.clear()
-    if power:
+    from web.relight import BODY
+    monkeypatch.setattr(type(BODY), "_harm", lambda *_: None)        # what happens to you in the fight is not to open a way of its own
+    if power == "smoulder":
+        BODY.of(g)["ill"]["arms"] = dict(what=power, bad=3, lit=0, turn=-1)
+    elif power:
         g.boons[power] = 1
     n, struck = fight(g, a)
     assert g.alive and (n > 0 if power else struck > 2 and not n)
