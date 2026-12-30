@@ -299,7 +299,7 @@ class Session:
             chests=self.stood.setdefault(self.realm_id(), self.flat(
                 [*g.system("caches").caches, *g.system("salvage").heaps])),
             links=sorted({tuple(sorted((a, b))) for a in here for b in nodes.get(a, {}).get("neighbors", [])
-                          if b in here and a != b}) if surface else [],
+                          if b in here and a != b and not {a, b} & g.lands.get(g.land, {}).get("lone", {}).keys()}) if surface else [],      # no road leads to what nobody has found
             seen=self.flat(self.game.system("knowledge").seen.get(g.floor, ())))
 
     def flat(self, cells) -> list:
@@ -529,7 +529,7 @@ class Session:
     def dark(self) -> list:
         """Every room in every world that something still holds, wardens' own rooms aside."""
         g = self.game
-        return [n for r in g.lands.values() if not r["still"] for n in r["notes"] if n not in g.lit and n not in g.hearts]
+        return [n for r in g.lands.values() if not r["still"] for n in r["notes"] if n not in g.lit and n not in g.hearts and n not in r.get("lone", ())]
 
     def unwon(self) -> set:
         """The worlds with a warden you could go and fell."""

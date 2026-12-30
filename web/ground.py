@@ -297,7 +297,7 @@ def hall(doors: list, rng) -> tuple:
 def lay(world: dict, nodes: dict, seed) -> tuple:
     """(level, rooms, exits): exits[0] is the way home, the rest are for `world["to"]` in order."""
     rng = random.Random(f"{seed}:lay:{world['id']}")
-    g, notes, heart = Ground(rng), [n for n in world["notes"] if n != world["sourceNoteId"]], world["sourceNoteId"]
+    g, notes, heart = Ground(rng), [n for n in world["notes"] if n != world["sourceNoteId"] and n not in world.get("lone", ())], world["sourceNoteId"]
     g.near = {n: sorted({*nodes[n].get("neighbors", ())} & {*world["notes"]} - {n}) for n in world["notes"]}
     by = sorted(n.get("pagerank", 0) for n in nodes.values())
     rank = lambda n: by.index(nodes[n].get("pagerank", 0)) / len(by)
