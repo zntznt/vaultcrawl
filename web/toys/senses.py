@@ -22,6 +22,7 @@ from runtime.entities import ARCH_GLYPH
 from runtime.senses import LIFE, MIND, SIGHT, SMELL, SOUND
 from web.figures import CLOCK, REACH
 from web.toys import Toy
+from web.toys.lining import linings
 
 LOOK, MEMORY = 3, 14                  # turns it looks round where it thought you were, and turns without any sign after which it goes home
 NEAR = 9                              # life and thought are felt through walls, but no further than a keeper follows
@@ -52,6 +53,11 @@ def shines(g) -> int:
 def eyed(g):
     """The squares from which you can be seen."""
     return g._eyes if g._open is None else g._open
+
+
+def loud_of(g, way) -> int:
+    """How far a step this way is heard: a run is louder, and so is every part you have lined."""
+    return min(RUN, max(1, g.paced(way)) + len(linings(g)))
 
 
 def ash(g) -> set:
@@ -135,7 +141,7 @@ class Senses(Toy):
     def steps(self, g) -> int:
         """How loud you were this turn, on your own feet."""
         field = None if ails(g, "hushed") or self.hidden(g) else g.system("senses")
-        return min(RUN, max(1, g.paced(self.way(g, g.at)))) if field and not g.phased and any(v == FOOTSTEP and left > 1 and (x, y) == (g.player.x, g.player.y) for x, y, v, left in field.sounds) else 0
+        return loud_of(g, self.way(g, g.at)) if field and not g.phased and any(v == FOOTSTEP and left > 1 and (x, y) == (g.player.x, g.player.y) for x, y, v, left in field.sounds) else 0
 
     @staticmethod
     def carry(g, c, r) -> dict:
@@ -323,7 +329,7 @@ class Senses(Toy):
         was = at.get("me", me)
         if me == was or me[0] < 0 or w["lost"] or w["blank"]:
             return w["pin"]
-        loud = 0 if self.hidden(g) else ears(a, min(RUN, max(1, g.paced(self.way(g, was)))))
+        loud = 0 if self.hidden(g) else ears(a, loud_of(g, self.way(g, was)))
         if self.would(g, a) or loud and self.far(g, spot(a), me) <= loud and spot(a) in self.carry(g, me, loud):
             return None
         return w["pin"] or was
@@ -403,7 +409,7 @@ class Senses(Toy):
         from web.relight import tag
         me = g.player.x, g.player.y
         return dict(pins=[[tag(a), *w["pin"], int(spot(a) in g._eyes)] for a in g.actors if self.minds(g, a) and a.awake and (w := wits(a))["pin"] is not None and not w["lost"]
-                          and (w["pin"] in known and self.far(g, me, w["pin"]) < 20)], loud=min(RUN, g.paced()), masked=max(0, g.__dict__.get("masked", 0) - g.turn))
+                          and (w["pin"] in known and self.far(g, me, w["pin"]) < 20)], loud=min(RUN, g.paced() + len(linings(g))), masked=max(0, g.__dict__.get("masked", 0) - g.turn))
 
 
 TOYS = (Senses,)

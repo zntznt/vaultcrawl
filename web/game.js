@@ -149,7 +149,7 @@ const THING = {
   door: ["", "a door", "walk into it"],
   gate: ["", ["a way down", "the way up"], ["> to go down", "< to climb"]], grave: ["grave", "a grave marker", "G to read it"], item: ["urn", "something someone dropped"], cache: ["chest", "a sealed cache", "", [1, .74, .34]],
   corpse: ["", ""], plant: ["", S.weed ? `a weed called ${S.weed}` : "a weed", "a to harvest"], lore: ["tome", "a page of older history", "", [1, .84, .50]], mark: ["page", "a note in the margin", "", [.9, .82, .6]],
-  locus: ["", "a listening place", "", [.72, .60, 1]], bench: ["", "a fabricator", "stand here with matter to spend, and it forges you a sigil"], terminal: ["terminal", "a terminal", "it speaks to whoever stands on it", [.36, 1, .74]], portal: ["", "a flickering gate", "> to step through", [.70, .46, 1]],
+  locus: ["", "a listening place", "", [.72, .60, 1]], bench: ["", "a workbench", "stand here with matter to spend, and it forges you a sigil. With a crystal in your hands as well, it lines a part of you against what the crystal holds"], terminal: ["terminal", "a terminal", "it speaks to whoever stands on it", [.36, 1, .74]], portal: ["", "a flickering gate", "> to step through", [.70, .46, 1]],
   shrine: ["shrine", "a shrine of renunciation", "a to give something up", [1, .80, .46]], salvage: ["urn", "salvage"], heap: ["heap", "a heap of scrap"], sigil: ["", ""], crystal: ["", "an unstable crystal", "shove it or throw scrap at it"], trap: ["trap", "a trap", "a to disarm it", [1, .36, .18]], scar: ["", ""],
 };
 // the verbs you can carry: a colour, and what each one does

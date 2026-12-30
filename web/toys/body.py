@@ -419,7 +419,7 @@ class Body(Toy):
     def _floor(g, c) -> bool:
         return c not in g.steps and c not in g._gates
 
-    def _benches(self, g) -> bool:
+    def benches(self, g) -> bool:
         me = (g.player.x, g.player.y)
         return any(max(map(abs, g.off(me, c))) <= 1 for c in g.system("machines").fabricators)
 
@@ -432,7 +432,7 @@ class Body(Toy):
             out.append(["e", "use", [self.name, ["blink", safe]], "Blink two squares, clear of this", True])
         if page and page["at"] is None and fight and self._floor(g, me):
             out.append(["e", "use", [self.name, ["lay"]], f"Lay down the page of {self._called(page)}: within {REACH} squares of it that counts double", False])
-        if page and page["at"] is None and not fight and self.curable(g, "loose") and self._benches(g) and g.system("salvage").inventory(g).total() >= COST:
+        if page and page["at"] is None and not fight and self.curable(g, "loose") and self.benches(g) and g.system("salvage").inventory(g).total() >= COST:
             out.append(["e", "use", [self.name, ["sew"]], f"Sew the page of {self._called(page)} back in at the workbench, for {COST} matter", True])
         out += [["g", "goto", [*w[0]], w[1], False] for i in self.has(g) if not fight and (w := i.walk(g))]
         return out + [["e", "use", [self.name, [i.key, *arg]], says, hot] for i in self.has(g) for arg, says, hot in i.offers(g, fight)]
@@ -478,7 +478,7 @@ class Body(Toy):
             f["page"] = None
             self._loosen(g, f, which)
             g.log(f"{self._called(f['page'])} sleeps now.")
-        elif what == "sew" and page and page["at"] is None and self._benches(g) and (part := self.curable(g, "loose")) and g.system("salvage").inventory(g).total() >= COST:
+        elif what == "sew" and page and page["at"] is None and self.benches(g) and (part := self.curable(g, "loose")) and g.system("salvage").inventory(g).total() >= COST:
             from runtime.game import _spend_matter
             _spend_matter(g.system("salvage").inventory(g), COST)
             self.heal(g, part, "The workbench held it still, and you sewed.")
@@ -500,7 +500,7 @@ class Body(Toy):
         full = shares(f["whole"])
         on = [[ELEMENTS[e], n, f"{SAYS[e]} costs you {self.deep(f, e)} life. Caught by it again before it is gone, you pay 1 more each time, up to {DEEPEST * PRICE}." if e in ASKS else f"You are seen from {FURTHER} squares further off.", ASKS.get(e, ""), self.price(g, ASKS.get(e)), min(self.deep(f, e), DEEPEST - 1)] for e, n in sorted(f["on"].items())]
         return dict(on=on, fresh=[[*c, [e for i, e in enumerate(ELEMENTS) if left >> i & 1], n] for c, (has, n) in sorted(self.fresh(g).items()) if c in known and c not in g._town_tiles and (left := self.sticks(g, has))], parts=[dict(k=q, has=f["has"][q], most=self.holds(f, q), whole=full[q], ill=(i := f["ill"].get(q)) and [i["what"], *INJURIES[i["what"]], i["bad"], WORDS[i["bad"]], max(0, ROOMS - g.relit + i["lit"]) if i["bad"] == 1 else 0]) for q in PARTS],
-                    whole=f["whole"], step=self.price(g, "step"), page=kept, ills={i.key: i.show(g, known) for i in self.has(g)}, blink=f["blink"], ways=[[k, [*c], g.felt(ahead.get(c, (0,))[0]), g.haven(c)] for k, c in self.blinks(g).items()])
+                    whole=f["whole"], step=self.price(g, "step"), page=kept, ills={i.key: i.show(g, known) for i in self.has(g)}, blink=f["blink"], ways=[[k, [*c], g.felt(ahead.get(c, (0,))[0], "legs"), g.haven(c)] for k, c in self.blinks(g).items()])
 
 
 TOYS = (Body,)

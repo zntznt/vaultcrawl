@@ -33,6 +33,7 @@ from web.places import COOL, KIND, PLACES, blown, printed, reach, spare
 from web.toys import TOYS, Toy
 from web.toys.body import EMBER
 from web.toys.home import SETTLED, homely
+from web.toys.lining import lined, wears
 from web.toys.senses import Senses
 from web.trades import TRADES
 from web.worlds import HALL
@@ -820,7 +821,7 @@ class Relit(Game):
             more.update(felt=there, gain=there - self.feels(foe, due(c)))
         if ahead and not survivable(to, ahead[1:], lambda t: self.level.walkable(*t) and t not in full):
             return None
-        return dict(kind="pull", foe=foe, to=me, me=self.felt(due(to)), **more)
+        return dict(kind="pull", foe=foe, to=me, me=self.felt(due(to), "arms"), **more)
 
     def _haul(self, would, dx, dy):
         """You step, and it comes. That is no clean dodge, so it earns no spark."""
@@ -1245,16 +1246,17 @@ class Relit(Game):
         """The most that one wound takes. It goes by what you would have unhurt: being hurt is no shelter."""
         return max(1, BODY.of(self)["whole"] // CAP)
 
-    def felt(self, n) -> int:
-        """And what of it reaches you, past the powers that stand in the way."""
-        return max(1, n - self.boons["mech"]) if n and (n := self.born(n)) and not self.standins else 0
+    def felt(self, n, part="torso") -> int:
+        """And what of it reaches you, past the powers that stand in the way. On your torso, if you stand still for it."""
+        return max(1, n - self.boons["mech"]) if n and (n := self.born(n, part)) and not self.standins else 0
 
-    def born(self, n) -> int:
-        """How much of a wound of `n` you would feel."""
+    def born(self, n, part="torso") -> int:
+        """How much of a wound of `n` on this part you would feel."""
         what = getattr(n, "mask", 0)
         n = min(n, self.cap())
         for t in TOYS:
             n = t.bears(self, n)
+        n = lined(self, n, what, part)
         for i in BODY.has(self) if n else ():
             n = i.feels(self, n, what)
         return n
@@ -2083,8 +2085,11 @@ class Relit(Game):
     def _wound(self, att, n, link=0, how="", what=0):
         """`how`: a blow, a mark, a blast of your own. `what`: the elements in it."""
         p = self.player
-        ails = BODY.has(self)
-        if n and not (n := self.born(n)):
+        ails, part, came = BODY.has(self), BODY.part(self), n
+        n = n and self.born(n, part)
+        if came and (not n or self.standins < 1) and all(t.bears(self, 1) for t in TOYS):
+            wears(self, came, what, part)
+        if came and not n:
             for i in ails:
                 i.felt(self, 0, what)
             return None

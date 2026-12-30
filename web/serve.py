@@ -36,6 +36,7 @@ from web.relight import ARTS, BODY, BOONS, BREATH, BUILD, LAND, REST, ROLE, Reli
 from web.toys import TOYS
 from web.toys.beings import NAMES
 from web.toys.heavy import told, untold
+from web.toys.lining import COST as LINING, HITS, PARTS, WHEN, linings
 from web.toys.senses import LOUD
 from web.worlds import HALL
 from web.worlds import plan as plan_worlds
@@ -481,7 +482,7 @@ class Session:
         want, room = {}, len(s("sigils").slots) < s("sigils").max_slots(g)
         for cells, words in ((s("loci").loci if not g.marks else (), "Go and listen at the strange place"), (s("machines").terminals, "Read the terminal"),
                              (s("caches").caches, "Open the chest"), (s("sigils").ground if room else (), "Pick up the sigil"),
-                             (s("machines").fabricators if room else (), f"Go to the fabricator: it forges a sigil for {g.costs(FORGE)} matter"),
+                             (s("machines").fabricators if room else (), f"Go to the workbench: it forges a sigil for {g.costs(FORGE)} matter, and lines a part of you with a crystal you hold"),
                              ([c for c, text in g._graves.items() if untold(g, text)], "Walk to the grave: it knows something you do not"),
                              (s("sacrifice").shrines, "Go to the shrine: trade something away for good")):
             for c in cells:
@@ -1053,6 +1054,19 @@ class Session:
             g.wait()
         else:
             g.log("The forge does not answer (need a free slot and matter).")
+
+    def do_line(self, arg):
+        """Sew the crystal you hold into a part of you, at a workbench."""
+        g, toy = self.game, next(t for t in TOYS if t.name == "lining")
+        if not toy.ready(g):
+            g.log(f"To line a part of you, stand at a workbench with a crystal in your hands and {g.costs(LINING)} matter.")
+            return None
+        i = self.chosen(arg, PARTS)
+        if i is None:
+            had = linings(g)
+            return self.ask("line", f"Line a part of you against {ELEMENTS[g.held]}", [f"{q.capitalize()}: it is hit {WHEN[q]}{f'. In place of the one against {ELEMENTS[had[q][0]]}' if q in had else ''}" for q in PARTS],
+                            [f"Of the next {HITS} blasts with {ELEMENTS[g.held]} in them that hit that part, it takes the share of the {ELEMENTS[g.held]}: all, if there is nothing else in it. Your steps are heard one square further off. It costs the crystal and {g.costs(LINING)} matter."])
+        toy.sew(g, PARTS[i])
 
     def do_breakdown(self, arg):
         g, slots = self.game, self.game.system("sigils").slots

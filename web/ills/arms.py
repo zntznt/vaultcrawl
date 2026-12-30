@@ -165,7 +165,7 @@ class Unstitched(Afar):
     def _bench(self, g):
         """The part to sew, if there is a workbench beside you and matter for it."""
         from web.relight import BODY
-        return self.lies(g) is None and BODY._benches(g) and g.system("salvage").inventory(g).total() >= SEW and BODY.curable(g, self.key)
+        return self.lies(g) is None and BODY.benches(g) and g.system("salvage").inventory(g).total() >= SEW and BODY.curable(g, self.key)
 
     def offers(self, g, fight):
         return super().offers(g, fight) + ([[["sew"], f"Sew your arm on at the workbench, for {SEW} matter", True]] if not fight and self._bench(g) else [])
