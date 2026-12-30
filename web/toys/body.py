@@ -164,6 +164,7 @@ class Body(Toy):
         from web.toys import TOYS
         from web.toys.beings import UP
         over = UP if next(t for t in TOYS if t.name == "beings").on(g, "drift") else 63
+        over = self.sticks(g, over)
         on, lies = {e: n - 1 for e, n in f["on"].items() if n > 1}, self.fresh(g)
         for e in range(6) if me in lies and me not in g._town_tiles else ():
             if lies[me][0] & over & 1 << e:
@@ -188,6 +189,12 @@ class Body(Toy):
         """The injuries of web/ills/ you have, in the order of the parts."""
         ill = (g.__dict__.get("flesh") or {}).get("ill", {})
         return [ILLS[ill[q]["what"]] for q in PARTS if q in ill and ill[q]["what"] in ILLS]
+
+    def sticks(self, g, what) -> int:
+        """Which of these elements (as bits) get to you from the ground, past what ails you."""
+        for i in self.has(g):
+            what = i.clings(g, what)
+        return what
 
     def wounds(self, g, n, what=0):
         """You lose `n` life, by these elements. `Relit._wound` has seen to everything that makes it less."""
@@ -445,7 +452,7 @@ class Body(Toy):
                         others=[[k, BOONS[k][0]] for k, n in g.boons.items() if n > 0 and k not in ONCE and k != page["kind"]] if page["at"] is None and not g.marks else [])
         full = shares(f["whole"])
         on = [[ELEMENTS[e], n, f"{SAYS[e]} costs you {PRICE} life." if e in ASKS else f"You are seen from {FURTHER} squares further off.", ASKS.get(e, ""), self.price(g, ASKS.get(e))] for e, n in sorted(f["on"].items())]
-        return dict(on=on, fresh=[[*c, [e for i, e in enumerate(ELEMENTS) if has >> i & 1], n] for c, (has, n) in sorted(self.fresh(g).items()) if c in known and c not in g._town_tiles], parts=[dict(k=q, has=f["has"][q], most=self.holds(f, q), whole=full[q], ill=(i := f["ill"].get(q)) and [i["what"], *INJURIES[i["what"]], i["bad"], WORDS[i["bad"]], max(0, ROOMS - g.relit + i["lit"]) if i["bad"] == 1 else 0]) for q in PARTS],
+        return dict(on=on, fresh=[[*c, [e for i, e in enumerate(ELEMENTS) if left >> i & 1], n] for c, (has, n) in sorted(self.fresh(g).items()) if c in known and c not in g._town_tiles and (left := self.sticks(g, has))], parts=[dict(k=q, has=f["has"][q], most=self.holds(f, q), whole=full[q], ill=(i := f["ill"].get(q)) and [i["what"], *INJURIES[i["what"]], i["bad"], WORDS[i["bad"]], max(0, ROOMS - g.relit + i["lit"]) if i["bad"] == 1 else 0]) for q in PARTS],
                     whole=f["whole"], page=kept, ills={i.key: i.show(g, known) for i in self.has(g)}, blink=f["blink"], ways=[[k, [*c], g.felt(ahead.get(c, (0,))[0]), g.haven(c)] for k, c in self.blinks(g).items()])
 
 

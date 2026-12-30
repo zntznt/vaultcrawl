@@ -44,6 +44,10 @@ class Ill:
     def felt(self, g, n, what):
         """That wound has come, and this is what was left of it."""
 
+    def clings(self, g, what) -> int:
+        """Which of these elements (as bits) the ground can leave on you. Asked beforehand as well, so it changes nothing."""
+        return what
+
     def mends(self, g) -> bool:
         """Does rest give you anything back?"""
         return True
