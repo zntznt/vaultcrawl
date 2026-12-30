@@ -362,7 +362,7 @@ class Allies(Toy):
         return [["e" if i == 0 else "", "use", [self.name, what], words, hot] for i, (what, words, hot, _) in enumerate(self.deals(g))]
 
     def hand(self, arg):
-        return {"save": "take", "show": "lay", "still": "still", "step": "step"}.get(arg, "") if isinstance(arg, str) else ""
+        return {"save": "take", "show": "throw", "still": "still", "step": "step"}.get(arg, "") if isinstance(arg, str) else ""
 
     def do(self, g, arg):
         go = next((go for what, _, _, go in self.deals(g) if what == arg), None) if isinstance(arg, str) and g.alive else None

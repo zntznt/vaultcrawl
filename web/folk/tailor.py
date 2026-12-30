@@ -268,6 +268,9 @@ class Tailor(Person):
         if n and (part := BODY.curable(g, "loose")) and (page := g.flesh["page"]) and page["at"] is None:
             out.append((8, f"Have the tailor sew your loose page back in: {BODY._called(page)}, for 1 of his {n} threads",
                         lambda: spend("sewn", w.me, lambda: BODY.heal(g, part, "He pulled the thread tight, and bit it off."))))
+        for i in BODY.has(g) if n else ():
+            if (part := BODY.curable(g, i.key)) and (does := i.thread(g)):
+                out.append((8, f"Have the tailor {does}, for 1 of his {n} threads", lambda part=part: spend("sewn", w.me, lambda: BODY.heal(g, part, "He pulled the thread tight, and bit it off."))))
         if n < MOST and w.bag.total() >= 2 and g.turn >= f.get("paid", 0):      # it takes him a while to use it up
             def pay():
                 from web.toys.life import _spend

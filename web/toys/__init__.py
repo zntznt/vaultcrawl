@@ -49,6 +49,14 @@ class Toy:
     def entered(self, g, c):
         """You have just stepped onto this tile. The turn is already spent."""
 
+    def lies(self, g, c) -> str:
+        """What lies on this tile that stepping onto it would give you, in a few words, if a hand could bring it to you as well. It must change nothing."""
+        return ""
+
+    def brings(self, g, c):
+        """A hand of yours has closed on it, from wherever you stand."""
+        self.entered(g, c)
+
     def turn(self, g):
         """Once a turn, after the marks have gone off and before the creatures move. It cannot close your last way out."""
 
@@ -65,7 +73,7 @@ class Toy:
 
     # ---- the four that reach into a fight. What they offer there goes in `strike`, as ["e", "use", [self.name, anything], words, hot]
     def hand(self, arg) -> str:
-        """What choosing this comes to, for what an element on you may ask for it (web/toys/body.py): "lay" to throw, lay or make something, "take" to
+        """What choosing this comes to, for what an element on you may ask for it (web/toys/body.py): "lay" to lay or make something, "throw", "take" to
         pick something up, lift it or shove it, "step", or "still". Nothing for anything else. `arg` is anything a page could send."""
         return ""
 

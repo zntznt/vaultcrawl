@@ -119,6 +119,9 @@ class Sigils(Toy):
         g.log(f"You set the {arg[0]} down: {RULE[arg[0]]}.")
         g.pass_turn()
 
+    def lies(self, g, c):
+        return f"your sigil of {base_ability(self.at(g)[c])}" if c in self.at(g) and len(self.slots(g)) < g.system("sigils").max_slots(g) else ""
+
     def entered(self, g, c):
         held = self.at(g).get(c)
         if held is None or len(self.slots(g)) >= g.system("sigils").max_slots(g):

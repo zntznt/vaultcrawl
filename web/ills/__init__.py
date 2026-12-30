@@ -32,13 +32,33 @@ class Ill:
         """The end of every turn. Say why, in a sentence, if it is cured now."""
         return ""
 
+    def keeps(self, g) -> bool:
+        """Is there something to put right first, before lit rooms can end it?"""
+        return False
+
     def price(self, g, does) -> int:
-        """What this deed costs you in life more than it would: "strike", "lay", "take", "step" or "still". Asked beforehand, and the page says it. It changes nothing."""
+        """What this deed costs you in life more than it would: "strike", "lay", "hurl" (throwing the crystal you hold), "take", "step" or "still". Asked beforehand, and the page says it. It changes nothing."""
         return 0
 
     def might(self, g, n) -> int:
         """What a plain blow of yours does."""
         return n
+
+    def costs(self, g, n) -> int:
+        """What making something out of `n` matter takes."""
+        return n
+
+    def made(self, g, what):
+        """You have made this: something of web/toys/brews.py, a machine, a sigil."""
+
+    def lays(self, g, at):
+        """You are striking whoever stands on this square: the time to lay something under it (`g._sow`)."""
+
+    def entered(self, g, c):
+        """You have just stepped onto this square."""
+
+    def blown(self, g, gone):
+        """This has just gone off: as `Toy.blown`."""
 
     def feels(self, g, n, what) -> int:
         """A wound of `n` that is on its way to you, `what` the elements in it as bits. Asked beforehand as well, so it changes nothing. If it comes: `felt`."""
@@ -81,6 +101,13 @@ class Ill:
 
     def do(self, g, arg):
         """You chose it. Spend the turn yourself (`g.pass_turn()`), if it takes one. `arg` is anything a page could send."""
+
+    def walk(self, g):
+        """Somewhere it would have you go when all is quiet: (tile, words), or None."""
+
+    def thread(self, g) -> str:
+        """What a thread of the tailor's would do about it now: the words after "Have the tailor". Then he can. Nothing if he cannot."""
+        return ""
 
     def show(self, g, known) -> dict:
         """What the page needs to draw it."""

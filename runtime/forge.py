@@ -66,7 +66,7 @@ class ForgeSystem(System):
         pool = inv(game.player).comp
         # most abundant first; stable tiebreak on name keeps it deterministic
         order = sorted(pool.items(), key=lambda kv: (-kv[1], kv[0]))
-        need = self._COST
+        need = getattr(game, "costs", int)(self._COST)      # a game may ask more of you
         out: dict = {}
         for mat, qty in order:
             if need <= 0:

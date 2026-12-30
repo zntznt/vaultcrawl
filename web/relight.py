@@ -521,6 +521,21 @@ class Relit(Game):
         busy |= {c for name, held in getattr(self.level, "toys", {}).items() if name not in but for c in held if isinstance(c, tuple)} | set(getattr(self.level, "rigs", ()))
         return busy
 
+    def costs(self, n) -> int:
+        """What making something out of `n` matter takes of you now."""
+        for i in BODY.has(self):
+            n = i.costs(self, n)
+        return n
+
+    def made(self, what):
+        for i in BODY.has(self):
+            i.made(self, what)
+
+    def emit(self, etype, **data):
+        if etype == "forge_used":
+            self.made(data["ability"])
+        super().emit(etype, **data)
+
     def pass_turn(self):
         """What you did took a turn, and was neither a step nor a rest."""
         self.deed = self.deed or "arms"
@@ -529,7 +544,7 @@ class Relit(Game):
     def planned(self, dx, dy) -> dict | None:
         """The machine you could raise on the tile that way, and what working it from here would do. None if not there."""
         c, what, have = (self.player.x + dx, self.player.y + dy), PLACES.get(self.country()), self.system("salvage").inventory(self)
-        if not what or have.total() < BUILD or not hasattr(self.level, "rigs") or not self.level.walkable(*c) or not spare(c, self.level.walkable) \
+        if not what or have.total() < self.costs(BUILD) or not hasattr(self.level, "rigs") or not self.level.walkable(*c) or not spare(c, self.level.walkable) \
                 or c in self.steps or c in self.loads or c in self._busy() or c in {*getattr(self.level, "fronts", {}).values(), *getattr(self.level, "spots", {}).values()}:
             return None
         self.rigs[c] = [what[1], 0]
@@ -542,7 +557,8 @@ class Relit(Game):
         plan = self.planned(dx, dy)
         if plan is None:
             return False
-        _spend_matter(self.system("salvage").inventory(self), BUILD)
+        _spend_matter(self.system("salvage").inventory(self), self.costs(BUILD))
+        self.made(plan["kind"])
         self.rigs[plan["at"]] = [plan["kind"], 0]
         self.fx.append(dict(t="build", what=plan["kind"], at=list(plan["at"])))
         self.log(f"You raise a {plan['kind']}.")
@@ -693,7 +709,7 @@ class Relit(Game):
                      "Nothing that way to throw at." if self.system("salvage").inventory(self).total() else "You have no matter to throw.")
             return False
         self.fx.append(dict(t="throw", at=[self.player.x, self.player.y], to=list(hit["at"])))
-        self.deed = "lay"
+        self.deed = "lay" if self.held is None else "hurl"
         if hit["kind"] == "held":
             self.held = None
             self._let_go(hit)
@@ -711,19 +727,25 @@ class Relit(Game):
         return True
 
     def take(self) -> bool:
-        """Pick up the crystal you are standing on. You carry one: what you had is left in its place."""
-        me, shards = (self.player.x, self.player.y), self.system("structures").crystals
-        if not self.dark_rules or me not in shards or me in self.system("sacrifice").shrines:
+        """Pick up the crystal you are standing on."""
+        if not self.dark_rules or not self.lift((self.player.x, self.player.y)):
             return False
-        had, self.held = self.held, FIRE if BODY.ails(self, "smoulder") else self.loads[me]
         self.deed = "take"
-        if had is None:
-            del shards[me]
-        self.level.bodies.pop(me, None)
-        if had is not None:
-            self.level.bodies[me] = had
-        self.log(f"You pick up a crystal of {ELEMENTS[self.held]}.")
         super().wait(allow_heal=False)
+        return True
+
+    def lift(self, c) -> bool:
+        """The crystal on this tile is in your hand. You carry one: what you had is left in its place."""
+        shards = self.system("structures").crystals
+        if c not in shards or c in self.system("sacrifice").shrines:
+            return False
+        had, self.held = self.held, FIRE if BODY.ails(self, "smoulder") else self.loads[c]
+        if had is None:
+            del shards[c]
+        self.level.bodies.pop(c, None)
+        if had is not None:
+            self.level.bodies[c] = had
+        self.log(f"You pick up a crystal of {ELEMENTS[self.held]}.")
         return True
 
     def heft(self, dx, dy) -> dict | None:
@@ -1935,11 +1957,13 @@ class Relit(Game):
         self.blows += 1
         self.deed = "strike"
         at, me = (foe.x, foe.y), (self.player.x, self.player.y)
-        self.struck_way = octant(*self.off(me, at))
+        self.struck_way = octant(*self.off(me, at)) if max(map(abs, self.off(me, at))) < 2 else None      # who reads it looks right beside you
         if n["sword"]:
             self._pop("sword")
         if BODY.ails(self, "smoulder"):
             self._sow("ember", (at, FIRE, EMBER))
+        for i in BODY.has(self):
+            i.lays(self, at)
         if n["jar"]:
             self._sow("jar", (at, CHARGE, 2 * n["jar"]))
         if n["gramophone"] and self.stepped:
@@ -1947,7 +1971,7 @@ class Relit(Game):
         if n["paints"] and not getattr(foe, "coated", False):
             self._sow("paints", (at, ACID, 3 * n["paints"]))
         if n["railway"] and self.run >= 3:
-            dx, dy = self.off(me, at)
+            dx, dy = octant(*self.off(me, at))
             self._sow("railway", *(((at[0] + dx * k, at[1] + dy * k), FIRE, 3 * n["railway"]) for k in range(4)))
         if n["mast"] and not foe.awake:
             self._sow("mast", *((c, CHARGE, 3 * n["mast"]) for c in [at, *((at[0] + i, at[1] + j) for i, j in CLOCK)] if c != me))

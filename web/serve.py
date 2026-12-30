@@ -54,6 +54,7 @@ DIRS = {"l": (1, 0), "h": (-1, 0), "j": (0, 1), "k": (0, -1),
         "y": (-1, -1), "u": (1, -1), "b": (-1, 1), "n": (1, 1)}
 
 
+FORGE = 2                              # what a sigil costs, in matter: `ForgeSystem._COST` in runtime/forge.py
 AIMED = ("Phase", "Recall")            # the arts that ask which way
 OWN_KEY = {"brews", "sigils", "beings"}      # what these toys do has a key that asks what and where (W, S, E). The others can only be used by their strip
 
@@ -107,6 +108,50 @@ class Stage(Relit):
         self.fell[actor.x, actor.y] = dict(who=actor.name, note=getattr(actor, "source", ""), arch=arch, dmg=dmg,
                                            side=actor.allegiance, boss=actor.is_boss)
         super().kill(actor, cause, killer)
+
+    # ---------------------------------------------------------------- in words: what the page says of a deed before you do it
+    def blow(self, a, verb="Strike") -> str:
+        """What a blow of yours would do to this one now. Nothing, if nothing would come of it."""
+        does, d = t.strike(self, a) if (t := self.trade(a)) else "", self.takes(a, self.might(), "blow")
+        if does is None or not does and not d:
+            return ""
+        name, free, w = a.name.split(" of ")[0], getattr(a, "open", 0) > 0 or not getattr(a, "awake", True), self.flies(a)
+        return (f"{verb} {name}: {does}" if does else f"{verb} {name} for {d}" + (", enough to fell it" if d >= a.hp else ", it is open" if free else "") + self.off_it_goes(w)
+                + self.more((a, d), *((b, self.feels(b, w["hurt"])) for b in ([a, w.get("other")] if w and w["hurt"] and not w["body"] else ()) if b))) + self.left_there(a)
+
+    def left_there(self, a) -> str:
+        """What comes of the body, if your next blow fells it."""
+        w = self.flies(a) or dict(to=(a.x, a.y), stop="")
+        falls = self.takes(a, self.might(), "blow") >= a.hp and w["stop"] not in ("who", "load") and w["to"] not in self.loads and hasattr(a, "score")
+        return "".join(t.rests(self, w["to"], a.score[0][1]) for t in TOYS) if falls else ""
+
+    def more(self, *wounds) -> str:
+        return "".join(t.tells(self, list(wounds)) for t in TOYS)
+
+    @staticmethod
+    def off_it_goes(w) -> str:
+        """What the run behind a blow adds to it, in words: how far it flies, and what it meets."""
+        if not w:
+            return ""
+        n = f", and {'what is left' if w['body'] else 'it'} flies {w['far']}" if w["far"] else ", and it goes"
+        met = {"who": lambda: f" into {w['other'].name.split(' of ')[0]}" + ("" if w["body"] else f": {w['hurt']} to each"), "wall": lambda: " into the wall" + ("" if w["body"] else f": {w['hurt']} more"),
+               "rig": lambda: " into the machine", "load": lambda: " into what lies there: it goes off"}.get(w["stop"], str)()
+        return n + met + (f", onto the {w['due']}" if w["due"] and not w["body"] else "") if w["far"] or met else ""
+
+    def tale(self, w) -> str:
+        """What a burst would do, in as few words as will say it."""
+        n, more = w["gain"], []
+        if "seeds" not in w:
+            return "it goes off" + (f" for {n} next turn" if n else ", hurts nobody")
+        if len(w["lit"]) > 1:
+            more.append(f"sets off {len(w['lit']) - 1} more")
+        if w["froze"]:
+            more.append(f"stops {len(w['froze'])} for a turn")
+        if w["moved"]:
+            more.append(f"{'washes' if any(e == 1 for _, e in w['lit']) else 'draws'} {w['moved']} {'back' if any(e == 1 for _, e in w['lit']) else 'in'}")
+        if w["me"] != (self.player.x, self.player.y):
+            more.append("carries you")
+        return ELEMENTS[w["element"]] + (f" for {n} next turn" if n else "") + "".join(", " + m for m in more) + ("" if n or more else ", hurts nobody")
 
     def watch(self):
         """Sigils fire and storms strike without telling anyone. Note when they do."""
@@ -362,7 +407,7 @@ class Session:
             hush=self.flat({*g._town_tiles, *g._weather_suppressed}), rests=self.flat(g.rests() & known) if g._on_surface() else [],
             ways=list(g.system("effects").collected), worn=g.system("effects").worn,
             sigils=[self.sigil(s) for s in sig.slots], slots=sig.max_slots(g),
-            matter=salv.inventory(g).total(), stairs=g.on_stairs(),
+            matter=salv.inventory(g).total(), costs=dict(build=g.costs(BUILD), forge=g.costs(FORGE)), stairs=g.on_stairs(),
             log=self.news(),
             lit=sorted(g.lit), next=g.next_dark(), left=len(self.dark()),
             lamps=self.lamps(), score=g.relit,
@@ -436,7 +481,7 @@ class Session:
         want, room = {}, len(s("sigils").slots) < s("sigils").max_slots(g)
         for cells, words in ((s("loci").loci if not g.marks else (), "Go and listen at the strange place"), (s("machines").terminals, "Read the terminal"),
                              (s("caches").caches, "Open the chest"), (s("sigils").ground if room else (), "Pick up the sigil"),
-                             (s("machines").fabricators if room else (), "Go to the fabricator: it forges a sigil from matter"),
+                             (s("machines").fabricators if room else (), f"Go to the fabricator: it forges a sigil for {g.costs(FORGE)} matter"),
                              ([c for c, text in g._graves.items() if untold(g, text)], "Walk to the grave: it knows something you do not"),
                              (s("sacrifice").shrines, "Go to the shrine: trade something away for good")):
             for c in cells:
@@ -450,7 +495,7 @@ class Session:
     def forgeable(self) -> list:
         """The sigils you could forge right now."""
         g, f = self.game, self.game.system("forge")
-        if self.game.system("salvage").inventory(g).total() < 2 or len(g.system("sigils").slots) >= g.system("sigils").max_slots(g):
+        if self.game.system("salvage").inventory(g).total() < g.costs(FORGE) or len(g.system("sigils").slots) >= g.system("sigils").max_slots(g):
             return []
         return [a for a in play.ABILITIES if f._has_proficiency(g, a)]
 
@@ -566,12 +611,9 @@ class Session:
         near = [(k, a) for k, (i, j) in DIRS.items() for a in [g.actor_at(p.x + i, p.y + j)] if a is not None]
         foes = [(k, a) for k, a in near if g.hostile(p, a)] if self.plain else sorted(((k, a) for k, a in near if g.hostile(p, a)), key=lambda f: (getattr(f[1], "open", 0) < 1, f[1].hp))
         for k, a in foes[:8 if self.plain else 2]:
-            name, free = a.name.split(" of ")[0], getattr(a, "open", 0) > 0 or not getattr(a, "awake", True)
-            does = t.strike(g, a) if (t := g.trade(a)) else ""
-            if does is None or not does and not g.takes(a, g.might(), "blow"):      # nothing would come of it
-                continue
-            out.append([k, "move", k, f"Strike {name}: {does}" if does else f"Strike {name} for {(d := g.takes(a, g.might(), 'blow'))}" + (", enough to fell it" if d >= a.hp else ", it is open" if free else "") + self.off_it_goes(w := g.flies(a))
-                        + ("" if does else self.more((a, d), *((b, g.feels(b, w["hurt"])) for b in ([a, w.get("other")] if w and w["hurt"] and not w["body"] else ()) if b))) + self.left_there(a), free])
+            free = getattr(a, "open", 0) > 0 or not getattr(a, "awake", True)
+            if says := g.blow(a):                  # or nothing would come of it
+                out.append([k, "move", k, says, free])
         for k, words, gain, hot, _ in self.shoves():
             if gain > 0:
                 tip(["p " + k, "shove", k, words, hot])
@@ -634,25 +676,6 @@ class Session:
             return [[*o[:4], False] for o in out]
         return [out[i] for i in sorted(sorted(range(len(out)), key=lambda i: not out[i][4])[:5])]       # what presses is never cut
 
-    def left_there(self, a) -> str:
-        """What comes of the body, if your next blow fells it."""
-        g, w = self.game, self.game.flies(a) or dict(to=(a.x, a.y), stop="")
-        falls = g.takes(a, g.might(), "blow") >= a.hp and w["stop"] not in ("who", "load") and w["to"] not in g.loads and hasattr(a, "score")
-        return "".join(t.rests(g, w["to"], a.score[0][1]) for t in TOYS) if falls else ""
-
-    def more(self, *wounds) -> str:
-        return "".join(t.tells(self.game, list(wounds)) for t in TOYS)
-
-    @staticmethod
-    def off_it_goes(w) -> str:
-        """What the run behind a blow adds to it, in words: how far it flies, and what it meets."""
-        if not w:
-            return ""
-        n = f", and {'what is left' if w['body'] else 'it'} flies {w['far']}" if w["far"] else ", and it goes"
-        met = {"who": lambda: f" into {w['other'].name.split(' of ')[0]}" + ("" if w["body"] else f": {w['hurt']} to each"), "wall": lambda: " into the wall" + ("" if w["body"] else f": {w['hurt']} more"),
-               "rig": lambda: " into the machine", "load": lambda: " into what lies there: it goes off"}.get(w["stop"], str)()
-        return n + met + (f", onto the {w['due']}" if w["due"] and not w["body"] else "") if w["far"] or met else ""
-
     def shoves(self) -> list:
         """Everything a shove could do from here, the most harmful first: [way, words, harm it adds, worth doing now, where it ends]."""
         g, out = self.game, []
@@ -668,14 +691,14 @@ class Session:
                      "rig": lambda: f"Shove {name} into the {w['what']}: does {w['gain']}",
                      "pull": lambda: (f"Pull {name} onto the {w['hurt']}" if w["gain"] > 0 else f"Pull {name} along" if name else f"Pull the {g.lying(w['at'])} along")
                      + (f", but step into {w['me']}" if w["me"] else ""),
-                     "body": lambda: f"Shove the {g.lying(w['at'])} into {name}: {self.tale(w)}" if name else f"Slide the {g.lying(w['at'])} that way, {ELEMENTS[w['element']]} and all"}[w["kind"]]()
+                     "body": lambda: f"Shove the {g.lying(w['at'])} into {name}: {g.tale(w)}" if name else f"Slide the {g.lying(w['at'])} that way, {ELEMENTS[w['element']]} and all"}[w["kind"]]()
             if w["foe"] is None:
                 words += "".join(t.rests(g, w["to"], w["element"], w["at"]) for t in TOYS)
             if w["kind"] in ("wall", "pair"):
                 n = g.might() if w["kind"] == "pair" else w["gain"]
-                words += self.more(*((a, g.feels(a, n)) for a in (w["foe"], w.get("other")) if a))
+                words += g.more(*((a, g.feels(a, n)) for a in (w["foe"], w.get("other")) if a))
             elif w.get("felt"):                    # it goes off under it when this turn ends
-                words += self.more((w["foe"], w["felt"]))
+                words += g.more((w["foe"], w["felt"]))
             out.append([k, words, w["gain"], w["gain"] > 0 and w["kind"] != "wall" and not w.get("me"), w.get("to") or w.get("at")])
         return sorted(out, key=lambda s: -s[2])
 
@@ -686,21 +709,6 @@ class Session:
         fly = [[tag(a), [a.x, a.y], [*w["to"]], [*w["at"]], w["stop"]] for a in near if (w := g.flies(a))]
         return [g.run, [[*c] for c in [*g.trail][-min(g.run, 4) - 1:]] if g.run else [], fly]
 
-    def tale(self, w) -> str:
-        """What a burst would do, in as few words as will say it."""
-        n, more = w["gain"], []
-        if "seeds" not in w:
-            return "it goes off" + (f" for {n} next turn" if n else ", hurts nobody")
-        if len(w["lit"]) > 1:
-            more.append(f"sets off {len(w['lit']) - 1} more")
-        if w["froze"]:
-            more.append(f"stops {len(w['froze'])} for a turn")
-        if w["moved"]:
-            more.append(f"{'washes' if any(e == 1 for _, e in w['lit']) else 'draws'} {w['moved']} {'back' if any(e == 1 for _, e in w['lit']) else 'in'}")
-        if w["me"] != (self.game.player.x, self.game.player.y):
-            more.append("carries you")
-        return ELEMENTS[w["element"]] + (f" for {n} next turn" if n else "") + "".join(", " + m for m in more) + ("" if n or more else ", hurts nobody")
-
     def throws(self) -> list:
         """What a piece of matter would hit from here, the most harmful first: [way, words, harm, worth doing now, where it hits]."""
         g, out = self.game, []
@@ -709,8 +717,8 @@ class Session:
                 n = w["gain"]
                 self.loud["toss", k] = w["at"], LOUD[{"foe": "throw", "rig": "rig"}.get(w["kind"], "burst")][1]
                 foe = w.get("foe") and w["foe"].name.split(" of ")[0]
-                words = f"Throw scrap at {foe} for {n}" + self.more((w["foe"], n)) if w["kind"] == "foe" else \
-                    ("Throw your crystal" + (f" at {foe}" if foe else "") if w["kind"] == "held" else f"Throw scrap at the {w['what']}") + ": " + self.tale(w)
+                words = f"Throw scrap at {foe} for {n}" + g.more((w["foe"], n)) if w["kind"] == "foe" else \
+                    ("Throw your crystal" + (f" at {foe}" if foe else "") if w["kind"] == "held" else f"Throw scrap at the {w['what']}") + ": " + g.tale(w)
                 out.append([k, words, n, w["kind"] != "foe" and bool(n or w.get("froze")), w["at"]])
         return sorted(out, key=lambda t: -t[2])
 
@@ -718,8 +726,8 @@ class Session:
         """Where you could raise a machine: [way, words, what working it from here would do to them]."""
         g = self.game
         have = g.system("salvage").inventory(g).total()
-        return [[k, f"Build {'an' if w['kind'] == 'urn' else 'a'} {w['kind']}, {BUILD} of {have} matter" + (f": working it does {w['hurt']}" if w["hurt"] else ""), w["hurt"]]
-                for k, d in (DIRS.items() if have >= BUILD else ()) if (w := g.planned(*d))]
+        return [[k, f"Build {'an' if w['kind'] == 'urn' else 'a'} {w['kind']}, {g.costs(BUILD)} of {have} matter" + (f": working it does {w['hurt']}" if w["hurt"] else ""), w["hurt"]]
+                for k, d in (DIRS.items() if have >= g.costs(BUILD) else ()) if (w := g.planned(*d))]
 
     def carries(self, out) -> dict:
         """What is offered and makes a noise: who would hear it is said with it, and the page draws a thread to each of them: {"verb way": [x, y, steps, who]}."""
@@ -746,6 +754,7 @@ class Session:
     def prices(self, out):
         """What an element on you asks for, said with everything it is asked for."""
         g, p = self.game, self.game.player
+        throw = "lay" if g.held is None else "hurl"
         def does(verb, arg):
             if verb == "move":
                 c = p.x + DIRS[arg][0], p.y + DIRS[arg][1]
@@ -754,8 +763,9 @@ class Session:
             if verb == "act":
                 return "take" if (p.x, p.y) in {*g.system("flora").plants, *g.system("structures").crystals} else ""
             if verb == "use":
-                return next(t for t in TOYS if t.name == arg[0]).hand(arg[1])
-            return {"wait": "still", "shove": "take", "toss": "lay", "build": "lay"}.get(verb, "")
+                hand = next(t for t in TOYS if t.name == arg[0]).hand(arg[1])
+                return throw if hand == "throw" else hand
+            return {"wait": "still", "shove": "take", "toss": throw, "build": "lay"}.get(verb, "")
         for o, i, verb, arg in (*((o, 3, o[1], o[2]) for o in out["can"]), *((o, 1, v, o[0]) for v, k in (("shove", "shoves"), ("toss", "throws"), ("build", "builds")) for o in out[k])):
             if n := BODY.price(g, does(verb, arg)):
                 o[i] += f". Costs you {n} life"
@@ -941,7 +951,7 @@ class Session:
 
     def do_build(self, arg):
         if (d := self.way(arg)) and not self.game.build(*d):
-            self.game.log("Nothing can stand there." if self.game.system("salvage").inventory(self.game).total() >= BUILD else f"A machine takes {BUILD} matter.")
+            self.game.log("Nothing can stand there." if self.game.system("salvage").inventory(self.game).total() >= self.game.costs(BUILD) else f"A machine takes {self.game.costs(BUILD)} matter.")
 
     def do_toss(self, arg):
         if d := self.way(arg):
@@ -1027,13 +1037,13 @@ class Session:
     def do_forge(self, arg):
         g, able = self.game, self.forgeable()
         if not able:
-            g.log("Nothing to forge: it takes 2 matter and room to carry another sigil.")
+            g.log(f"Nothing to forge: it takes {g.costs(FORGE)} matter and room to carry another sigil.")
             return None
         i = self.chosen(arg, able)
         if i is None:
             have = g.system("salvage").inventory(g).total()
             return self.ask("forge", "Forge a sigil", [f"{a}: {ARTS[a][2]}" for a in able],
-                            [f"Set down on the ground, it does this round itself. Kept, it pays once for it in place of a spark. It costs 2 of your {have} matter."])
+                            [f"Set down on the ground, it does this round itself. Kept, it pays once for it in place of a spark. It costs {g.costs(FORGE)} of your {have} matter."])
         if g.system("forge").forge(g, able[i]):
             exercise(able[i])
             g.wait()
@@ -1061,9 +1071,10 @@ class Session:
         i = self.chosen(arg, known)
         if i is None:
             have = g.system("salvage").inventory(g).total()
-            return self.ask("craft", "Craft", [f"{r.replace('_', ' ')}  ({RECIPE_COSTS.get(r, 99)} matter)" for r in known],
+            return self.ask("craft", "Craft", [f"{r.replace('_', ' ')}  ({g.costs(RECIPE_COSTS.get(r, 99))} matter)" for r in known],
                             [f"You carry {have} matter."])
         if craft_consumable(g, known[i]):
+            g.made(known[i])
             g.wait()
         else:
             g.log("You lack the matter for that.")

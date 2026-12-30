@@ -1117,6 +1117,14 @@ class Life(Toy):
         s["me"] = c
         if g.land == HALL:
             self.guests(g, s)
+        self.brings(g, c)
+
+    def lies(self, g, c):
+        from web.folk.post import THINGS          # it is loaded after this file
+        return " and ".join(THINGS[d["k"]] for d in (self.ready(g) or {}).get("drops", ()) if d["at"] == c)
+
+    def brings(self, g, c):
+        s = self.ready(g) or dict(drops=())
         for d in [d for d in s["drops"] if d["at"] == c]:
             s["drops"].remove(d)
             w, (what, n) = Turn(g, s), GIVES[d["k"]]
