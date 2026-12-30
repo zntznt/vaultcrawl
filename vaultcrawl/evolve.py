@@ -19,17 +19,25 @@ def _t(note_id: str) -> str:
     return " ".join(w.capitalize() for w in str(note_id).replace("-", " ").replace("_", " ").split()) or "?"
 
 
+def tiers(m: dict) -> dict:
+    """{note: how much it weighs in this world}, for every note that somebody holds."""
+    return {e["sourceNoteId"]: e["tier"] for e in (*m["enemies"], *m["bosses"])}
+
+
+def shifts(old: dict, new: dict):
+    """What `tiers` of two worlds say of the notes in both: (kind, note)."""
+    for note in sorted(set(old) & set(new)):
+        if new[note] != old[note]:
+            yield "idea_ascends" if new[note] > old[note] else "power_wanes", note
+
+
 def _index(m: dict) -> dict:
     fname = {f["id"]: f["name"] for f in m["bible"]["factions"]}
     fid_anchor = {r["factionId"]: r["sourceNoteId"] for r in m["regions"]}
     regions = {r["sourceNoteId"]: r for r in m["regions"]}
     region_faction = {r["sourceNoteId"]: fname.get(r["factionId"], "?") for r in m["regions"]}
 
-    tier: dict = {}
-    for e in m["enemies"]:
-        tier[e["sourceNoteId"]] = e["tier"]
-    for b in m["bosses"]:
-        tier[b["sourceNoteId"]] = b["tier"]
+    tier = tiers(m)
     depth = {b["sourceNoteId"]: b["depth"] for b in m["bosses"]}
 
     notes = set(regions) | set(tier) | {s["sourceNoteId"] for s in m.get("secrets", [])}
@@ -71,11 +79,8 @@ def evolve(old: dict, new: dict) -> list:
         ev("note_lost", note, f"'{_t(note)}' is gone; what it seeded crumbles to ruin.")
 
     # influence shifts
-    for note in sorted(set(o["tier"]) & set(n["tier"])):
-        if n["tier"][note] > o["tier"][note]:
-            ev("idea_ascends", note, f"'{_t(note)}' gains influence (tier {o['tier'][note]}→{n['tier'][note]}).")
-        elif n["tier"][note] < o["tier"][note]:
-            ev("power_wanes", note, f"'{_t(note)}' loses influence (tier {o['tier'][note]}→{n['tier'][note]}).")
+    for kind, note in shifts(o["tier"], n["tier"]):
+        ev(kind, note, f"'{_t(note)}' {'gains' if kind == 'idea_ascends' else 'loses'} influence (tier {o['tier'][note]}→{n['tier'][note]}).")
     for note in sorted(set(o["depth"]) & set(n["depth"])):
         if n["depth"][note] != o["depth"][note]:
             way = "deeper" if n["depth"][note] > o["depth"][note] else "toward the surface"
