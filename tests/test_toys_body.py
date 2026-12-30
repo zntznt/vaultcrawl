@@ -19,10 +19,10 @@ def game(play):  # noqa: F811
     return s, g
 
 
-def ill(g, part, times=1):
+def ill(g, part, times=1, what=0):
     f = BODY.of(g)
     for _ in range(times):
-        BODY._harm(g, f, part)
+        BODY._harm(g, f, part, what)
     f["ill"][part]["turn"] = -1
     return f
 

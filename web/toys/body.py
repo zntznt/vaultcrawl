@@ -27,10 +27,11 @@ has them on them. While you have one, ONE thing you do costs 1 life, out of the 
 What undoes an element on the ground undoes it on you, and any water puts fire out. Once nobody is after you and nothing is marked, all but light is gone. The arts, the
 machines and a blink cost nothing, ever: they are the way round all six.
 
-One injury to a part, for now: FROM says which, and what kind of harm makes which is a matter of adding rows to it.
+What kind of harm brought a part to nothing says which injury it gets. The four above come from a blow, a throw, or an element none of the others in web/ills/ has claimed.
 """
 from __future__ import annotations
 
+from web.ills import ILLS
 from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, WATER, pair
 from web.toys import Toy
 
@@ -43,14 +44,15 @@ EMBER, TRACE = 2, 2                   # the fire your blows leave, and the charg
 AGAIN = 4                             # turns until you can blink again
 REACH, COST = 3, 2                    # how far from its page a power works, and what sewing it in takes at a workbench
 ONCE = {"groceries", "arch", "bench", "rack", "figure"}      # powers that were given to you on the spot, and cannot sleep
-# ponytail: one injury a part, whatever the harm was. Give a part a row for each element as they are built: {("head", FIRE): "stray", ...}
 FROM = {"head": "hushed", "arms": "smoulder", "torso": "loose", "legs": "stutter"}
 INJURIES = {
     "hushed": ("Hushed", "You are not told who comes after you, or who is behind a door.", "Nobody hears your steps or your blows.", "a bell, a cracker or another great noise within two squares of you"),
     "smoulder": ("Smouldering", "A crystal you pick up becomes fire.", "Your blows leave fire under what they hit, and you can light weeds as you light grass.", "standing in water"),
     "loose": ("Loose Page", "One of your powers sleeps.", "Lay its page on the floor, and within three squares of it that power counts double. Creatures go for it.", "a thread of the tailor's, or a workbench and 2 matter"),
     "stutter": ("Stutter", "Steps do not add up to a run.", f"Every {AGAIN} turns you can blink two squares, over whatever is between. It leaves charge where you were.", "working a machine"),
+    **{k: (i.name, i.takes, i.gives, i.ends) for k, i in ILLS.items()},
 }
+BROUGHT = {(i.part, e): k for k, i in ILLS.items() for e in i.by}
 FRESH, PRICE = 2, 1                   # turns for which the ground keeps what has gone off on it, and what the deed costs that an element asks for
 STAYS = {FIRE: 3, WATER: 3, CHARGE: 3, ICE: 3, ACID: 3, LIGHT: 9}      # turns for which it stays on you
 CALM = 9                              # LEASH in web/relight.py: with nobody awake so near, and nothing marked, it is over
@@ -131,20 +133,23 @@ class Body(Toy):
     def price(self, g, does) -> int:
         """What it costs you to do this now. You are told beforehand."""
         on = (g.__dict__.get("flesh") or {}).get("on", {})
-        return PRICE * any(ASKS.get(e) == does for e in on) if does and g.player.hp > PRICE and (does != "step" or g.run) else 0
+        n = PRICE * any(ASKS.get(e) == does for e in on) if does and (does != "step" or g.run) else 0
+        n += sum(i.price(g, does) for i in self.has(g)) if does else 0
+        return max(0, min(n, g.player.hp - 1))
 
     def pays(self, g):
         """At once, before anything goes off."""
         does = self.does(g)
         if n := self.price(g, does):
-            e = next(e for e in g.flesh["on"] if ASKS.get(e) == does)
+            e = next((e for e in g.flesh["on"] if ASKS.get(e) == does and (does != "step" or g.run)), None)
             f, part = self.of(g), self.part(g)
             gone = self._take(f, part, n)
             g.player.hp -= n
-            g.fx.append(dict(t="body", what="price", part=part, e=ELEMENTS[e], n=n))
-            g.log(f"{SAYS[e]} with {ELEMENTS[e]} on you costs you {n}.")
+            why = ([] if e is None else [f"{ELEMENTS[e]} on you"]) + [i.name for i in self.has(g) if i.price(g, does)]
+            g.fx.append(dict(t="body", what="price", part=part, e=ELEMENTS[e] if e is not None else "", n=n))
+            g.log(f"That cost you {n}: {' and '.join(why)}.")
             for q in gone:
-                self._harm(g, f, q)
+                self._harm(g, f, q, 0 if e is None else 1 << e)
 
     def fresh(self, g) -> dict:
         """{tile: [the elements that lie there, turns left]}: where something has just gone off."""
@@ -178,14 +183,20 @@ class Body(Toy):
             if not lies[c][1]:
                 del lies[c]
 
-    def wounds(self, g, n):
-        """You lose `n` life. `Relit._wound` has seen to everything that makes it less."""
+    @staticmethod
+    def has(g) -> list:
+        """The injuries of web/ills/ you have, in the order of the parts."""
+        ill = (g.__dict__.get("flesh") or {}).get("ill", {})
+        return [ILLS[ill[q]["what"]] for q in PARTS if q in ill and ill[q]["what"] in ILLS]
+
+    def wounds(self, g, n, what=0):
+        """You lose `n` life, by these elements. `Relit._wound` has seen to everything that makes it less."""
         f, part = self.of(g), self.part(g)
         gone = self._take(f, part, n)
         g.player.hp -= n
         g.fx.append(dict(t="body", what="hit", part=part))
         for q in gone if g.player.hp > 0 else ():
-            self._harm(g, f, q)
+            self._harm(g, f, q, what)
 
     def yields(self, g) -> tuple:
         """What gives way when you are thrown out: (part, how much life that is). Never your last."""
@@ -206,14 +217,17 @@ class Body(Toy):
         g.log(f"{by.name} hits you for {n}.", ambient=True)
         self._harm(g, f, part)
 
-    def _harm(self, g, f, part):
+    def _harm(self, g, f, part, what=0):
+        """This part came to nothing, by these elements (as bits)."""
         had = f["ill"].get(part)
         if had:
             had["bad"], had["lit"] = min(3, had["bad"] + 1), g.relit
         else:
-            f["ill"][part] = had = dict(what=FROM[part], bad=1, lit=g.relit, turn=g.turn)
+            f["ill"][part] = had = dict(what=next((BROUGHT[part, e] for e in range(6) if what >> e & 1 and (part, e) in BROUGHT), FROM[part]), bad=1, lit=g.relit, turn=g.turn)
             if had["what"] == "loose":
                 self._loosen(g, f)
+            elif had["what"] in ILLS:
+                ILLS[had["what"]].begins(g)
         self._fit(g, f)
         name, takes, gives, _ = INJURIES[had["what"]]
         if had["what"] == "loose":
@@ -223,6 +237,8 @@ class Body(Toy):
 
     def heal(self, g, part, why):
         f = self.of(g)
+        if f["ill"][part]["what"] in ILLS:
+            ILLS[f["ill"][part]["what"]].over(g)
         name = INJURIES[f["ill"].pop(part)["what"]][0]
         if name == "Loose Page" and f["page"]:
             self._works(g, f["page"], 1)
@@ -314,7 +330,9 @@ class Body(Toy):
             if i["turn"] == g.turn or i["bad"] > 2:
                 continue
             what = i["what"]
-            if what == "smoulder" and me in g.wet():
+            if what in ILLS and (why := ILLS[what].settled(g)):
+                self.heal(g, part, why)
+            elif what == "smoulder" and me in g.wet():
                 self.heal(g, part, "The water put it out.")
             elif what == "hushed" and self._roars(g, me):
                 self.heal(g, part, "That was loud enough to get through.")
@@ -363,7 +381,7 @@ class Body(Toy):
             out.append(["e", "use", [self.name, ["lay"]], f"Lay down the page of {self._called(page)}: within {REACH} squares of it that counts double", False])
         if page and page["at"] is None and not fight and self.curable(g, "loose") and self._benches(g) and g.system("salvage").inventory(g).total() >= COST:
             out.append(["e", "use", [self.name, ["sew"]], f"Sew the page of {self._called(page)} back in at the workbench, for {COST} matter", True])
-        return out
+        return out + [["e", "use", [self.name, [i.key, *arg]], says, hot] for i in self.has(g) for arg, says, hot in i.offers(g, fight)]
 
     def strike(self, g):
         return self._offers(g, True)
@@ -372,6 +390,8 @@ class Body(Toy):
         return self._offers(g, False)
 
     def hand(self, arg):
+        if isinstance(arg, list) and arg and isinstance(arg[0], str) and arg[0] in ILLS:
+            return ILLS[arg[0]].hand(arg[1:])
         return "lay" if arg == ["lay"] else ""
 
     def do(self, g, arg):
@@ -379,6 +399,8 @@ class Body(Toy):
             return
         f, me = self.of(g), (g.player.x, g.player.y)
         what, which, page = arg[0], arg[-1], f["page"]
+        if what in ILLS:
+            return ILLS[what].do(g, arg[1:]) if self.ails(g, what) else g.log("There is nothing like that to do now.")
         if what == "blink":
             if (to := self.blinks(g).get(which)) is None:
                 return g.log("You cannot blink there." if self.ails(g, "stutter") else "Your legs do as they are told, one square at a time.")
@@ -424,7 +446,7 @@ class Body(Toy):
         full = shares(f["whole"])
         on = [[ELEMENTS[e], n, f"{SAYS[e]} costs you {PRICE} life." if e in ASKS else f"You are seen from {FURTHER} squares further off.", ASKS.get(e, ""), self.price(g, ASKS.get(e))] for e, n in sorted(f["on"].items())]
         return dict(on=on, fresh=[[*c, [e for i, e in enumerate(ELEMENTS) if has >> i & 1], n] for c, (has, n) in sorted(self.fresh(g).items()) if c in known and c not in g._town_tiles], parts=[dict(k=q, has=f["has"][q], most=self.holds(f, q), whole=full[q], ill=(i := f["ill"].get(q)) and [i["what"], *INJURIES[i["what"]], i["bad"], WORDS[i["bad"]], max(0, ROOMS - g.relit + i["lit"]) if i["bad"] == 1 else 0]) for q in PARTS],
-                    whole=f["whole"], page=kept, blink=f["blink"], ways=[[k, [*c], g.felt(ahead.get(c, (0,))[0]), g.haven(c)] for k, c in self.blinks(g).items()])
+                    whole=f["whole"], page=kept, ills={i.key: i.show(g, known) for i in self.has(g)}, blink=f["blink"], ways=[[k, [*c], g.felt(ahead.get(c, (0,))[0]), g.haven(c)] for k, c in self.blinks(g).items()])
 
 
 TOYS = (Body,)

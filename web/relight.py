@@ -1194,9 +1194,12 @@ class Relit(Game):
 
     def born(self, n) -> int:
         """How much of a wound of `n` you would feel."""
+        what = getattr(n, "mask", 0)
         n = min(n, self.cap())
         for t in TOYS:
             n = t.bears(self, n)
+        for i in BODY.has(self) if n else ():
+            n = i.feels(self, n, what)
         return n
 
     sense, bed = SENSE, BED
@@ -2006,7 +2009,10 @@ class Relit(Game):
     def _wound(self, att, n, link=0, how="", what=0):
         """`how`: a blow, a mark, a blast of your own. `what`: the elements in it."""
         p = self.player
+        ails = BODY.has(self)
         if n and not (n := self.born(n)):
+            for i in ails:
+                i.felt(self, 0, what)
             return None
         if self.standins > 0:
             self.standins -= 1
@@ -2015,7 +2021,9 @@ class Relit(Game):
         self.fx.append(dict(t="hit", a=0, b=tag(p), at=[p.x, p.y], n=n, link=link, by=att.name if att is not None else "", how=how, what=what))
         if self.boons["mech"]:
             self._pop("mech")
-        BODY.wounds(self, n)
+        for i in ails:
+            i.felt(self, n, what)
+        BODY.wounds(self, n, what)
         name = att.name if att is not None else "The ground"
         self.log(f"{name} hits you for {n}.", ambient=True)
         if self.boons["scales"] and att is not None:
@@ -2202,7 +2210,10 @@ class Relit(Game):
     # ================================================================ what you do to the marks
     def might(self) -> int:
         """What a plain blow of yours does."""
-        return self.player.atk + self.boons["sword"]
+        n = self.player.atk + self.boons["sword"]
+        for i in BODY.has(self):
+            n = i.might(self, n)
+        return n
 
     def haven(self, at) -> bool:
         """Would ending this turn here leave you untouched, with a way through whatever comes after?"""
