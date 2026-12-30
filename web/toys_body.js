@@ -1,0 +1,52 @@
+"use strict";
+// What you are made of: a paper figure beside the candle, the names of what ails you, the page that came loose, and the blink. The rules are in web/toys/body.py
+{
+const FIG = ["....hhhhhh....", "...hhhhhhhh...", "...hhhhhhhh...", "...hhhhhhhh...", "....hhhhhh....", "..............", ".aa.tttttt.aa.", ".aa.tttttt.aa.", ".aa.tttttt.aa.", ".aa.tttttt.aa.", ".aa.tttttt.aa.", ".aa.tttttt.aa.", ".aa.tttttt.aa.", "....tttttt....", "..............", "....ll..ll....", "....ll..ll....", "....ll..ll....", "....ll..ll....", "...lll..lll..."];
+const WHO = { h: "head", a: "arms", t: "torso", l: "legs" }, HIT = { head: "when you use one of the five arts", arms: "when you strike, shove, throw or make something", torso: "when you stand still", legs: "when you take a step" };
+const HUE = { hushed: "#8a93b8", smoulder: "#ff8a3a", loose: "#f6ebc8", stutter: "#ffe25a" }, BIG = 4, cap1 = s => s[0].toUpperCase() + s.slice(1);
+const span = Object.fromEntries("hatl".split("").map(k => [k, [FIG.findIndex(r => r.includes(k)), FIG.findLastIndex(r => r.includes(k))]]));
+const box = document.createElement("div"), cv = document.createElement("canvas"); box.id = "flesh"; cv.width = 14; cv.height = 20; cv.style.width = 14 * BIG + "px"; cv.style.height = 20 * BIG + "px"; box.append(cv); $("life").insertBefore(box, $("hp"));
+const mine = () => st.toys.body, words = p => `${p.has} of ${p.most} life${p.most < p.whole ? `, ${p.whole} when it is well` : ""}. A blow finds ${/s$/.test(p.k) ? "them" : "it"} ${HIT[p.k]}.` + (p.ill ? ` ${told(p.ill)}` : "");
+const told = ([, name, takes, gives, ends, bad, word, rooms]) => `${name}, ${word}. ${takes} ${gives} ${bad > 2 ? "Nothing here ends it." : `It ends with ${ends}${rooms ? `, or when ${some(rooms, "more room")} ${rooms === 1 ? "is" : "are"} lit` : ""}.`}`;
+
+let last = null;
+function figure(d) { const g = cv.getContext("2d"); g.clearRect(0, 0, 14, 20);
+  FIG.forEach((row, y) => [...row].forEach((k, x) => { const p = d.parts.find(p => p.k === WHO[k]); if (!p) return; const [a, b] = span[k], up = (b - y + .5) / (b - a + 1) * p.whole;      // it empties from the top, as the candle does
+    g.fillStyle = up > p.most ? ((x + y) & 1 ? HUE[p.ill?.[0]] || "#5a4030" : "#241820") : up <= p.has ? p.has * 3 <= p.whole ? "#e0704a" : "#f0e0b0" : "#4a3038"; g.fillRect(x, y, 1, 1); }));
+  $("ills").replaceChildren(...d.parts.filter(p => p.ill).map(p => { const e = make("b", "", `${p.ill[1]}${p.ill[5] > 1 ? `, ${p.ill[6]}` : ""}`); e.style.setProperty("--c", HUE[p.ill[0]]); e.dataset.name = cap1(p.k); e.dataset.tip = words(p); return e; }));
+  cv.setAttribute("aria-label", d.parts.map(p => `${p.k} ${p.has} of ${p.most}`).join(", ")); cv.setAttribute("role", "img");
+  if (slots.body) slots.body.hidden = !d.parts.some(p => p.ill?.[0] === "stutter") && !(d.page?.held && d.page.others.length); }
+cv.addEventListener("pointermove", e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 14 | 0, y = (e.clientY - r.top) / r.height * 20 | 0, k = [0, 1, -1].map(i => FIG[y]?.[x + i]).find(k => WHO[k]), p = k && mine()?.parts.find(p => p.k === WHO[k]);
+  if (p) { box.dataset.name = cap1(p.k); box.dataset.tip = words(p); uiTip = [box.dataset.name, box.dataset.tip, null]; } });
+box.dataset.name = "Your body"; box.dataset.tip = "Your life is in four parts. What you do in a turn says which of them a blow finds.";
+
+// ---- Q: the blink, and which power sleeps
+PICT.body = ["....##......", "....##......", "............", "..######....", ".#.####.#...", ".#.####.#...", "...####.....", "...#..#.....", "...#..#..##.", "..##..##.##.", "............", ".#.#.#.#.#.#"];
+const blink = () => { const { ways, page } = mine(); point(`Blink two squares, over whatever is between.${page?.held && page.others.length ? " Q for your loose page." : ""}`, d => send("use", ["body", ["blink", d]]), Object.fromEntries(ways.map(([d, at, hurt, ok]) => [d, { at, say: hurt ? `into ${hurt} damage` : ok ? "clear" : "no way out from there", bad: !ok }]))); };
+const pick = () => { const { page } = mine(); point(`${page.name} sleeps. Let another sleep in its place?`, d => send("use", ["body", ["pick", page.others[d - 1][0]]]), Object.fromEntries(page.others.slice(0, 8).map(([, name], i) => [String(i + 1), { say: name }]))); aiming.brew = []; };
+let blinking = -1;
+HANDS.splice(HANDS.length - 1, 0, { id: "body", key: "Q", name: "Body", tip: "What an injury lets you do: blink two squares when your legs stutter, or choose which of your powers sleeps while its page is loose.", no: "You can blink again in a few turns.",
+  on: () => mine()?.ways.length || mine()?.page?.others.length, hot: () => false,
+  go() { const d = mine(), can = d.page?.held && d.page.others.length; run = null; if (d.ways.length && !(can && blinking === st.turn)) { blinking = st.turn; return blink(); } if (can) { blinking = -1; return pick(); }
+    refuse("body", d.blink ? `You can blink again in ${some(d.blink, "turn")}.` : "Your body does nothing out of the ordinary."); } });
+
+// ---- on the floor, and on you
+const LEAF = ["..ppppppppk.", "..pcccccccpk", ".pciiiiiccpk", ".pccccccccpk", ".pciiiicccpk", "pccccccccpk.", "pciiiiiccpk.", "pcccccccpk..", "pciiicccpk..", "pcccccccpk..", ".pppppppk..."], INKS = Object.fromEntries(Object.entries({ p: "#fff6d8", c: "#ecdcae", i: "#6f4a63", k: "#1a1016" }).map(([k, v]) => [k, rgb(v)]));
+MORE.sprites.push(make => make("bdleaf", 12, 11, g => LEAF.forEach((r, y) => [...r].forEach((c, x) => c !== "." && g.p(x, y, INKS[c], c === "k" ? 0 : .14)))));
+let shed = 0; const spark = { smoulder: (x, y) => bit({ x: x + (shed++ % 2 ? 9 : -9), y: y + 1, h: 12, vh: 22, g: -8, life: .8, c: [1.5, .6, .2], k: 1.6 }), loose: (x, y) => bit({ x, y: y + 1, h: 16, vx: 14, vh: 16, g: 40, life: 1, c: [1, .94, .76], k: 1.1 }), stutter: (x, y) => bit({ x: x + (shed++ % 3 - 1) * 7, y: y + 3, h: 2, vx: (shed % 2 ? 26 : -26), vh: 10, g: 60, life: .3, c: [1.5, 1.4, .5], k: 2 }), hushed: (x, y) => hoop(x, y - 4, 13, 7, .7, [.45, .5, .68], { n: 16 }) };
+let due = 0;
+MORE.toys.body = (d, light) => { if (d !== last) { last = d; figure(d); }
+  const page = d.page; if (page?.at) { const w = page.who && find(page.id), [x, y] = w ? at(w) : px2(page.at); spr("bdleaf", x, y + (w ? 2 : 8), { m: 6, z: w ? 40 : 0 }); if (!w) { brackets(x, y, page.on > 1 ? [1.2, 1, .6] : [.5, .46, .4], .8); light(x, y, 12, page.on > 1 ? 110 : 40, [1, .92, .7], page.on > 1 ? .5 : .2); if (page.on > 1) tagline("x2", x, y + 6, 26, [1.2, 1.05, .7]); } }
+  if (!st.alive || calm || time < due) return; due = time + .45; const ill = d.parts.filter(p => p.ill).map(p => p.ill[0]); if (ill.length) spark[ill[shed++ % ill.length]]?.(...image(...at(me))); };
+MORE.acts.body = f => { const [x, y] = at(me);
+  if (f.what === "ill") { later(.5, () => announce(`${f.name}${f.bad > 1 ? `, ${["", "", "serious", "grave"][f.bad]}` : ""}`, f.say)); hoop(x, y, 8, 46, .6, rgb(HUE[mine()?.parts.find(p => p.k === f.part)?.ill?.[0]] || "#ff8a5a"), { n: 50 }); return; }
+  if (f.what === "blink") { const [a, b] = px2(f.at), [X, Y] = px2(f.to), dx = nigh(X - a, LX), dy = nigh(Y - b, LY); for (let i = 0; i < 12; i++) bit({ x: a + dx * i / 12, y: b + dy * i / 12, h: 14, vh: 10, g: 20, life: .3 + i * .03, c: [1.5, 1.4, .6], k: 1.8 }); hoop(X, Y + 4, 30, 6, .3, [1.4, 1.3, .5], { n: 34 }); return; }
+  if (f.say) say(f.say); if (f.what === "well") hoop(x, y, 40, 8, .6, [1, .95, .7], { n: 44 }); };
+
+// ---- said
+MORE.tips.push((cx, cy) => { const p = mine()?.page; if (!p?.at || p.at[0] !== cx || p.at[1] !== cy) return null; return p.who ? null : [`the page of ${p.name}`, `Within ${p.near} squares of it that power counts double, and further off it sleeps. A creature that is nearer to it than to you goes for it, and has it if its attack lands there. Step onto it to have it back.`]; });
+MORE.of.push(w => mine()?.page?.who && w.id === mine().page.id ? ` It has your page of ${mine().page.name}: fell it, and the page falls.` : "");
+LESSONS.push(["flesh", s => s.toys.body?.parts.some(p => p.has < p.most), "Where a blow finds you", "Your life is in your head, arms, torso and legs. A step puts your legs at risk, your hands your arms, an art your head, and standing still your torso. What comes to nothing is injured."],
+  ["ill", s => s.toys.body?.parts.some(p => p.ill), "You are injured", "That part holds less life until it is well, and coming to nothing again makes it worse. Every injury takes something and lets you do something new. Point at its name to read how it ends."]);
+MORE.help.push(() => ["", "Your body", "Four parts: a blow finds your legs when you step, your arms when you use your hands, your head when you use an art, and your torso when you stand still. A part that comes to nothing is injured: light, then serious, then grave."], () => ["q", "What an injury lets you do", "Blink two squares when your legs stutter, or choose which power sleeps while its page is loose."]);
+}

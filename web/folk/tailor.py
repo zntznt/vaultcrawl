@@ -247,6 +247,7 @@ class Tailor(Person):
 
     # ---------------------------------------------------------------- you
     def offers(self, w, f, fight):
+        from web.relight import BODY              # it is what loads this file
         g, out, n, p = w.g, [], self.reel(f), w.g.player
         short_of, m = min(CLOSES, p.max_hp - p.hp), mind(g, "tailor")["you"]
 
@@ -264,6 +265,9 @@ class Tailor(Person):
             def tack():
                 a.wind, a.commit, a.tying, a.open = None, 0, False, TACK + 1      # this turn does not count
             out.append((9, f"Have the tailor tack {short(a)} to the floor: it stands open for {TACK} turns, for 1 of his {n} threads", lambda: spend("tack", (a.x, a.y), tack)))
+        if n and (part := BODY.curable(g, "loose")) and (page := g.flesh["page"]) and page["at"] is None:
+            out.append((8, f"Have the tailor sew your loose page back in: {BODY._called(page)}, for 1 of his {n} threads",
+                        lambda: spend("sewn", w.me, lambda: BODY.heal(g, part, "He pulled the thread tight, and bit it off."))))
         if n < MOST and w.bag.total() >= 2 and g.turn >= f.get("paid", 0):      # it takes him a while to use it up
             def pay():
                 from web.toys.life import _spend

@@ -615,7 +615,8 @@ class Hunters(Toy):
         h = s.get("aid")
         out["aid"] = [*h["at"], max(1, h["left"]), self.title(g, h["house"]), h["who"] is not None] if h else None
         out["sends"] = [[tag(a), self.title(g, f)] for a in foes if a.awake and not self.spares(g, a) and (f := self.helper(g, a))]
-        if h := s["out"]:
+        from web.relight import BODY
+        if (h := s["out"]) and (h["here"] or not BODY.deaf(g)):
             a, at = h["who"], self.at(g)
             out["hunter"] = dict(house=self.title(g, h["house"]), kind=a.kind, here=h["here"], doors=DOORS - h["doors"], open=self._open(g), left=h["left"], door=list(at.get("door") or ()),
                                  learned=a.learned, says=self.says(g, a))

@@ -32,7 +32,7 @@ from web.figures import CLOCK, SMALL, WIDE, plan
 from web.marks import ELEMENTS
 from web.ground import disc
 from web.places import PLACES, RIGS
-from web.relight import ARTS, BOONS, BUILD, LAND, ROLE, Relit, boon_line, gap, tag
+from web.relight import ARTS, BODY, BOONS, BUILD, LAND, ROLE, Relit, boon_line, gap, tag
 from web.toys import TOYS
 from web.toys.beings import NAMES
 from web.toys.heavy import told, untold
@@ -356,7 +356,7 @@ class Session:
             things=self.things(known), toys={t.name: v for t in TOYS if (v := t.show(g, known)) is not None},
             props=[[*c, sorted(g.system("reactions").props.get(c, set()) | ({"wet"} if c in pools else set()))]
                    for c in sorted((g.system("reactions").props.keys() | pools) & known)],
-            rigs=[[*c, kind, cool] for c, (kind, cool) in g.rigs.items() if c in known], push=self.push(), run=self.run(), behind=[[*at, max(1, n), g._title(a.source)] for a, n, at, _ in g.behind],
+            rigs=[[*c, kind, cool] for c, (kind, cool) in g.rigs.items() if c in known], push=self.push(), run=self.run(), behind=[] if BODY.deaf(g) else [[*at, max(1, n), g._title(a.source)] for a, n, at, _ in g.behind],
             place=[g.country(), PLACES.get(g.country(), ("",))[0]],
             weather="still air" if g.indoors else g.system("weather").weather, waypoint=wp,
             hush=self.flat({*g._town_tiles, *g._weather_suppressed}),
@@ -597,7 +597,7 @@ class Session:
                 out.append(["a", "act", None, "Give something up at the shrine", False])
         elif me in s("structures").crystals:
             left = f", and leave your {ELEMENTS[g.held]} there" + "".join(t.rests(g, me, g.held, me) for t in TOYS) if g.held is not None else ""
-            out.append(["a", "act", None, f"Pick up the crystal of {ELEMENTS[g.loads[me]]}{left}", False])
+            out.append(["a", "act", None, f"Pick up the crystal of {ELEMENTS[g.loads[me]]}{', and it turns to fire in your hands' * (BODY.ails(g, 'smoulder') and g.loads[me] != 0)}{left}", False])
         elif me in s("flora").plants:
             out.append(["a", "act", None, "Harvest the weed", False])
         if me in g._graves:

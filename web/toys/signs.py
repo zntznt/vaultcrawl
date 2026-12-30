@@ -123,7 +123,7 @@ class Signs(Toy):
         for f in folk:
             been = s["by"].setdefault(f["k"], [])
             been += [n for n in sorted(s["doors"]) if n in g.holders and n not in been and min(self.gap(g, f["at"], d) for _, d in s["doors"][n]) <= BY and s["map"] != [n, 1]]
-        if not calm:
+        if not calm or self._deaf(g):
             s["ear"] = ["", 0]
             return
         for f in folk:                         # one thing in a turn, and only to somebody they like
@@ -161,6 +161,11 @@ class Signs(Toy):
     def gap(g, a, b) -> int:
         return max(map(abs, g.off(a, b)))
 
+    @staticmethod
+    def _deaf(g) -> bool:
+        from web.relight import BODY
+        return BODY.deaf(g)
+
     def door(self, g, me) -> str:
         """The dark room at whose door you stand, or nothing."""
         s = self.at(g)
@@ -172,7 +177,7 @@ class Signs(Toy):
         s = self.at(g)
         n = s.get("doors") and self.door(g, (g.player.x, g.player.y))
         need = n and self.lacks(g, n, g.holders[n])
-        if not need or g.marks:
+        if not need or g.marks or self._deaf(g):
             return []
         had = s["ear"][1] if s["ear"][0] == n else 0
         soon = WHOSE if had < WHOSE and not self.reads(g, n, g.holders[n]) else need

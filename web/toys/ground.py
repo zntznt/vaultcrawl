@@ -86,7 +86,7 @@ class Ground(Toy):
         """What comes of setting light to this tile now: whom the fire reaches, in how many turns, for how much. It goes off with your
         next turn, so it is seen first. None if it cannot be done, or would leave you no way out."""
         me, was = (g.player.x, g.player.y), g.marks
-        if not 0 < far(c, me) <= THROW or far(c, me) > 1 and not (g.system("salvage").inventory(g).total() and c in g._eyes and g._sees(me, c)) or c not in getattr(g.level, "grass", ()) or c in g.wet() or c in g.level.ice or not g.level.walkable(*c):
+        if not 0 < far(c, me) <= THROW or far(c, me) > 1 and not (g.system("salvage").inventory(g).total() and c in g._eyes and g._sees(me, c)) or c not in getattr(g.level, "grass", ()) and not self._weed(g, c) or c in g.wet() or c in g.level.ice or not g.level.walkable(*c):
             return None
         old, marks = g.ahead(), dict(was)
         add(marks, c, FIRE, g.force() + g._more(), 2)
@@ -108,6 +108,12 @@ class Ground(Toy):
         return dict(at=c, marks=marks, cost=int(far(c, me) > 1), me=any(gone.get(me, (0,))[0] for gone in ahead[len(old):]), hits=sorted(hits, key=lambda h: h[:5], reverse=True))
 
     @staticmethod
+    def _weed(g, c) -> bool:
+        """Hands that smoulder set light to a weed as well."""
+        from web.relight import BODY              # it is what loads this file
+        return BODY.ails(g, "smoulder") and c in g.system("flora").plants
+
+    @staticmethod
     def _sits(g, a, k) -> bool:
         """Is it sure to stand there still when `k` more turns have gone by?"""
         if getattr(g.trade(a), "name", "") == "echo":            # it goes where you went, so it stays only if you did
@@ -123,12 +129,13 @@ class Ground(Toy):
             return []
         sure, n, k, *_, a = best["hits"][0]
         name, turns = a.name.split(" of ")[0], ("now", "next turn")[-k] if k > -2 else f"in {-k} turns"
-        return [["e", "use", ["ground", list(best["at"])], ("Throw a light into the grass" if best["cost"] else "Light the grass") + f": fire is at {name} {turns}, for {n}" + ("" if sure else " if it stays"), sure]]
+        return [["e", "use", ["ground", list(best["at"])], ("Throw a light into the " if best["cost"] else "Light the ") + ("weed" if self._weed(g, best["at"]) else "grass") + f": fire is at {name} {turns}, for {n}" + ("" if sure else " if it stays"), sure]]
 
     def do(self, g, arg):
         if not (isinstance(arg, list) and len(arg) == 2 and all(type(v) is int for v in arg)) or not (w := self.lit(g, tuple(arg))):
             return g.log("There is no dry grass there that you could light now.")
         g.marks = w["marks"]
+        g.system("flora").plants.discard(w["at"])
         if w["cost"]:
             _spend_matter(g.system("salvage").inventory(g), 1)
             g.fx.append(dict(t="throw", at=[g.player.x, g.player.y], to=list(w["at"])))

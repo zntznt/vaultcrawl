@@ -38,6 +38,11 @@ GOES = {"sight": "Sees {n} squares, but not through steam or walls. Hears you ru
 HAS = {"sight": "It sees you", "hear": "It hears you", "smell": "It smells you", "life": "It feels you", "mind": "It feels you think", "touch": "You are beside it"}
 
 
+def ails(g, what) -> bool:
+    from web.relight import BODY              # it is what loads this file
+    return BODY.ails(g, what)
+
+
 def spot(a) -> tuple:
     return a.x, a.y
 
@@ -106,7 +111,7 @@ class Senses(Toy):
 
     def steps(self, g) -> int:
         """How loud you were this turn, on your own feet."""
-        field = g.system("senses")
+        field = None if ails(g, "hushed") else g.system("senses")
         return min(RUN, g.run + 1) if field and not g.phased and any(v == FOOTSTEP and left > 1 and (x, y) == (g.player.x, g.player.y) for x, y, v, left in field.sounds) else 0
 
     @staticmethod
@@ -140,7 +145,7 @@ class Senses(Toy):
             if f["t"] in LOUD and not (theirs and f["t"] == "fly"):
                 at_, loud = LOUD[f["t"]]
                 out.append((tuple(f[at_]), loud, f.get("by")))
-            elif f["t"] == "hit" and f["a"] and f["a"] == getattr(g.player, "_tag", 0):
+            elif f["t"] == "hit" and f["a"] and f["a"] == getattr(g.player, "_tag", 0) and not ails(g, "hushed"):
                 out.append((tuple(f["at"]), BLOW, None))
             elif f["t"] == "boom":                 # what you had a hand in, heard from the middle of it
                 tiles = sorted((x, y) for x, y, n, *_ in f["tiles"] if n and (x, y) not in g.strays and (x, y) not in g.went)

@@ -37,6 +37,7 @@ from web.worlds import HALL
 
 SENSE = next(t for t in TOYS if isinstance(t, Senses))      # what each keeper knows of you
 BED = next(t for t in TOYS if t.name == "bed")               # where each of them sleeps
+BODY = next(t for t in TOYS if t.name == "body")             # what you are made of
 
 HP, ATK = 30, 4                       # the player, before any room is lit
 #        danger: 0  1  2   3   4   5   6
@@ -164,6 +165,7 @@ class Round(System):
 class Relit(Game):
     fx: list = []
     shown, at, phased, hauling, _eyes = (), None, False, False, frozenset()
+    deed, deed_rig = "", False        # what you used this turn, if it was not your feet: "head" or "arms". And was it a machine
     slid = None                       # the way you went over ice this turn, if you did
     struck_way = None                 # the way of your last blow, until a trade has read it
     dark_rules = False                # the engine builds the world first; then the lights go out
@@ -515,6 +517,7 @@ class Relit(Game):
 
     def pass_turn(self):
         """What you did took a turn, and was neither a step nor a rest."""
+        self.deed = self.deed or "arms"
         super().wait(allow_heal=False)
 
     def planned(self, dx, dy) -> dict | None:
@@ -678,6 +681,7 @@ class Relit(Game):
                      "Nothing that way to throw at." if self.system("salvage").inventory(self).total() else "You have no matter to throw.")
             return False
         self.fx.append(dict(t="throw", at=[self.player.x, self.player.y], to=list(hit["at"])))
+        self.deed = "arms"
         if hit["kind"] == "held":
             self.held = None
             self._let_go(hit)
@@ -699,7 +703,8 @@ class Relit(Game):
         me, shards = (self.player.x, self.player.y), self.system("structures").crystals
         if not self.dark_rules or me not in shards or me in self.system("sacrifice").shrines:
             return False
-        had, self.held = self.held, self.loads[me]
+        had, self.held = self.held, FIRE if BODY.ails(self, "smoulder") else self.loads[me]
+        self.deed = "arms"
         if had is None:
             del shards[me]
         self.level.bodies.pop(me, None)
@@ -838,7 +843,7 @@ class Relit(Game):
                 a.x, a.y = would["stand"][id(a)]
                 self._rouse(a)
         self.rigs[c][1] = COOL + 1
-        self.phased = True                         # a machine moved the ground: that is not a dodge
+        self.phased, self.deed, self.deed_rig = True, "arms", True      # a machine moved the ground: that is not a dodge
         self.fx.append(dict(t="rig", what=kind, at=list(c), way=list(way)))
         super().wait(allow_heal=False)
         return True
@@ -927,6 +932,7 @@ class Relit(Game):
         if would is None:
             return self.log("Nothing to shove there.")
         kind, foe, p = would["kind"], would["foe"], self.player
+        self.deed = "arms"
         if kind == "pull":
             return self._haul(would, dx, dy)
         if kind == "rig":
@@ -1901,10 +1907,13 @@ class Relit(Game):
         if not hasattr(foe, "awake"):
             self._arm(foe, 1)
         self.blows += 1
+        self.deed = "arms"
         at, me = (foe.x, foe.y), (self.player.x, self.player.y)
         self.struck_way = octant(*self.off(me, at))
         if n["sword"]:
             self._pop("sword")
+        if BODY.ails(self, "smoulder"):
+            self._sow("ember", (at, FIRE, EMBER))
         if n["jar"]:
             self._sow("jar", (at, CHARGE, 2 * n["jar"]))
         if n["gramophone"] and self.stepped:
@@ -1991,7 +2000,7 @@ class Relit(Game):
         self.fx.append(dict(t="hit", a=0, b=tag(p), at=[p.x, p.y], n=n, link=link, by=att.name if att is not None else "", how=how, what=what))
         if self.boons["mech"]:
             self._pop("mech")
-        p.hp -= n
+        BODY.wounds(self, n)
         name = att.name if att is not None else "The ground"
         self.log(f"{name} hits you for {n}.", ambient=True)
         if self.boons["scales"] and att is not None:
@@ -2247,7 +2256,7 @@ class Relit(Game):
             self.marks = marks
         self.sparks -= not free
         self.fx.append(dict(t="art", what=name, b=tag(p), was=was, at=[p.x, p.y], way=way))
-        self.phased = True                         # only your own two feet earn a spark for getting clear
+        self.phased, self.deed = True, "head"      # only your own two feet earn a spark for getting clear
         super().wait(allow_heal=False)
         return True
 
@@ -2270,7 +2279,7 @@ class Relit(Game):
             self.fx.append(dict(t="ride", how="ice", path=[[*was], [*to], [*end]], me=True, to=[*end]))
         out = super().try_move(dx, dy)
         if (self.player.x, self.player.y) != was:
-            self.run += 1
+            self.run = 1 if BODY.ails(self, "stutter") else self.run + 1
             self.heading, self.stepped = (dx, dy), True
             if self.alive and (self.player.x, self.player.y) in self.ways:
                 self._go(self._gates[self.player.x, self.player.y])
@@ -2349,7 +2358,7 @@ class Relit(Game):
         else:
             for a in [a for a in self.actors if a.is_boss and a.allegiance != "monster"]:
                 self._unseat(a)
-        self.shown, self.at, self.phased, self.slid = self.ahead(), (p.x, p.y), False, None
+        self.shown, self.at, self.phased, self.slid, self.deed, self.deed_rig = self.ahead(), (p.x, p.y), False, None, "", False
         return None
 
     def hostile(self, a, b):
