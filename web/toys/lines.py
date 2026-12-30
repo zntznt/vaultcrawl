@@ -11,8 +11,9 @@ Everything that goes off here is a burst like any other (`goes` in web/relight.p
 """
 from __future__ import annotations
 
-from web.marks import CHARGE, ELEMENTS, ORTH, beside, forecast, pair, step
+from web.marks import CHARGE, ELEMENTS, ORTH, beside, pair, step
 from web.toys import Toy
+from web.toys.shy import toy
 
 FAR, MEET = 4, 6                      # how far it closes a line, and how far apart two of a colour still find each other
 WAYS = {"l": (1, 0), "h": (-1, 0), "j": (0, 1), "k": (0, -1)}
@@ -140,13 +141,16 @@ class Lines(Toy):
     def _harm(g, w) -> list:
         """[(creature, what that would add to its next turn)], reckoned as `goes` does."""
         me, stand = (g.player.x, g.player.y), w["stand"]
-        left, damp, _ = step(g.marks, g.wet(), g.law)
+        left, damp, gone = step(g.marks, g.wet(), g.law)
         laid = g._fit(left, damp, me, g._seeds(w["seeds"]), {*stand.values()})
-        was, now = ((forecast(m, damp, g.law) or [{}])[0] for m in (left, left if laid is None else laid))
+        shy = toy("shy")
         foes = [a for a in g.actors if g.hostile(g.player, a) and getattr(a, "awake", False)]
         with g.as_if([(a, stand[id(a)]) for a in foes]):
-            due = lambda gone, a: g.feels(a, gone.get((a.x, a.y), (0,))[0], wait=1)
-            return [(a, n) for a in foes if (n := due(now, a) - due(was, a)) > 0]
+            def due(marks, froze):
+                off, then = shy.after(g, marks, damp, froze | shy.frozen(gone, stand))
+                with g.as_if([(w["who"], w["to"]) for w in off]):
+                    return [g.feels(a, then.get((a.x, a.y), (0,))[0], wait=1) for a in foes]
+            return [(a, n - o) for a, n, o in zip(foes, due(left if laid is None else laid, w["froze"]), due(left, set())) if n > o]
 
     def turn(self, g):
         at, now = self.at(g), g.loads

@@ -10,6 +10,7 @@ from __future__ import annotations
 from web.figures import CLOCK
 from web.marks import ELEMENTS, beside, moved, survivable
 from web.toys import Toy
+from web.toys.shy import toy
 
 FAR = 4                               # how many tiles away you can set one down, if you can see the tile
 STAYS = 3                             # turns a double stands and a stitch holds
@@ -188,7 +189,7 @@ class Brews(Toy):
         """What it does there, said short. Every number in it is what the ground will show."""
         clear = ", and you are clear" if w["saves"] else ""
         n, hit = w["due"] or (0, 0)
-        due = f"{hit} {'this turn' if not n else 'next turn' if n < 2 else f'in {n + 1} turns'}" if hit else ""
+        due = f"{hit} {'this turn' if not n else 'next turn' if n < 2 else f'in {n + 1} turns'}{" if it stays" * bool(n and toy("shy").wary(w["foe"]))}" if hit else ""
         if kind == "double":
             who = w["who"]
             return f"{short(who[0])}{f' and {len(who) - 1} more go' if len(who) > 1 else ' goes'} for it, not you"

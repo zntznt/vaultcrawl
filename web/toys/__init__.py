@@ -53,6 +53,9 @@ class Toy:
         """What lies on this tile that stepping onto it would give you, in a few words, if a hand could bring it to you as well. It must change nothing."""
         return ""
 
+    def passed(self, g, c, to):
+        """Something has gone over the floor from this tile to that one, or come down here if they are the same: anybody, or anything with a weight."""
+
     def brings(self, g, c):
         """A hand of yours has closed on it, from wherever you stand."""
         self.entered(g, c)
@@ -169,8 +172,10 @@ from web.toys.lines import TOYS as LINES  # noqa: E402
 from web.toys.lining import TOYS as LINING  # noqa: E402
 from web.toys.locks import TOYS as LOCKS  # noqa: E402
 from web.toys.pieces import TOYS as PIECES  # noqa: E402
+from web.toys.plates import TOYS as PLATE  # noqa: E402
 from web.toys.puzzles import TOYS as PUZZLE  # noqa: E402
 from web.toys.senses import TOYS as SENSES  # noqa: E402
+from web.toys.shy import TOYS as SHIES  # noqa: E402
 from web.toys.sigils import TOYS as SIGILS  # noqa: E402
 from web.toys.signs import TOYS as SIGNS  # noqa: E402
 from web.toys.way_bed import TOYS as WAY_BED  # noqa: E402
@@ -178,4 +183,4 @@ from web.toys.way_gift import TOYS as GIFT  # noqa: E402
 from web.toys.way_ring import TOYS as RING  # noqa: E402
 from web.toys.way_word import TOYS as WORD  # noqa: E402
 
-TOYS = [t() for t in (*FOLDS, *WITHIN, *COURT, *STREET, *LONE, *VOID, *COUNTRY, *LOCKS, *GROWTH, *LIFE, *BEINGS, *SIGILS, *ALLIES, *HUNTERS, *BREWS, *GROUND, *HAND, *LINES, *FEET, *CORNERS, *FATES, *HOMES, *LINING, *PIECES, *HEAVY, *SIGNS, *PUZZLE, *ERRANDS, *WORD, *SENSES, *GIFT, *WAY_BED, *RING, *FLESH)]
+TOYS = [t() for t in (*FOLDS, *WITHIN, *COURT, *STREET, *LONE, *VOID, *COUNTRY, *LOCKS, *GROWTH, *LIFE, *BEINGS, *SIGILS, *ALLIES, *HUNTERS, *BREWS, *GROUND, *HAND, *LINES, *FEET, *CORNERS, *FATES, *HOMES, *LINING, *PIECES, *SHIES, *HEAVY, *SIGNS, *PUZZLE, *ERRANDS, *WORD, *SENSES, *GIFT, *WAY_BED, *RING, *FLESH, *PLATE)]

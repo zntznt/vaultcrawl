@@ -185,7 +185,7 @@ def courts(regions: list, adj: dict) -> None:
     for r in regions:
         for n in r["notes"]:
             over = Counter(at[b]["id"] for b in adj[n])
-            lean += [(-over[o], -over[o] / over.total(), natural(n), n, r["id"], o) for o in r["to"] if over[o] and n != r["sourceNoteId"]]
+            lean += [(-over[o], -over[o] / over.total(), natural(n), n, r["id"], o) for o in r["to"] if over[o] and n != r["sourceNoteId"] and n not in r["lone"]]
     own, done = Counter(), set()
     by = {r["id"]: r for r in regions}
     for *_, n, a, b in sorted(lean):

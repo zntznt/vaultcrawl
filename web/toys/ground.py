@@ -16,6 +16,7 @@ import random
 from runtime.game import _spend_matter
 from web.marks import FIRE, ORTH, add
 from web.toys import Toy
+from web.toys.shy import toy
 
 WAYS = {"l": (1, 0), "h": (-1, 0), "j": (0, 1), "k": (0, -1), "y": (-1, -1), "u": (1, -1), "b": (-1, 1), "n": (1, 1)}
 GRASS = {"garden": 3, "wastes": 3, "archive": 3}      # patches to a room; two anywhere else
@@ -118,6 +119,8 @@ class Ground(Toy):
         """Is it sure to stand there still when `k` more turns have gone by?"""
         if getattr(g.trade(a), "name", "") == "echo":            # it goes where you went, so it stays only if you did
             return k < 2 and bool(a.wind or a.rest) and not any(n and n[0] == "step" and n[5] for n in g.trade(a)._next(g, a)[:k])
+        if k and toy("shy").wary(a):      # it may step out of the way
+            return False
         return max(a.open, a.commit if a.wind else 0, getattr(a, "_staggered", 0)) >= k
 
     def _fires(self, g) -> list:

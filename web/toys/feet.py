@@ -19,6 +19,7 @@ from types import SimpleNamespace
 from web.figures import LEAPS
 from web.marks import ICE, beside, step
 from web.toys import Toy
+from web.toys.shy import toy
 
 LINE, ACROSS = {"lance", "tread", "beam", "piston", "jab"}, {"wall"}
 NOWHERE = (-99, -99)                                  # where you are when you do not count
@@ -87,6 +88,7 @@ class Feet(Toy):
                 g._send((a.x, a.y), w["way"], w["n"])
             elif w:
                 g.fx.append(dict(t="ran", b=tag(a), at=[a.x, a.y], to=[*w["to"]]))
+                g.passes((a.x, a.y), w["to"])
                 a.x, a.y = w["to"]
 
     def over(self, g, a):
@@ -181,10 +183,17 @@ class Feet(Toy):
                         then.lost[id(o)] += g.feels(o, w["hurt"], wait=1)
                 if w["hurt"]:
                     self._felled(g, then)
+            off = self._shies(g, then)
+        out = [w for w in out if w["turns"] < 2 or id(w["who"]) not in off]
         for w in out:
             w["sure"] = id(w["who"]) not in then.stray
         # where two or more are about to fall, nothing is said of whoever would trip over one of them: they may set each other off first
         return [w for w in out if (w["sure"] or w["stop"]) and not (len(fresh) > 1 and w["stop"] == "load" and w["at"] in fresh)]
+
+    @staticmethod
+    def _shies(g, then) -> set:
+        """Who will let go of its attack as this turn ends (web/toys/shy.py): no step comes of that one."""
+        return {id(w["who"]) for w in toy("shy").after(g, g.marks, g.damp, then.held | then.stray)[0]}
 
     def led(self, g, me) -> list:
         """Whose last shape is still to come: where it would step if you ended this turn on `me` and it aimed there. The turn in which you steer it."""
@@ -194,9 +203,9 @@ class Feet(Toy):
         if not who:
             return out
         with self._after(g, me) as then:
-            left = g.marks
+            left, off = g.marks, self._shies(g, then)
             for a in who:
-                if a not in g.actors or id(a) in then.stray | then.held or not any(c in left for c in a.wind) or not g.sense.sure(g, a):
+                if a not in g.actors or id(a) in off or id(a) in then.stray | then.held or not any(c in left for c in a.wind) or not g.sense.sure(g, a):
                     continue
                 marks, way = g._inked(a, a.score[-1], 1), self._way(g, a, a.score[-1][0], g.prey(a))
                 if not marks or not g.fair(marks):

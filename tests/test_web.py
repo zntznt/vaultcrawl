@@ -198,14 +198,38 @@ def test_the_page_never_offers_what_does_not_work(tmp_path, monkeypatch, seed):
                     s.act(verb, -1)
             else:
                 assert g.turn > turn or len(g.messages) > said, words
-            if "next turn" in words:               # it goes off now, and the ground shows it for a turn before it hurts
+            if "next turn" in words or "the plate:" in words:               # it goes off now, and the ground shows it for a turn before it hurts
                 assert any(f["t"] == "corner" or f["t"] == "lay" and not f["a"] for f in g.fx) or g.sown, words
+                assert "the plate:" not in words or any(f["t"] == "click" for f in g.fx), words
             elif foe:                              # a strike lands, and a shove puts it where the blast is
                 assert foe.hp < life or foe not in g.actors or any(f["t"] in ("hit", "fold") and f["b"] == tag(foe) and f["n"] for f in g.fx), words
             took["rig" if rig else verb] += 1
         else:
             s.act("wait")
     assert took["move"] and took["explore"] and took["safe"] and sum(took[a] for a in ("Phase", "Rally", "Ward", "Recall", "Echo")) > 5
+
+
+def test_a_ward_on_a_chest_is_told_before_you_open_it(tmp_path, monkeypatch):
+    """On the map, with its number, and on the key; no walk to somewhere else goes over it, and nobody is offered the last of their life for one."""
+    from runtime.caches import PERIL_DMG
+    monkeypatch.setenv("HOME", str(tmp_path))
+    s = Session(str(shutil.copy(EXAMPLES / "world.json", tmp_path)), None, "exploiter", False)
+    g = s.game
+    g._go("land:" + g.m["first"][0])
+    g.actors[:], me = [], (g.player.x, g.player.y)
+    far = g._reach(me)
+    c = min(t for t in far if far[t] == 2 and t not in g._busy() and t not in g.steps and t not in g._gates)
+    g.system("caches").caches = {c: dict(note="", material="scrap", peril="flammable", aged=False)}
+    assert ["cache", *c, [PERIL_DMG, "fire"]] in s.things({c})
+    s.visible = lambda: {c}
+    assert s.nearby()[2] == f"Open the chest: its ward takes {PERIL_DMG} life"
+    was, g.player.hp = g.player.hp, PERIL_DMG
+    assert (s.nearby() or ("", "", ""))[2] != f"Open the chest: its ward takes {PERIL_DMG} life"
+    g.player.hp = was
+    for _ in range(4):
+        if (g.player.x, g.player.y) != c:
+            g.try_move(*g.route(c))
+    assert g.player.hp == was - PERIL_DMG and c not in g.system("caches").caches
 
 
 def test_a_sigil_pays_for_an_ability_when_no_spark_can(tmp_path, monkeypatch):
