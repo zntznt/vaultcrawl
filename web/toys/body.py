@@ -311,6 +311,8 @@ class Body(Toy):
     def blown(self, g, gone):
         """An attack that lands on it is a hand on it."""
         self.fresh(g).update({t: [what[1], FRESH + 1] for t, what in gone.items() if what[1] and t not in g._town_tiles and g.level.walkable(*t)})
+        for i in self.has(g):
+            i.blown(g, gone)
         c = self.lying(g)
         a = g.went.get(c) if c in gone else None
         if a is not None and a in g.actors and a.hp > 0 and a.allegiance == "monster":
@@ -387,6 +389,7 @@ class Body(Toy):
             out.append(["e", "use", [self.name, ["lay"]], f"Lay down the page of {self._called(page)}: within {REACH} squares of it that counts double", False])
         if page and page["at"] is None and not fight and self.curable(g, "loose") and self._benches(g) and g.system("salvage").inventory(g).total() >= COST:
             out.append(["e", "use", [self.name, ["sew"]], f"Sew the page of {self._called(page)} back in at the workbench, for {COST} matter", True])
+        out += [["g", "goto", [*w[0]], w[1], False] for i in self.has(g) if not fight and (w := i.walk(g))]
         return out + [["e", "use", [self.name, [i.key, *arg]], says, hot] for i in self.has(g) for arg, says, hot in i.offers(g, fight)]
 
     def strike(self, g):

@@ -109,7 +109,6 @@ class Stage(Relit):
                                            side=actor.allegiance, boss=actor.is_boss)
         super().kill(actor, cause, killer)
 
-    def watch(self):
     # ---------------------------------------------------------------- in words: what the page says of a deed before you do it
     def blow(self, a, verb="Strike") -> str:
         """What a blow of yours would do to this one now. Nothing, if nothing would come of it."""
@@ -154,6 +153,7 @@ class Stage(Relit):
             more.append("carries you")
         return ELEMENTS[w["element"]] + (f" for {n} next turn" if n else "") + "".join(", " + m for m in more) + ("" if n or more else ", hurts nobody")
 
+    def watch(self):
         """Sigils fire and storms strike without telling anyone. Note when they do."""
         sig, sky = self.system("sigils"), self.system("weather")
         spend, fray, storm = sig._consume, sig._corrode, sky._static_storm
@@ -1067,9 +1067,9 @@ class Session:
             return self.ask("craft", "Craft", [f"{r.replace('_', ' ')}  ({g.costs(RECIPE_COSTS.get(r, 99))} matter)" for r in known],
                             [f"You carry {have} matter."])
         if craft_consumable(g, known[i]):
+            g.made(known[i])
             g.wait()
         else:
-            g.made(known[i])
             g.log("You lack the matter for that.")
 
     def do_effect(self, arg):

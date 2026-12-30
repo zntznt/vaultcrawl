@@ -1949,11 +1949,13 @@ class Relit(Game):
         self.blows += 1
         self.deed = "strike"
         at, me = (foe.x, foe.y), (self.player.x, self.player.y)
-        self.struck_way = octant(*self.off(me, at))
+        self.struck_way = octant(*self.off(me, at)) if max(map(abs, self.off(me, at))) < 2 else None      # who reads it looks right beside you
         if n["sword"]:
             self._pop("sword")
         if BODY.ails(self, "smoulder"):
             self._sow("ember", (at, FIRE, EMBER))
+        for i in BODY.has(self):
+            i.struck(self, at)
         if n["jar"]:
             self._sow("jar", (at, CHARGE, 2 * n["jar"]))
         if n["gramophone"] and self.stepped:
@@ -1961,7 +1963,7 @@ class Relit(Game):
         if n["paints"] and not getattr(foe, "coated", False):
             self._sow("paints", (at, ACID, 3 * n["paints"]))
         if n["railway"] and self.run >= 3:
-            dx, dy = self.off(me, at)
+            dx, dy = octant(*self.off(me, at))
             self._sow("railway", *(((at[0] + dx * k, at[1] + dy * k), FIRE, 3 * n["railway"]) for k in range(4)))
         if n["mast"] and not foe.awake:
             self._sow("mast", *((c, CHARGE, 3 * n["mast"]) for c in [at, *((at[0] + i, at[1] + j) for i, j in CLOCK)] if c != me))
