@@ -2127,7 +2127,7 @@ class Relit(Game):
         from web.toys.heavy import burden
         b = burden(att) or burden(getattr(att, "lord", None))
         where = self.lands.get(self.land, {}).get("name", "the hall")
-        return f"Here lies you, slain by {name[0].lower() + name[1:] if name[:4] == 'The ' else name} in {where}, with {self.relit} room{'s' * (self.relit != 1)} lit." + (f"\n{b.word}: {b.rule}" if b else "")
+        return f"Here lies you, slain by {name[0].lower() + name[1:] if name[:4] == 'The ' else name} in {where}, with {self.relit} room{'s' * (self.relit != 1)} lit." + (f"\n{b.word}: {b.rule}" if b else "") + f"\n{BODY.epitaph(self)}"
 
     def resting(self) -> str:
         """Whose light you stand in: the note of a lit room, or the whole place where all of it is lit. Nothing in the dark."""

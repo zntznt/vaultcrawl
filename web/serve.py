@@ -35,6 +35,7 @@ from web.places import PLACES, RIGS
 from web.relight import ARTS, BODY, BOONS, BREATH, BUILD, LAND, REST, ROLE, Relit, boon_line, gap, tag
 from web.toys import TOYS
 from web.toys.beings import NAMES
+from web.toys.body import SOUND
 from web.toys.heavy import told, untold
 from web.toys.lining import COST as LINING, HITS, PARTS, WHEN, linings
 from web.toys.senses import LOUD
@@ -489,6 +490,7 @@ class Session:
         for cells, words in ((s("loci").loci if not g.marks else (), "Go and listen at the strange place"), (s("machines").terminals, "Read the terminal"),
                              (s("caches").caches, "Open the chest"), (s("sigils").ground if room else (), "Pick up the sigil"),
                              (s("machines").fabricators if room and not BODY.benches(g) else (), f"Go to the workbench: it forges a sigil for {g.costs(FORGE)} matter, and lines a part of you with a crystal you hold"),
+                             (BODY.hopes(g), "Walk to the grave: it may have what you need"),
                              ([c for c, text in g._graves.items() if untold(g, text)], "Walk to the grave: it knows something you do not"),
                              (s("sacrifice").shrines, "Go to the shrine: trade something away for good")):
             for c in cells:
@@ -1135,12 +1137,20 @@ class Session:
                  for nid, n in sorted(nodes.items()) if nid in know.learned or nid in know.known]
         return self.ask("close", f"Notes met: {len(lines)} of {len(nodes)}", [], lines or ["None yet."])
 
-    def do_grave(self, _):
+    def do_grave(self, arg):
         g = self.game
-        if not (text := g._graves.get((g.player.x, g.player.y))):
+        c = (g.player.x, g.player.y)
+        if not (text := g._graves.get(c)):
             return g.log("No grave marker here.")
         told(g, text)
-        return self.ask("close", "A grave", [], text.split("\n"))
+        g.__dict__.setdefault("read", set()).add(c)
+        had, spare = BODY.buried(g, c), BODY.spares(g, c)
+        if (i := self.chosen(arg, spare)) is not None:
+            return BODY.rob(g, c, spare[i])
+        lines = [w for w in text.split("\n") if not w.startswith(SOUND)]
+        if len(lines) < text.count("\n") + 1:
+            lines.append(f"{SOUND}{', '.join(had)}." if had else "What was whole of you here is gone.")
+        return self.ask("grave" if spare else "close", "A grave", [f"Take its {q}, and leave yours" for q in spare], lines)
 
     def do_log(self, _):
         return self.ask("close", "What has happened", [], self.game.messages[-60:])

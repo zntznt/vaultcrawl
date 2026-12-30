@@ -9,6 +9,9 @@ A part that comes to nothing is injured, and holds less life until that has heal
     serious    half of it. Only its cure ends it
     grave      all of it. No cure is enough then: a workbench binds you a new part, out of one of your powers, and that power is gone
 
+For a serious or a grave one there is another way, if you are lucky. Those who came before you lie about the hall, and they were books like you: what was never injured of
+them is still good, in the last few graves. Which parts those are you read there, and not before. A part is taken once, and yours stays in its place.
+
 The one law of injuries: the key you press does what it says. An injury never moves you, never takes your turn, never uses what you carry and never shows you
 anything that is not so. It puts a price on something, or shows you less, and it lets you do something you could not do before. What others do to you is another matter.
 
@@ -39,6 +42,7 @@ from web.toys import Toy
 PARTS = ("head", "arms", "torso", "legs")
 SHUT = {0: 0, 1: 1 / 4, 2: 1 / 2, 3: 1}
 WORDS = ("", "light", "serious", "grave")
+SOUND, DUST = "Still whole: ", 3        # how a grave says what is good in it, and how many of the last graves still have anything
 ROOMS = 2                             # rooms lit until a light one is gone
 LOUD, BY = 10, 2                      # how great a noise, and how near, opens your ears again
 EMBER, TRACE = 2, 2                   # the fire your blows leave, and the charge that stays where you blinked from
@@ -440,6 +444,36 @@ class Body(Toy):
         if not g.boons[kind]:
             del g.boons[kind]
         self.heal(g, part, f"Bound anew, out of {BOONS[kind][0]}.")
+        g.deed = "arms"
+        g.wait(False)
+
+    def epitaph(self, g) -> str:
+        """What is still good of you as you die: what was not injured, and is not what the last blow found."""
+        sound = [q for q in PARTS if q not in self.of(g)["ill"] and q != self.part(g)]
+        return SOUND + ", ".join(sound) + "." if sound else "Nothing of you is whole."
+
+    @staticmethod
+    def buried(g, c) -> list:
+        """The parts still to be had from this grave: only the last few have not gone to dust."""
+        graves = getattr(g, "_graves", {})
+        if c not in list(graves)[:DUST]:
+            return []
+        line = next((w for w in reversed(graves[c].split("\n")) if w.startswith(SOUND)), "")
+        return [q for q in PARTS if q in line[len(SOUND):].rstrip(".").split(", ") and (c, q) not in g.__dict__.get("robbed", ())]
+
+    def spares(self, g, c) -> list:
+        """And of those, the ones you need."""
+        return [q for q in self.buried(g, c) if self.of(g)["ill"].get(q, {}).get("bad", 0) > 1]
+
+    def hopes(self, g) -> list:
+        """The graves that may have what you need: you have not read them, or you have, and they do."""
+        if not any(i["bad"] > 1 for i in (g.__dict__.get("flesh") or {}).get("ill", {}).values()):
+            return []
+        return [c for c in list(getattr(g, "_graves", {}))[:DUST] if c not in g.__dict__.get("read", ()) or self.spares(g, c)]
+
+    def rob(self, g, c, part):
+        g.__dict__.setdefault("robbed", set()).add((c, part))
+        self.heal(g, part, f"You took the {part} of who you were, and left yours.")
         g.deed = "arms"
         g.wait(False)
 

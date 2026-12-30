@@ -7,7 +7,7 @@ import pytest
 from runtime.sacrifice import SacrificeSystem
 from tests.test_relight import play  # noqa: F401
 from web.heavy import BURDENS
-from web.relight import HALL, LAND
+from web.relight import BODY, HALL, LAND
 from web.toys import TOYS
 from web.toys.signs import RULE, WHOSE
 
@@ -180,3 +180,61 @@ def test_what_the_shrine_says_in_the_browser_is_what_it_does():
     from web.serve import GIVES
     assert f"does {SIGIL_ATK_GAIN} more" in GIVES["sigil"] and f"see {SIGHT_PER_RENUNCIATION} squares" in GIVES["effect"]
     assert GIVES.keys() == {k for _, k, _ in _OFFERINGS} - {"note", "rest"}
+
+
+def hurt(g, part, times):
+    for _ in range(times):
+        BODY._harm(g, BODY.of(g), part)
+
+
+def test_what_was_whole_of_you_is_there_for_who_comes_after(play):  # noqa: F811
+    """A grave says which parts of you were never injured, but for the one the last blow found. Whoever needs one takes it, once."""
+    s = play("world")
+    hurt(s.game, "head", 1)
+    s.game.at, s.game.deed = (s.game.player.x, s.game.player.y), "arms"
+    die(s, None)                                                    # by the ground, on your arms
+    s.new()
+    g = s.game
+    grave(s, "Still whole: torso, legs.")
+    c = (g.player.x, g.player.y)
+    assert "Still whole: torso, legs." in s.reply({"do": "grave"})["menu"]["lines"] and not BODY.hopes(g)
+    hurt(g, "legs", 1)
+    assert not s.reply({"do": "grave"})["menu"]["options"]          # light: it heals by itself
+    hurt(g, "legs", 2)
+    hurt(g, "arms", 2)
+    g.player.hp = g.player.max_hp
+    assert BODY.hopes(g) == [c]
+    menu = s.reply({"do": "grave"})["menu"]
+    assert menu["do"] == "grave" and menu["options"] == ["Take its legs, and leave yours"]
+    turn = g.turn
+    for junk in (5, -1, "legs", [0]):
+        s.reply({"do": "grave", "arg": junk})
+    assert g.turn == turn
+    s.reply({"do": "grave", "arg": 0})
+    assert set(BODY.of(g)["ill"]) == {"arms"} and g.turn == turn + 1 and not BODY.hopes(g)
+    hurt(g, "legs", 3)
+    menu = s.reply({"do": "grave"})["menu"]
+    assert not menu["options"] and "Still whole: torso." in menu["lines"]
+
+
+def test_only_the_last_few_graves_have_anything_and_you_hope_until_you_have_read_them(play, tmp_path):  # noqa: F811
+    from web.toys.body import DUST
+    s = play("world")
+    die(s, None)
+    at = tmp_path / ".vaultcrawl" / "graves.json"
+    data = json.loads(at.read_text())
+    [(seed, _)] = data.items()
+    data[seed] = [dict(pos=[i, 0], text=f"slain by number {i}." + "\nStill whole: legs." * (i in (1, 8))) for i in range(10)]      # some of them from before graves said so
+    at.write_text(json.dumps(data))
+    s.new()
+    g = s.game
+    if g.land != HALL:
+        g._go(LAND + HALL)
+    hurt(g, "legs", 2)
+    three = list(g._graves)[:DUST]
+    assert [g._graves[c].split("\n")[0] for c in three] == [f"slain by number {i}." for i in (9, 8, 7)] and BODY.hopes(g) == three
+    for c in [*three, next(c for c, t in g._graves.items() if "number 1." in t)]:
+        g.player.x, g.player.y = c
+        menu = s.reply({"do": "grave"})["menu"]
+        assert bool(menu["options"]) == (c == three[1])
+    assert "What was whole of you here is gone." in menu["lines"] and BODY.hopes(g) == [three[1]]
