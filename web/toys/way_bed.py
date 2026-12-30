@@ -88,7 +88,7 @@ class Bed(Toy):
         """Whoever is about to come in by the door is walking up to it, and thinks of nothing else."""
         for b in g.behind:
             a, _, at, _ = b
-            if a in g.actors and a.awake and self.shut_out(g, a, at):
+            if a in g.actors and a.awake and not getattr(a, "outside", False) and self.shut_out(g, a, at):      # one put out through a fold comes back by that
                 front = next(p for p, to in g.sills.items() if to == tuple(at))
                 wits(a).update(pin=next((c for i, j in ORTH for c in [(front[0] + i, front[1] + j)] if g.level.walkable(*c)), spot(a)), since=0, look=0, lost=False)
                 b[3] = spot(a)

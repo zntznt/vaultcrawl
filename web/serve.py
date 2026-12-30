@@ -32,7 +32,7 @@ from web.figures import CLOCK, SMALL, WIDE, plan
 from web.marks import ELEMENTS
 from web.ground import disc
 from web.places import PLACES, RIGS
-from web.relight import ARTS, BODY, BOONS, BREATH, BUILD, LAND, PIECES, REST, ROLE, Relit, boon_line, gap, tag
+from web.relight import ARTS, BEHIND, BODY, BOONS, BREATH, BUILD, LAND, PIECES, REST, ROLE, Relit, boon_line, gap, tag
 from web.toys import TOYS
 from web.toys.beings import NAMES
 from web.toys.body import SOUND
@@ -135,7 +135,7 @@ class Stage(Relit):
         """What the run behind a blow adds to it, in words: how far it flies, and what it meets."""
         if not w:
             return ""
-        n = f", and {'what is left' if w['body'] else 'it'} flies {w['far']}" if w["far"] else ", and it goes"
+        n = f", and {'what is left' if w['body'] else 'it'} flies {w['far']}{' and out through the fold' if w['by'] else ''}" if w["far"] else ", and it goes"
         met = {"who": lambda: f" into {w['other'].name.split(' of ')[0]}" + ("" if w["body"] else f": {w['hurt']} to each"), "wall": lambda: " into the wall" + ("" if w["body"] else f": {w['hurt']} more"),
                "rig": lambda: " into the machine", "load": lambda: " into what lies there: it goes off"}.get(w["stop"], str)()
         return n + met + (f", onto the {w['due']}" if w["due"] and not w["body"] else "") if w["far"] or met else ""
@@ -693,14 +693,14 @@ class Session:
                 continue
             if w["kind"] != "pull":
                 self.loud["shove", k] = w.get("to") or w.get("at") or (w["foe"].x, w["foe"].y), LOUD["burst" if w["kind"] == "body" and w["foe"] else "rig" if w["kind"] == "rig" else "shove"][1]
-            name = w["foe"].name.split(" of ")[0] if w["foe"] else ""
-            words = {"along": lambda: f"Shove {name} onto the " + (f"spikes: {w['hurt']}" if w["spikes"] else str(w["hurt"])) if w["gain"] > 0 else f"Shove {name} back " + ("a step" if (n := gap(w["to"], (w["foe"].x, w["foe"].y))) == 1 else f"{n} steps"),
+            name, thru = w["foe"].name.split(" of ")[0] if w["foe"] else "", " through the fold" * bool(w.get("by"))
+            words = {"along": lambda: f"Shove {name} out through the fold: it is back in {BEHIND} turns, and open" if w["by"] else f"Shove {name} onto the " + (f"spikes: {w['hurt']}" if w["spikes"] else str(w["hurt"])) if w["gain"] > 0 else f"Shove {name} back " + ("a step" if (n := gap(w["to"], (w["foe"].x, w["foe"].y))) == 1 else f"{n} steps"),
                      "wall": lambda: f"Shove {name} into the wall for {w['gain']}" + (": it loses a turn" if w["winds"] else ""),
                      "pair": lambda: f"Shove {name} into {w['other'].name.split(' of ')[0]}: " + (f"{g.might()} to each" if (n := [g.takes(a, g.might()) for a in (w["foe"], w["other"])]) == [g.might()] * 2 else f"{n[0]} to it, {n[1]} to the other"),
                      "rig": lambda: f"Shove {name} into the {w['what']}: does {w['gain']}",
                      "pull": lambda: (f"Pull {name} onto the {w['hurt']}" if w["gain"] > 0 else f"Pull {name} along" if name else f"Pull the {g.lying(w['at'])} along")
                      + (f", but step into {w['me']}" if w["me"] else ""),
-                     "body": lambda: f"Shove the {g.lying(w['at'])} into {name}: {g.tale(w)}" if name else f"Slide the {g.lying(w['at'])} that way, {ELEMENTS[w['element']]} and all"}[w["kind"]]()
+                     "body": lambda: f"Shove the {g.lying(w['at'])}{thru} into {name}: {g.tale(w)}" if name else f"Slide the {g.lying(w['at'])} {'through the fold' if thru else 'that way'}, {ELEMENTS[w['element']]} and all"}[w["kind"]]()
             if w["foe"] is None:
                 words += "".join(t.rests(g, w["to"], w["element"], w["at"]) for t in TOYS)
             if w["kind"] in ("wall", "pair"):
@@ -715,7 +715,7 @@ class Session:
         """The steps in a row behind you: how many, over which squares, and where your next blow would send whom: [who, from, to, into, what stops it]."""
         g, p = self.game, self.game.player
         near = (a for i, j in DIRS.values() if (a := g.actor_at(p.x + i, p.y + j)) is not None and g.hostile(p, a) and hasattr(a, "awake"))
-        fly = [[tag(a), [a.x, a.y], [*w["to"]], [*w["at"]], w["stop"]] for a in near if (w := g.flies(a))]
+        fly = [[tag(a), [a.x, a.y], [*(w["by"] or w["to"])], [*w["at"]], w["stop"]] for a in near if (w := g.flies(a))]
         return [g.run, [[*c] for c in [*g.trail][-min(g.run, 4) - 1:]] if g.run and all(i.tracks for i in BODY.has(g)) else [], fly]
 
     def throws(self) -> list:
