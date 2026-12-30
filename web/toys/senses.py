@@ -49,6 +49,11 @@ def shines(g) -> int:
     return BODY.lit(g)
 
 
+def eyed(g):
+    """The squares from which you can be seen."""
+    return g._eyes if g._open is None else g._open
+
+
 def spot(a) -> tuple:
     return a.x, a.y
 
@@ -100,7 +105,7 @@ class Senses(Toy):
     def seen(self, g, a, c, r) -> bool:
         """Could it see somebody on this square? Only from where you could see it, too, and never into steam."""
         here = spot(a)
-        return self.far(g, here, c) <= r and here in g._eyes and c not in g.steam and g._sees(here, c)
+        return self.far(g, here, c) <= r and here in eyed(g) and c not in g.steam and g._sees(here, c)
 
     def senses(self, g, a, part=1) -> str:
         """What tells it where you are, without a sound of yours, or nothing."""
@@ -272,7 +277,7 @@ class Senses(Toy):
         if w["blank"]:
             w["blank"] -= 1
             return False
-        near = spot(a) in g._eyes and self.far(g, spot(a), (g.player.x, g.player.y)) <= WAKES // (part // 2) + shines(g)
+        near = spot(a) in eyed(g) and self.far(g, spot(a), (g.player.x, g.player.y)) <= WAKES // (part // 2) + shines(g)
         if near and g.prey(a) == (g.player.x, g.player.y) and (how := self.senses(g, a, part) or noise and noise[3] and "hear"):
             self.woke(g, a, None, how)
         elif noise and not noise[3]:
@@ -304,12 +309,12 @@ class Senses(Toy):
         me, views = (g.player.x, g.player.y), self.at(g).setdefault("views", {})
         if me not in views:
             know = g.system("knowledge")
-            views[me] = know._visible(g, *me, know._sight(g))
-        eyes, g._eyes = g._eyes, views[me]
+            views[me] = know._whole(g, *me, know._sight(g))
+        was, g._open = g._open, views[me]
         try:
             return self.senses(g, a)
         finally:
-            g._eyes = eyes
+            g._open = was
 
     def sure(self, g, a) -> bool:
         """Will it have you if you end this turn here, whatever else makes a noise? Of nobody else is it said what it will do."""

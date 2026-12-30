@@ -189,6 +189,11 @@ class Body(Toy):
         ill = (g.__dict__.get("flesh") or {}).get("ill", {})
         return [ILLS[ill[q]["what"]] for q in PARTS if q in ill and ill[q]["what"] in ILLS]
 
+    def sees(self, g, seen, at) -> set:
+        for i in self.has(g):
+            seen = i.sees(g, seen, at)
+        return seen
+
     def told(self, g, marks) -> list:
         """These marks as the page is told of them. Where something is left out, their order does not tell it either."""
         for i in self.has(g):

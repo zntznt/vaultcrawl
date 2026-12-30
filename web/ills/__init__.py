@@ -52,6 +52,10 @@ class Ill:
         elements `UNSEEN` is "not told which"."""
         return m
 
+    def sees(self, g, seen: set, at) -> set:
+        """The squares you see from `at`, given those you would. What creatures see is not asked here."""
+        return seen
+
     def offers(self, g, fight: bool) -> list:
         """What you can do now that you could not before: [argument, words, is it pressing]. The argument is a list of strings, sent back to `do`."""
         return []

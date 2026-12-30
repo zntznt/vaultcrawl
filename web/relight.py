@@ -169,6 +169,7 @@ class Round(System):
 class Relit(Game):
     fx: list = []
     shown, at, phased, hauling, _eyes = (), None, False, False, frozenset()
+    _open = None                      # from where you can be seen, if that is not what you see (web/ills/)
     deed, deed_rig = "", False        # what you used this turn, if it was not your feet: "head" or "arms". And was it a machine
     slid = None                       # the way you went over ice this turn, if you did
     struck_way = None                 # the way of your last blow, until a trade has read it
@@ -211,7 +212,8 @@ class Relit(Game):
         fog = lambda g, c: c in g.steam and max(map(abs, g.off((g.player.x, g.player.y), c))) > 1      # steam hides what is in it and behind it. Out of your own you can look
         know._occludes = lambda g, x, y: (c := g.lap((x, y))) not in getattr(g.level, "low", ()) and blind(g, *c) or fog(g, c)
         look = know._visible                       # and a plain goes on past where it repeats
-        know._visible = lambda g, x, y, r: {c for c in map(g.lap, look(g, x, y, r)) if not fog(g, c)}
+        know._whole = lambda g, x, y, r: {c for c in map(g.lap, look(g, x, y, r)) if not fog(g, c)}
+        know._visible = lambda g, x, y, r: BODY.sees(g, know._whole(g, x, y, r), (x, y))      # an injury may show you less
         for own in (sky, self.system("reactions")):  # the world holds its breath while anything is marked, so that
             if own is not None:                      # what the marks say will happen is what happens
                 own.on_player_act = lambda g, go=own.on_player_act: None if self.marks else go(g)
@@ -1209,8 +1211,9 @@ class Relit(Game):
         return SENSE.knows(self, a)
 
     def _look(self):
-        """What you can see from here. No creature sees you from anywhere else."""
+        """What you can see from here. No creature sees you from anywhere else, but for what an injury keeps from you."""
         know = self.system("knowledge")
+        self._open = know._whole(self, self.player.x, self.player.y, know._sight(self)) if BODY.has(self) else None
         self._eyes = know._visible(self, self.player.x, self.player.y, know._sight(self))
 
     def _sees(self, a, b) -> bool:
