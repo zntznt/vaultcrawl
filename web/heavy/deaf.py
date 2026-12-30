@@ -64,7 +64,7 @@ class Deaf(Burden):
         if not was or was["level"] is not g.level or was["turn"] != g.turn - 1:
             return []
         out = [(*v, False) for v in self._stirs(g, a)] + [(c, "what went off", False) for c in a.din if far(g, a, c)]      # one square under its own feet tells it nothing
-        loud = me != was["me"] or bool(g.struck_way)
+        loud = me != was["me"] and not g.sense.hidden(g) or bool(g.struck_way)
         own = any(by is a for by in g.went.values())
         for f in g.fx[was["n"]:] if was["fx"] is g.fx else g.fx:
             if f["t"] == "boom" and own:           # and from here on it is what its own marks have set off

@@ -55,6 +55,10 @@ class Ill:
         """Does every nose follow your trail for as long as there is any of it, over wet ground too?"""
         return False
 
+    def hidden(self, g) -> bool:
+        """Does nothing of you reach any eye, ear or nose now?"""
+        return False
+
     def clings(self, g, what) -> int:
         """Which of these elements (as bits) the ground can leave on you. Asked beforehand as well, so it changes nothing."""
         return what

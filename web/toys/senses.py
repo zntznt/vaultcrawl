@@ -106,6 +106,8 @@ class Senses(Toy):
         """What tells it where you are, without a sound of yours, or nothing."""
         r, me, here = profile(a).ranges, (g.player.x, g.player.y), spot(a)
         d, lit = self.far(g, here, me), shines(g)
+        if self.hidden(g):
+            return ""
         if d < 2:
             return "touch"
         for k, m in (("life", LIFE), ("mind", MIND)):
@@ -117,7 +119,7 @@ class Senses(Toy):
 
     def steps(self, g) -> int:
         """How loud you were this turn, on your own feet."""
-        field = None if ails(g, "hushed") else g.system("senses")
+        field = None if ails(g, "hushed") or self.hidden(g) else g.system("senses")
         return min(RUN, g.run + 1) if field and not g.phased and any(v == FOOTSTEP and left > 1 and (x, y) == (g.player.x, g.player.y) for x, y, v, left in field.sounds) else 0
 
     @staticmethod
@@ -162,7 +164,7 @@ class Senses(Toy):
     def trail(self, g, a):
         """The next square of your trail for a nose that is on it or beside it, or None."""
         r, field = profile(a).rng(SMELL), g.system("senses")
-        if not r or field is None or self.masked(g):
+        if not r or field is None or self.masked(g) or self.hidden(g):
             return None
         own, best, bn, ink = id(g.player), None, 0, self.inked(g)
         here = field.scent.get(spot(a))
@@ -173,6 +175,12 @@ class Senses(Toy):
             if s and s[1] == own and s[0] > max(base, bn, 0 if ink else FRESH - r) and g.level.walkable(*c):
                 best, bn = c, s[0]
         return best if best and (ink or best not in g.wet()) else None
+
+    @staticmethod
+    def hidden(g) -> bool:
+        """Does nothing of you reach them, whatever they go by?"""
+        from web.relight import BODY              # it is what loads this file
+        return any(i.hidden(g) for i in BODY.has(g))
 
     @staticmethod
     def inked(g) -> bool:
