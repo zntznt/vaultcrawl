@@ -67,7 +67,7 @@
   #say{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
   /* nothing is up, and you are walking: the desk slides away */
-  #ills{left:18px;bottom:150px;z-index:1;display:flex;align-items:flex-end;gap:10px;pointer-events:auto;transition:transform .7s} #flesh{cursor:help} #flesh canvas{display:block;image-rendering:pixelated;filter:drop-shadow(0 0 2px #0a0d16)} #ail{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+  #ills{left:18px;bottom:150px;z-index:2;display:flex;align-items:flex-end;gap:10px;pointer-events:auto;transition:transform .7s} #flesh{cursor:help} #flesh canvas{display:block;image-rendering:pixelated;filter:drop-shadow(0 0 2px #0a0d16)} #ail{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
   #ail b{font-weight:400;font-size:19px;line-height:22px;color:#f6ebc8;background:#1a1016;padding:0 8px;cursor:help;box-shadow:inset 4px 0 var(--c)} .quiet #ills{transform:translateY(200px)} body:has(#ail b:nth-child(3)) #log{bottom:262px} @media(max-width:930px){#ills{bottom:auto;top:60px;left:8px}}
   #bar{transition:margin .7s ease-in-out} #life,#boons,#goal{transition:transform .7s ease-in-out,opacity .45s} #kit{transition:opacity .7s}
   .quiet #bar{margin-bottom:-124px} .quiet :is(#life,#boons){transform:translateY(200px)} .quiet #stand{transform:translateY(80px)} .quiet #sill{opacity:0} .quiet #goal{transform:translateY(-120px)} .quiet #kit{opacity:0} .quiet .chip.far{display:none}
