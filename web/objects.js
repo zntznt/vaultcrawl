@@ -641,9 +641,9 @@ const shoved = {};
 const gained = (k, x, y) => { if (!atlas.S[k] && !atlas.S[k + "0"]) return; const s = atlas.S[k] ? k : k + "0", c = hueFor(k); go(1.7, u => { const [mx, my] = at(me), t = ease(clamp(u * 2.2 - .5)), X = lerp(x, mx, t), Y = lerp(y, my, t) + 8, z = 6 + 46 * hump(Math.min(.5, u * 1.3)) + 3 * wave(3); for (let i = 0; i < 10; i++) { const a = i * .628 + time * .6; for (let r = 18; r < 34; r += 4) dash(X + Math.cos(a) * r, Y - .4, z + atlas.S[s].h / 2 + Math.sin(a) * r, 3, 3, c, .7 * hump(u) * (1 - (r - 18) / 18)); } spr(s, X, Y + 1, { z, flash: u < .12 ? 1 - u * 8 : u > .8 ? (u - .8) * 5 : 0 }); if (u > .8) put("flare2", X, Y + 2, { m: 6, z: z + atlas.S[s].h / 2 - 17, seed: Math.max(.02, (1 - u) * 4.9), c, k: 1.5 }); }, .1); };
 
 MORE.each.push(light => { carried = st.held; for (const t of st.things) if (t[0] === "crystal") shoved[t[1] + "," + t[2]] = t[3].holds;
-  if (!homes) homes = new Set(home); else if (home.size > homes.size) for (const id of home) if (!homes.has(id)) { homes.add(id); const q = props.find(q => q.note === id), p = S.places.find(p => p.id === id); if (gotLast && (q || p)) gained(gotLast, ...(q ? [q.x, q.y] : px2(p.at))); }
-  for (const f of st.fx) if (f.t === "relit") gotLast = f.what;
+  if (!homes) homes = new Set(home); else if (home.size > homes.size) for (const id of home) if (!homes.has(id)) { homes.add(id); const q = props.find(q => q.note === id), p = S.places.find(p => p.id === id); if (gotLast[id] && (q || p)) gained(gotLast[id], ...(q ? [q.x, q.y] : px2(p.at))); }
+  for (const f of st.fx) if (f.t === "relit") gotLast[f.note] = f.what;
   for (let i = stains.length; i--;) { const s = stains[i], u = (time - s.t) / s.life; if (u > 1) { stains.splice(i, 1); continue; } if (u < 0) continue; const t = time - s.t, born = clamp(t / .22), gone = clamp((1 - u) * 1.7), hot = clamp(1.5 - t * 1.2); spr("o_" + s.n, s.x, s.y, { m: 5, flip: s.f, seed: 1.02 - (.52 + .46 * hot) * Math.min(born, gone) * s.k, k: gone * (.22 + .78 * hot), c: [1, 1, 1].map(v => v * (.55 + .45 * hot)) }); }
   for (let i = going.length; i--;) { const e = going[i], u = (time - e.t) / e.life; if (u >= 1) { going.splice(i, 1); continue; } if (u >= 0) e.f(u); } });
-let gotLast = "";
+let gotLast = {};      // room by room: one may be lit without giving anything
 }
