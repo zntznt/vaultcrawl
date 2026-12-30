@@ -439,7 +439,7 @@ def test_one_whose_note_has_grown_wears_what_a_keeper_it_links_to_is_known_for(p
         g.known.add(land)
         g._go(LAND + land)
         for note, a in g.holders.items():
-            a.turned = "Ascendant"
+            a.grew = "Ascendant"
             g._arm(a, 2)
             g._arm(a, 3)
             if not on(a):
@@ -454,7 +454,7 @@ def test_one_whose_note_has_grown_wears_what_a_keeper_it_links_to_is_known_for(p
 @pytest.mark.parametrize("kind", sorted(t.kind for t in KINDS.values()))
 def test_one_blast_takes_from_a_fading_one_what_it_is_known_for(meet, kind):
     g, a, x, y = meet(kind, at=4)
-    a.turned, a.name = "Fading", "somebody"
+    a.grew, a.name = "Fading", "somebody"
     g._arm(a, 2)
     a.awake, a.hp, a.max_hp = True, 40, 40
     assert a.own and a.name == "Fading somebody" and not on(a)

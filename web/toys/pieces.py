@@ -75,7 +75,7 @@ class Pieces(Toy):
         for p in on(a):
             self.drop(g, (a.x, a.y), p, p["how"] == "staple")
         a.pieces = []
-        if (k := FROM.get(getattr(a, "kind", ""))) and hasattr(a, "score") and not a.is_boss and not getattr(a, "small", False) and not getattr(a, "bare", False):
+        if (k := FROM.get(getattr(a, "kind", ""))) and hasattr(a, "score") and not a.is_boss and not getattr(a, "small", False) and not getattr(a, "undone", False):
             PIECES[k].left(p := dict(k=k, e=a.score[0][1], torn=getattr(a, "broken", False) or getattr(a, "by", "") == "blast"))
             self.drop(g, (a.x, a.y), p)
 
@@ -147,10 +147,10 @@ class Pieces(Toy):
     # ---------------------------------------------------------------- the ones that come with it
     def arms(self, g, a):
         """It has just been given its life and its attacks. Has its note grown or shrunk?"""
-        if not (turned := getattr(a, "turned", "")) or a.is_boss or getattr(a, "small", False):
+        if not (turned := getattr(a, "grew", "")) or a.is_boss or getattr(a, "small", False):
             return
         if turned == "Fading" and a.kind in FROM:
-            if getattr(a, "bare", False):
+            if getattr(a, "undone", False):
                 return self._bared(a)
             PIECES[k := FROM[a.kind]].left(p := dict(k=k, e=a.score[0][1], torn=False))
             a.own = p
@@ -183,7 +183,7 @@ class Pieces(Toy):
     def _fades(self, g, a):
         """What it was known for comes off it."""
         from web.relight import tag
-        p, a.own, a.bare = a.own, None, True
+        p, a.own, a.undone = a.own, None, True
         g.fx.append(dict(t="piece", what="off", at=[a.x, a.y], b=tag(a), k=p["k"], e=ELEMENTS[p["e"]], torn=False))
         g.log(f"The {p['k']} {'come' if PIECES[p['k']].many else 'comes'} off {a.name}.")
         self.drop(g, (a.x, a.y), p)
@@ -379,17 +379,17 @@ class Pieces(Toy):
             return f"Its note has grown since the last time, and it wears what {g._title(whose)} is known for" if on(a) else ""
         k = FROM[a.kind]
         are, them = ("are", "them") if PIECES[k].many else ("is", "it")
-        return f"Its {k} {are} gone, and a jab is all it has left" if getattr(a, "bare", False) else f"Its note has shrunk since the last time: its own {k} {are} only folded on, and the first blast takes {them} off"
+        return f"Its {k} {are} gone, and a jab is all it has left" if getattr(a, "undone", False) else f"Its note has shrunk since the last time: its own {k} {are} only folded on, and the first blast takes {them} off"
 
     def show(self, g, known):
         from web.relight import tag
         held = lambda p: "" if (e := PIECES[p["k"]].holds(p)) is None else ELEMENTS[e]
         row = lambda p: [p["k"], ELEMENTS[p["e"]], p["how"], 0 if p["how"] == "sew" else p["left"], p["torn"], SLOT[p["k"]], held(p), PIECES[p["k"]].many]
         seen = [a for a in g.actors if (a.x, a.y) in known and (on(a) or self.lie(g))]
-        come = [a for a in g.actors if (a.x, a.y) in known and (getattr(a, "lent_by", None) or getattr(a, "own", None) or getattr(a, "bare", False))]
+        come = [a for a in g.actors if (a.x, a.y) in known and (getattr(a, "lent_by", None) or getattr(a, "own", None) or getattr(a, "undone", False))]
         out = dict(lie=[[*c, p["k"], ELEMENTS[p["e"]], p["torn"], WORDS[p["k"]], SLOT[p["k"]], held(p)] for c, p in sorted(self.lie(g).items()) if c in known],
                    on={tag(a): dict(has=[row(p) for p in on(a)], shut=shut(a), full=sum(PIECES[p["k"]].full(a) for p in on(a)), does=[PIECES[p["k"]].theirs for p in on(a)]) for a in seen if on(a)},
-                   come={tag(a): [self._why(g, a), row(dict(p, how="fold", left=1)) if (p := getattr(a, "own", None)) else None, getattr(a, "bare", False)] for a in come},
+                   come={tag(a): [self._why(g, a), row(dict(p, how="fold", left=1)) if (p := getattr(a, "own", None)) else None, getattr(a, "undone", False)] for a in come},
                    goes=[[tag(a), *c, bool(getattr(a, "fixing", None))] for a in seen if (c := getattr(a, "fixing", None) or self.wants(g, a)) and c in known],
                    you=[row(p) for _, p in sorted(yours(g).items())])
         return out if any(out.values()) else None

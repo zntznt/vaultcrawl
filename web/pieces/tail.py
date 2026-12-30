@@ -1,4 +1,4 @@
-"""The Drifter's tail, a wheel: stand still, and every mark beside you moves on one square round you, the way a clock goes. A square where none can lie is passed over, and marks that meet add up.
+"""The Drifter's tail, a wheel: stand still, and every mark beside you moves on one square round you, the way a clock goes. A square where none can lie is passed over.
 A creature that stands still turns whatever lies beside it, its own attack as well, but not while it stands open."""
 from __future__ import annotations
 

@@ -1185,12 +1185,12 @@ class Relit(Game):
 
     def apply_upheaval(self, a, src: str) -> str:
         """Its note has grown or shrunk since the last time (web/grown.py). Here that is no number: web/toys/pieces.py says what it comes to."""
-        a.turned = "Ascendant" if src in self.up.ascended else "Fading" if src in self.up.waned else ""
-        return {"Ascendant": "empowered", "Fading": "diminished"}.get(a.turned, "untouched")
+        a.grew = "Ascendant" if src in self.up.ascended else "Fading" if src in self.up.waned else ""
+        return {"Ascendant": "empowered", "Fading": "diminished"}.get(a.grew, "untouched")
 
     def trade(self, a):
         """What this one is known for, if its kind is known for anything. A warden and a loose line go by other rules."""
-        return None if a.is_boss or getattr(a, "small", False) or getattr(a, "bare", False) else TRADES.get(getattr(a, "kind", ""))
+        return None if a.is_boss or getattr(a, "small", False) or getattr(a, "undone", False) else TRADES.get(getattr(a, "kind", ""))
 
     def takes(self, a, n, how="blast", wait=0) -> int:
         """How much of a wound this one would feel: in what is left of this turn, or `wait` turns after it."""
