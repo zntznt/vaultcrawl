@@ -3,9 +3,9 @@
 {
 const FIG = ["....hhhhhh....", "...hhhhhhhh...", "...hhhhhhhh...", "...hhhhhhhh...", "....hhhhhh....", "..............", ".aa.tttttt.aa.", ".aa.tttttt.aa.", ".aa.tttttt.aa.", ".aa.tttttt.aa.", ".aa.tttttt.aa.", ".aa.tttttt.aa.", ".aa.tttttt.aa.", "....tttttt....", "..............", "....ll..ll....", "....ll..ll....", "....ll..ll....", "....ll..ll....", "...lll..lll..."];
 const WHO = { h: "head", a: "arms", t: "torso", l: "legs" }, HIT = { head: "when you use one of the five arts", arms: "when you strike, shove, throw or make something", torso: "when you stand still", legs: "when you take a step" };
-const HUE = { hushed: "#8a93b8", smoulder: "#ff8a3a", loose: "#f6ebc8", stutter: "#ffe25a" }, BIG = 4, cap1 = s => s[0].toUpperCase() + s.slice(1);
+const HUE = { hushed: "#8a93b8", smoulder: "#ff8a3a", loose: "#f6ebc8", stutter: "#ffe25a" }, BIG = 3, cap1 = s => s[0].toUpperCase() + s.slice(1);
 const span = Object.fromEntries("hatl".split("").map(k => [k, [FIG.findIndex(r => r.includes(k)), FIG.findLastIndex(r => r.includes(k))]]));
-const box = document.createElement("div"), cv = document.createElement("canvas"); box.id = "flesh"; cv.width = 14; cv.height = 20; cv.style.width = 14 * BIG + "px"; cv.style.height = 20 * BIG + "px"; box.append(cv); document.getElementById("life").insertBefore(box, document.getElementById("hp"));
+const box = document.getElementById("flesh"), cv = document.createElement("canvas"); cv.width = 14; cv.height = 20; cv.style.width = 14 * BIG + "px"; cv.style.height = 20 * BIG + "px"; box.append(cv);
 const mine = () => st.toys.body, words = p => `${p.has} of ${p.most} life${p.most < p.whole ? `, ${p.whole} when it is well` : ""}. A blow finds ${/s$/.test(p.k) ? "them" : "it"} ${HIT[p.k]}.` + (p.ill ? ` ${told(p.ill)}` : "");
 const told = ([, name, takes, gives, ends, bad, word, rooms]) => `${name}, ${word}. ${takes} ${gives} ${bad > 2 ? "Nothing here ends it." : `It ends with ${ends}${rooms ? `, or when ${some(rooms, "more room")} ${rooms === 1 ? "is" : "are"} lit` : ""}.`}`;
 
@@ -13,7 +13,7 @@ let last = null;
 function figure(d) { const g = cv.getContext("2d"); g.clearRect(0, 0, 14, 20);
   FIG.forEach((row, y) => [...row].forEach((k, x) => { const p = d.parts.find(p => p.k === WHO[k]); if (!p) return; const [a, b] = span[k], up = (b - y + .5) / (b - a + 1) * p.whole;      // it empties from the top, as the candle does
     g.fillStyle = up > p.most ? ((x + y) & 1 ? HUE[p.ill?.[0]] || "#5a4030" : "#241820") : up <= p.has ? p.has * 3 <= p.whole ? "#e0704a" : "#f0e0b0" : "#4a3038"; g.fillRect(x, y, 1, 1); }));
-  $("ills").replaceChildren(...d.parts.filter(p => p.ill).map(p => { const e = make("b", "", `${p.ill[1]}${p.ill[5] > 1 ? `, ${p.ill[6]}` : ""}`); e.style.setProperty("--c", HUE[p.ill[0]]); e.dataset.name = cap1(p.k); e.dataset.tip = words(p); return e; }));
+  $("ail").replaceChildren(...d.parts.filter(p => p.ill).map(p => { const e = make("b", "", `${p.ill[1]}${p.ill[5] > 1 ? `, ${p.ill[6]}` : ""}`); e.style.setProperty("--c", HUE[p.ill[0]]); e.dataset.name = cap1(p.k); e.dataset.tip = words(p); return e; }));
   cv.setAttribute("aria-label", d.parts.map(p => `${p.k} ${p.has} of ${p.most}`).join(", ")); cv.setAttribute("role", "img");
   if (slots.body) slots.body.hidden = !d.parts.some(p => p.ill?.[0] === "stutter") && !(d.page?.held && d.page.others.length); }
 cv.addEventListener("pointermove", e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 14 | 0, y = (e.clientY - r.top) / r.height * 20 | 0, k = [0, 1, -1].map(i => FIG[y]?.[x + i]).find(k => WHO[k]), p = k && mine()?.parts.find(p => p.k === WHO[k]);

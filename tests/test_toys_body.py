@@ -107,7 +107,7 @@ def test_a_page_on_the_floor_keeps_only_its_own_injury_open(game):
     _, g = game
     g._grant("sword", 1)
     ill(g, "head"), ill(g, "torso")
-    BODY.do(g, ["lay"])
+    BODY.of(g)["page"].update(at=(g.player.x, g.player.y), land=(g.land, g.current_z))
     g.relit += ROOMS
     BODY.settled(g)
     assert [*BODY.of(g)["ill"]] == ["torso"]
