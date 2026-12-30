@@ -1955,7 +1955,7 @@ class Relit(Game):
         if BODY.ails(self, "smoulder"):
             self._sow("ember", (at, FIRE, EMBER))
         for i in BODY.has(self):
-            i.struck(self, at)
+            i.lays(self, at)
         if n["jar"]:
             self._sow("jar", (at, CHARGE, 2 * n["jar"]))
         if n["gramophone"] and self.stepped:

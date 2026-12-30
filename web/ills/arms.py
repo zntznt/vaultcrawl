@@ -80,7 +80,7 @@ class Afar(Ill):
     def show(self, g, known):
         from web.relight import BODY
         out = []
-        for w in self.ways(g):
+        for w in sorted(self.ways(g), key=lambda w: -w["hot"]):
             n = BODY.price(g, self.hand(w["arg"]))
             marks = {c: [*c, k, *v] for k, gone in reversed([*enumerate(w.get("ahead") or (), 1)]) for c, v in gone.items() if g.level.walkable(*c)}
             out.append([w["arg"], [*w["at"]], w["say"] + (f". Costs you {n} life" if n else ""), bool(w["hot"]), [*marks.values()]])
@@ -114,7 +114,7 @@ class Unstitched(Afar):
     def entered(self, g, c):
         if self.lies(g) == c:
             self.its(g).update(at=None)
-            g.fx.append(dict(t="arm", at=[*c], to=[*c], what="on", say="You have your arm back."))
+            g.fx.append(dict(t="arm", at=[*c], to=[*c], what="on"))
 
     def settled(self, g):
         self.entered(g, (g.player.x, g.player.y))      # something else than a step may have brought you there
@@ -188,11 +188,14 @@ class Frostbound(Ill):
     def price(self, g, does):
         return int(does == "hurl")
 
-    def struck(self, g, at):
+    def takes_to(self, g, at) -> bool:
+        """Would what you hold go under whoever is there?"""
         from web.relight import BODY
-        e = g.held
-        if e is not None and not (at in g.marks and g.marks[at][0][e]) and not BODY.fresh(g).get(at, (0,))[0] >> e & 1:
-            g._sow("rime", (at, e, RIME))
+        return g.held is not None and not (at in g.marks and g.marks[at][0][g.held]) and not BODY.fresh(g).get(at, (0,))[0] >> g.held & 1
+
+    def lays(self, g, at):
+        if self.takes_to(g, at):
+            g._sow("rime", (at, g.held, RIME))
 
     def blown(self, g, gone):
         me = g.player.x, g.player.y
@@ -203,7 +206,9 @@ class Frostbound(Ill):
         return "The fire beside you thawed your fingers." if self.its(g).get("warm") == g.turn else ""
 
     def show(self, g, known):
-        return dict(holds="" if g.held is None else ELEMENTS[g.held], n=RIME)
+        me = g.player.x, g.player.y
+        return dict(holds="" if g.held is None else ELEMENTS[g.held], n=RIME,
+                    under=[[a.x, a.y] for a in g.actors if a.hp > 0 and max(map(abs, g.off(me, (a.x, a.y)))) == 1 and g.hostile(g.player, a) and self.takes_to(g, (a.x, a.y))])
 
 
 class Restless(Afar):
@@ -252,7 +257,7 @@ class Restless(Afar):
                 return None
             it, e = f"the {g.lying(c)} of {ELEMENTS[g.loads[c]]}", g.loads[c]
             if met is None:
-                return dict(say=f"Pull {it} a square nearer" + "".join(t.rests(g, to, e, c) for t in TOYS), hot=0, go=lambda: self._comes(g, None, c, to))
+                return None if lying(g, c) else dict(say=f"Pull {it} a square nearer" + "".join(t.rests(g, to, e, c) for t in TOYS), hot=0, go=lambda: self._comes(g, None, c, to))
             w = dict(g.goes(to, e, c), element=e)
             return dict(say=f"Pull {it} into {short(met)}: {g.tale(w)}", hot=w["gain"], go=lambda: (g._burst(c, to), g.pass_turn()))
         if met is not None or not g.hostile(g.player, a) or a.is_boss or getattr(a, "kind", "") == "warden" or getattr(a, "dug", 0) or getattr(a, "braced", False) or to in g._town_tiles:

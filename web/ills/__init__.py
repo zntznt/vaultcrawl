@@ -44,7 +44,7 @@ class Ill:
     def made(self, g, what):
         """You have made this: something of web/toys/brews.py, a machine, a sigil."""
 
-    def struck(self, g, at):
+    def lays(self, g, at):
         """You are striking whoever stands on this square: the time to lay something under it (`g._sow`)."""
 
     def entered(self, g, c):
