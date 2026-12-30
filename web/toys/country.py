@@ -565,6 +565,7 @@ class Country(Toy):
         keep = {on(c, (i, j)) for c in (*doors, *g.steps, *g.steps.values()) for i in (-1, 0, 1) for j in (-1, 0, 1)}
         if g.gift:
             keep |= {on(g.gift, (i, j)) for i in range(-3, 4) for j in range(-3, 4)}
+        keep |= {c for n in g.lands.get(g.land, {}).get("court", ()) for c in g._room(n)} if g._on_surface() else set()      # that room is another world's as well
         free = ground - keep - g._busy() - {(g.player.x, g.player.y)}
         roads = free - inside
         level.toys[self.name].update(

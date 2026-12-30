@@ -55,7 +55,7 @@ class Heavy(Toy):
         s = self.at(g)
         s["doors"] = {}
         far = g._reach((g.player.x, g.player.y))
-        order = sorted((n for n in rooms if n in g.holders and not g.holders[n].is_boss), key=lambda n: (min((far.get(c, 9999) for c in rooms[n]), default=9999), n))
+        order = sorted((n for n in rooms if n in g.holders and not g.holders[n].is_boss and n not in g.lands.get(g.land, {}).get("court", ())), key=lambda n: (min((far.get(c, 9999) for c in rooms[n]), default=9999), n))
         want = min(len(order) // 4 + (len(order) > 2), len(order) - 4 if len(order) > 6 else 1 if len(order) > 2 else 0)
         used = []
         for n in sorted(order[len(order) // 3:], key=lambda n: zlib.crc32(f"{g.seed}:heavy:{n}".encode())):

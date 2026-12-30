@@ -294,6 +294,8 @@ class Session:
             regions=lands, land=next(i for i, r in enumerate(lands) if r["id"] == g.land),
             figures={s: plan(s) for s in (*SMALL, *WIDE)}, places=places, weed=g.system("flora").weed or "",
             rigs=RIGS, wrong=[[i, b] for i, p in enumerate(places) if (b := g.lands.get(g.land, {}).get("wrong", {}).get(p["id"])) and surface],
+            courts=[[i, *g.level.courts[p["id"]]] for i, p in enumerate(places) if surface and p["id"] in getattr(g.level, "courts", ())],      # rooms that lie in two worlds, and the tiles of the other one
+            halves=[[b, self.flat(sorted(c for c, k in g.level.halves.items() if k == b))] for b in sorted({*g.level.halves.values()})] if surface and getattr(g.level, "halves", None) else [],
             clear=self.flat([*(disc(g.gift, 3) if g.gift else ()), *self.ways(), *g.rigs, *g._gates, *(c for held in getattr(g.level, "toys", {}).values() for c in held if isinstance(c, tuple)), *getattr(g.level, "spots", {}).values(), *g.system("machines").fabricators,
                              *g.system("machines").terminals, *g.system("sacrifice").shrines]),
             chests=self.stood.setdefault(self.realm_id(), self.flat(
@@ -410,7 +412,7 @@ class Session:
             props=[[*c, sorted(g.system("reactions").props.get(c, set()) | ({"wet"} if c in pools else set()))]
                    for c in sorted((g.system("reactions").props.keys() | pools) & known)],
             rigs=[[*c, kind, cool] for c, (kind, cool) in g.rigs.items() if c in known], push=self.push(), run=self.run(), behind=[] if BODY.deaf(g) else [[*at, max(1, n), g._title(a.source)] for a, n, at, _ in g.behind],
-            place=[g.country(), PLACES.get(g.country(), ("",))[0]],
+            place=[k := g.country((p.x, p.y)), PLACES.get(k, ("",))[0]],
             weather="still air" if g.indoors else g.system("weather").weather, waypoint=wp,
             hush=self.flat({*g._town_tiles, *g._weather_suppressed}), rests=self.flat(g.rests() & known) if g._on_surface() else [],
             ways=list(g.system("effects").collected), worn=g.system("effects").worn,
