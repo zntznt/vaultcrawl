@@ -13,7 +13,7 @@ MORE.sprites.push(make => { for (const [k, rows] of Object.entries(HOLD)) make("
 // ---- on somebody: wings behind the back, or shut in front of it; a blade at the side it faces
 const hold = (how, x, y, z) => { if (how !== "fold") spr("pc" + how, x, y + 6, { m: 9, z: z + 6 }); };
 const dress = (list, x, y, face, tall, shut, me = "") => { for (const [k, e, how] of list) { const loose = how === "fold" && !calm ? Math.sin(time * 3 + x) * 1.2 : 0;
-  if (k === "wings") { spr(id(k, e, (shut ? "shut" : "on") + me), x, y + (shut ? 3 : me ? -7 : -2), { m: me && !shut ? 0 : 9, z: tall * (me ? shut ? 0 : .34 : shut ? .12 : .28) + loose }); hold(how, x, y + 4, tall * .5); }
+  if (k === "wings") { spr(id(k, e, (shut ? "shut" : "on") + me), x, y + (shut ? 3 : me ? -7 : -2), { m: me && !shut ? 0 : 9, z: tall * (me ? shut ? 0 : .12 : shut ? .12 : .28) + loose }); hold(how, x, y + 4, tall * .5); }
   else { spr(id(k, e, "on"), x + face * 15, y + 3, { m: 9, flip: face, z: tall * .26 + loose }); hold(how, x + face * 11, y + 4, tall * .32); } } };
 MORE.toys.pieces = (d, light) => {
   for (const [cx, cy, k, e, torn] of d.lie) { const [x, y] = px2([cx, cy]); spr(id(k, e, "lies"), x, y + 13, { m: 9, z: 1, c: torn ? [.62, .58, .6] : [1, 1, 1] }); light(x, y + 4, 12, torn ? 34 : 60, EL[e], torn ? .15 : .4); }
