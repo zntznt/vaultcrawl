@@ -372,8 +372,8 @@ def test_junk_does_nothing(pair):
 @pytest.mark.parametrize("name", ["world", "world_v2"])
 def test_whole_runs_that_take_every_offer_keep_every_promise(play, name):  # noqa: F811
     """Take what this offers whenever it offers it: the turn passes, you are not hurt in it, there is a way out, and the same moves end the same."""
-    def run():
-        s, out, rng = play(name), [], random.Random(3)
+    def run(seed):
+        s, out, rng = play(name), [], random.Random(seed)
         for _ in range(260):
             g = s.game
             if not g.alive or g.won:
@@ -394,8 +394,8 @@ def test_whole_runs_that_take_every_offer_keep_every_promise(play, name):  # noq
                 s.act("wait")
             assert g.fair() or g.knotted()
         return out, s.game.turn, s.game.player.hp, s.game.relit
-    first = run()
-    assert first == run() and first[0]
+    runs = {seed: run(seed) for seed in (3, 4, 5)}      # one walk may meet nobody who has anything to offer
+    assert runs[3] == run(3) and any(out for out, *_ in runs.values()), runs
 
 
 def test_it_keeps_to_its_own_notes(play):  # noqa: F811
