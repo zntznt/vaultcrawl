@@ -243,8 +243,10 @@ class Flicker(Ill):
         """What vanishing now is good for: the harm that goes through you, and who loses you. None for nothing."""
         ahead = g.ahead()
         n = due(ahead, me(g))
-        who = sorted((a for a in g.actors if a.allegiance == "monster" and getattr(a, "awake", False) and g.hostile(g.player, a) and g.sense.minds(g, a) and g.knows(a)), key=lambda a: (far(g, me(g), (a.x, a.y)), a.x, a.y))
-        return dict(n=int(n) if g.born(n) else 0, who=who, way=clear(g, ahead)) if g.sparks > 0 and (n and g.born(n) or who) else None
+        up = sorted((a for a in g.actors if a.allegiance == "monster" and getattr(a, "awake", False) and g.hostile(g.player, a)), key=lambda a: (far(g, me(g), (a.x, a.y)), a.x, a.y))
+        who = [a for a in up if g.sense.minds(g, a) and g.knows(a)]
+        ear = next((a for a in up if getattr(a, "burden", "") == "deaf" and getattr(a, "ear", None)), None)      # it turns to what it hears, and is not one to look for you
+        return dict(n=int(n) if g.born(n) else 0, who=who, ear=ear, way=clear(g, ahead)) if g.sparks > 0 and (n and g.born(n) or who or ear) else None
 
     def _says(self, g):
         """(what vanishing now does, is it worth doing), or None."""
@@ -253,6 +255,8 @@ class Flicker(Ill):
         said = [f"the {w['n']} under you goes through you"] if w["n"] else []
         if who := w["who"]:
             said.append(short(who[0]) + (" loses you" if len(who) < 2 else f" and {len(who) - 1} more lose you"))
+        if w["ear"]:
+            said.append(f"{short(w['ear'])} does not hear your next step")
         return ", and ".join(said) + ("" if w["way"] else ". It leaves you no way out"), bool(w["n"] and w["way"])
 
     def offers(self, g, fight):
@@ -261,7 +265,7 @@ class Flicker(Ill):
     def do(self, g, arg):
         g._arrive()
         if arg != ["vanish"] or self.would(g) is None:
-            return g.log("It takes a spark to vanish." if g.sparks < 1 else "Nobody is after you, and nothing is about to go off under you.")
+            return g.log("It takes a spark to vanish." if g.sparks < 1 else "Nobody here would lose you by it, and nothing is about to go off under you.")
         g.sparks -= 1
         self.its(g)["gone"] = 2
         g.phased, g.deed = True, "torso"

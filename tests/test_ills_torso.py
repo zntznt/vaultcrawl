@@ -4,12 +4,14 @@ import re
 
 import pytest
 
+from tests.test_heavy_deaf import meet
 from tests.test_relight import arena, play  # noqa: F401
 from tests.test_toys_body import game, sums  # noqa: F401
 from tests.test_toys_senses import keeper  # noqa: F401
 from web.ills import ILLS
 from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, WATER, add
 from web.relight import BODY, SPARKS, Relit
+from web.serve import DIRS
 from web.toys import TOYS
 from web.toys.body import STAYS
 from web.toys.senses import wits
@@ -66,8 +68,6 @@ def test_whatever_a_page_sends_is_safe(play, monkeypatch, key):  # noqa: F811
     was = g.turn, g.player.hp, g.sparks
     g.sparks = 0
     for arg in ([], ["spit"], ["spit", "1"], ["spit", "x", "y"], ["spit", "-1", "0"], ["spit", "99999", "99999"], ["spit", "9" * 5000, "1"], ["spit", "\u00b2", "1"], ["spit", str(x + 1), str(y), "0"], ["stay"], ["vanish"], ["vanish", "x"], ["nothing"]):
-        if key != "flicker" and arg == ["stay"] and key != "soaked":
-            continue
         use(g, key, *arg)
     assert (g.turn, g.player.hp) == was[:2]
     TOYS[TOYS.index(BODY)].do(g, [key, 3])
@@ -392,11 +392,22 @@ def test_what_vanishing_says_comes_true(play, monkeypatch):  # noqa: F811
     assert went > 10 and lost > 10
 
 
-def test_the_listening_one_does_not_hear_what_is_not_there(play, monkeypatch):  # noqa: F811
-    """Not planned: a keeper that goes only by sound has nothing to go by."""
-    g, _, _, _ = bare(play, monkeypatch, "flicker")
+@pytest.mark.parametrize("ill", [False, True])
+def test_a_step_nobody_hears_leaves_the_listening_one_facing_where_you_were(play, monkeypatch, ill):  # noqa: F811
+    """Not planned: a keeper that nothing hurts while it is turned to you, and that turns to whatever makes a noise."""
+    g, a = meet(play)
+    monkeypatch.setattr(Relit, "_lay", lambda *_: False)
+    monkeypatch.setattr(Relit, "_walk", lambda *_: False)
     distant(g)
-    g.sparks = 1
-    use(g, "flicker", "vanish")
-    g.try_move(-1, 0) or g.try_move(0, 1)
-    assert g.sense.steps(g) == 0
+    BODY.of(g)
+    if ill:
+        have(g, "flicker")
+        g.sparks = 1
+        assert "does not hear your next step" in ILLS["flicker"].offers(g, True)[0][1]
+        use(g, "flicker", "vanish")
+    else:
+        g.wait(False)
+    was = me(g)
+    i, j = next((i, j) for i, j in DIRS.values() if g.level.walkable(was[0] + i, was[1] + j) and g.actor_at(was[0] + i, was[1] + j) is None and (was[0] + i, was[1] + j) not in g.steps and (was[0] + i, was[1] + j) not in g._gates)
+    g.try_move(i, j)
+    assert me(g) != was and a.ear[0] == (was if ill else me(g))
