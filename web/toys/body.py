@@ -194,6 +194,11 @@ class Body(Toy):
             seen = i.sees(g, seen, at)
         return seen
 
+    def rest(self, g, n) -> int:
+        for i in self.has(g):
+            n = i.rest(g, n)
+        return n
+
     def told(self, g, marks) -> list:
         """These marks as the page is told of them. Where something is left out, their order does not tell it either."""
         for i in self.has(g):

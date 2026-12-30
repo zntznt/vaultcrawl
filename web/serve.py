@@ -623,7 +623,7 @@ class Session:
             walk = [] if near_ or any(q[1] == "goto" for q in out) else sorted((o for o in more if o[1] == "goto"), key=lambda o: not o[4])[:1]      # G goes to one place: the best
             out += [o for o in more if o[1] != "goto" or o in walk]
             if p.hp < p.max_hp and g._on_surface() and (room := g.resting()) and (left := REST - g.rested[room]):
-                out.append(["Space", "wait", None, f"Rest in the light: {min(BREATH, left)} life a turn, {left} left here", p.hp * 2 < p.max_hp])
+                out.append(["Space", "wait", None, f"Rest in the light: {min(BREATH, left)} life a turn, {f'{left} left here' if BODY.rest(g, 1) else 'and none of it is used up'}", p.hp * 2 < p.max_hp])
             if near_:
                 out += [["g", "goto", list(near_[0]), near_[2], False]] * (me not in g._graves)      # on a grave this key reads it
             if self.forgeable():

@@ -63,6 +63,10 @@ class Ill:
     def entered(self, g, c):
         """You have just stepped onto this square. The turn is already spent."""
 
+    def rest(self, g, n) -> int:
+        """How much of the rest in a light this much life takes out of it."""
+        return n
+
     def offers(self, g, fight: bool) -> list:
         """What you can do now that you could not before: [argument, words, is it pressing]. The argument is a list of strings, sent back to `do`."""
         return []
