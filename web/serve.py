@@ -183,6 +183,7 @@ class Stage(Relit):
 class Session:
     plain = False                # did the page ask for the facts and no advice? See `can` and `plainly`
     loud = {}                    # what the acts on offer sound like: `state` begins it anew each time
+    aside = {}                   # and who would step out of the way of them
 
     def __init__(self, world: str, vault: str | None, brain: str, chronicle: bool):
         self.opts = (world, vault, brain, chronicle)

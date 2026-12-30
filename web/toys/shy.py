@@ -62,10 +62,12 @@ class Shy(Toy):
 
     def _off(self, g, a) -> dict | None:
         """Where it steps, and the ground as that leaves it. The marks of this turn have gone off, and nobody has moved."""
+        if not (fears := self.wary(a)):
+            return None
         at, was, own = (a.x, a.y), g.marks, {c for c, by in g.signed.items() if by is a and c in g.marks} if a.wind else set()
         due = lambda c: (g.ahead() or [{}])[0].get(c, (0, 0))[:2]
         n, has = due(at)
-        if not n or not any(has >> e & 1 for e in self.wary(a)) or a.wind and (a.commit < 2 or not own) or g.takes(a, n, wait=1) < 1:
+        if not n or not any(has >> e & 1 for e in fears) or a.wind and (a.commit < 2 or not own) or g.takes(a, n, wait=1) < 1:
             return None
         free = lambda c: g.level.walkable(*c) and g.actor_at(*c) is None and c != (g.player.x, g.player.y) and c not in g.steps and c not in g._gates and c not in g._town_tiles
         away = lambda way: -sum((s + d) ** 2 for s, d in zip(g.off((g.player.x, g.player.y), at), way))
@@ -77,7 +79,7 @@ class Shy(Toy):
                     continue
                 with g.as_if([(a, to)]):
                     if g.fair():
-                        return dict(who=a, at=at, to=to, e=next(e for e in self.wary(a) if has >> e & 1), marks=g.marks, out=sorted(own - g.marks.keys()))
+                        return dict(who=a, at=at, to=to, e=next(e for e in fears if has >> e & 1), marks=g.marks, out=sorted(own - g.marks.keys()))
         finally:
             g.marks = was
         return None
