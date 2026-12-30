@@ -15,10 +15,11 @@ MORE.sprites.push(make => { for (const [k, rows] of Object.entries(HOLD)) make("
 // ---- on somebody. Where a brow is, on each kind that has room for something there: how far forward, how high
 const BROW = { drifter: [11, 20], wisp: [0, 48], myriad: [-3, 40], golem: [11, 34], gloom: [0, 39], construct: [6, 46], revenant: [-9, 40], seraph: [12, 38] };
 // what is somebody's own and coming off is not drawn twice: two tabs of paper flap where it is folded on
-const hold = (how, x, y, z) => { if (how === "tab") for (const d of [-1, 1]) spr("pctab", x + d * 14, y + 6, { m: 9, flip: d, z: z + 10 + (calm ? 0 : Math.round(Math.sin(time * 7 + d) * 1.4)) }); else if (how !== "fold") spr("pc" + how, x, y + 6, { m: 9, z: z + 6 }); };
+const hold = (how, x, y, z) => { if (how === "tab") for (const d of [-1, 1]) spr("pctab", x + d * 16, y + 6, { m: 9, flip: d, z: z + 10 + (calm ? 0 : Math.round(Math.sin(time * 7 + d) * 1.4)) }); else if (how !== "fold") spr("pc" + how, x, y + 6, { m: 9, z: z + 6 }); };
 // behind the back or shut in front of it, at the side it faces, over the shoulders, on the brow, or under it all.
-const dress = (list, x, y, face, tall, shut, me = "", arch = "") => { for (const [k, e, how, , , , held] of list) { const loose = how === "fold" && !calm ? Math.sin(time * 3 + x) * 1.2 : 0, on = (e, s = "on") => id(k, e, s + (me && LOOK[k][2] !== LOOK[k][1] ? "me" : "")), put = (n, x, y, z, o = {}) => how === "tab" || spr(n, x, y, { m: 9, flip: face, z: z + loose, ...o });
-  if (k === "wings") { put(on(e, shut ? "shut" : "on"), x, y + (shut ? 3 : me ? -7 : -2), tall * (me ? shut ? 0 : .12 : shut ? .12 : .28), { m: me && !shut ? 0 : 9, flip: 1 }); hold(how, x, y + 4, tall * .5); }
+const dress = (list, x, y, face, tall, shut, me = "", arch = "") => { for (const [k, e, how, , , , held] of list) { const loose = how === "fold" && !calm ? Math.sin(time * 3 + x) * 1.2 : 0, on = (e, s = "on") => id(k, e, s + (me && LOOK[k][2] !== LOOK[k][1] ? "me" : "")), put = (n, x, y, z, o = {}) => spr(n, x, y, { m: 9, flip: face, z: z + loose, ...o });
+  if (how === "tab") hold(how, x, y + 4, tall * (k === "horns" ? .5 : k === "feet" ? 0 : .22));
+  else if (k === "wings") { put(on(e, shut ? "shut" : "on"), x, y + (shut ? 3 : me ? -7 : -2), tall * (me ? shut ? 0 : .12 : shut ? .12 : .28), { m: me && !shut ? 0 : 9, flip: 1 }); hold(how, x, y + 4, tall * .5); }
   else if (k === "tail") { put(on(e), x - face * (me ? 11 : 10), y - (me ? 7 : 2), me ? 3 : 8, { m: me ? 0 : 9 }); hold(how, x - face * 10, y + 4, tall * .2); }
   else if (k === "horns") { const [f, z] = me ? [0, tall * .78 + 8] : BROW[arch] || [0, tall * .7]; put(on(e), x + f * face, y + 4, z); hold(how, x + (f + 7) * face, y + 5, z - (me ? 2 : 3)); }
   else if (k === "feet") { put(on(e), x, y + 5, 0); hold(how, x, y + 6, 7); }
