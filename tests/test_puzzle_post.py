@@ -90,7 +90,8 @@ def test_in_the_real_world_the_flag_brings_him_and_a_right_round_opens_the_box(l
     g.player.x, g.player.y = o["cord"]
     for _ in range(80):
         life["folk"][:] = [f for f in life["folk"] if f["k"] == "post"]
-        life["drops"].clear()                      # a star may fall any night, and he would take that along
+        life["drops"].clear()                      # a star may fall or a crystal grow any night, and he would take that along
+        g.system("structures").crystals.clear()
         g.wait(False)
         if o["done"]:
             break
