@@ -14,7 +14,7 @@ from runtime.arch.interiors import CATALOGUE
 from runtime.arch.model import Center
 from runtime.dungeon import Level
 from web.patterns import all_of
-from web.patterns.street import STRIP, seam
+from web.patterns.street import STRIP, route, seam
 
 ORTH = ((1, 0), (-1, 0), (0, 1), (0, -1))
 ROAD = "░"
@@ -343,6 +343,28 @@ def whole(tiles, cells, start):
                 tiles[y][x] = part[y][x]
 
 
+def past_doors(tiles, start, doors, walls, inside):
+    """Nobody walks across a doorstep: whoever treads on it is indoors. What hangs together only by one gets a way of its own, and not through a wall if that can be."""
+    h, w = len(tiles), len(tiles[0])
+    free = lambda n: 0 <= n[0] < w and 0 <= n[1] < h and n not in doors and n not in inside
+
+    def piece(at):
+        got, q = {at}, [at]
+        for x, y in q:
+            for n in ((x + i, y + j) for i, j in ORTH):
+                if n not in got and free(n) and tiles[n[1]][n[0]] != "#":
+                    got.add(n)
+                    q.append(n)
+        return got
+    far = piece(start)
+    for c in [(x, y) for x in range(w) for y in range(h) if tiles[y][x] != "#" and free((x, y))]:
+        if c not in far:
+            for x, y in route(lambda n: None if not free(n) else 1 if tiles[n[1]][n[0]] != "#" else 40 if n in walls else 3, c, far):
+                if tiles[y][x] == "#":
+                    tiles[y][x] = "."
+            far |= piece(c)
+
+
 def settle(g: Ground, start, nodes, spots, seed="") -> tuple:
     """Put the ground on a grid, dress the rooms, and make sure all of it is one piece."""
     free = (g.open - g.wall).union(*(c for c, _ in g.apart))
@@ -373,6 +395,7 @@ def settle(g: Ground, start, nodes, spots, seed="") -> tuple:
     whole(tiles, {(x, y) for x in range(w) for y in range(h)}.difference(*(c for c, _ in apart)), to(start))
     for cells, mat in apart:
         whole(tiles, cells, mat)
+    past_doors(tiles, to(start), {to(c) for c in g.fronts.values()}, {to(c) for c in g.wall}, set().union(*(c for c, _ in apart)))
     level = Level(w=w, h=h, tiles=tiles, rooms=[], player_start=to(start), stairs=(0, 0))
     built = {to(c) for c in g.wall}.union(*(c.footprint for c in rooms))
     level.steps, level.fronts, level.below = steps, {n: to(c) for n, c in g.fronts.items()}, h if g.below is None else g.below - y0

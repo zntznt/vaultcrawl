@@ -92,7 +92,8 @@ def test_any_vault_makes_worlds_you_can_walk(name, tmp_path, monkeypatch):
         g.player.x, g.player.y = door
     visit()
     assert seen == g.lands.keys() | {"hall"}
-    assert sorted(homes) == sorted(g.m["graph"]["nodes"])
+    twice = [n for r in g.lands.values() for n in r.get("court", ())]         # a room two worlds share is in both
+    assert sorted(homes) == sorted([*g.m["graph"]["nodes"], *{*twice}])
     assert g.last_region in g.lands and not g.lands[g.last_region]["still"]
 
 

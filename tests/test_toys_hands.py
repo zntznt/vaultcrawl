@@ -6,7 +6,7 @@ import pytest
 
 from tests.test_relight import arena, lie, play  # noqa: F401
 from web import relight, serve
-from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, WATER, Bent, Stone, add
+from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, WATER, Bent, Law, Stone, add
 from web.toys import TOYS, Toy
 
 T = next(t for t in TOYS if t.name == "hands")
@@ -213,7 +213,7 @@ def test_somebody_elses_mark_undoes_it(play):  # noqa: F811
 
 def test_a_ward_that_carries_it_off_leaves_it_stuck(play):  # noqa: F811
     g, a, me = ring(play, (FIRE, ICE, CHARGE))
-    law = Bent(*g.law[:5], (Stone(me, "Ward", 2, (), {me: (me[0], me[1] + 1)}),))
+    law = Bent(*g.law[:len(Law._fields)], (Stone(me, "Ward", 2, (), {me: (me[0], me[1] + 1)}),))
     g.law = law
     assert T._stuck(g, a) == ("ground", me)
 

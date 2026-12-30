@@ -35,6 +35,9 @@ def pair(play, monkeypatch):  # noqa: F811
             o.awake, o.hp, o.max_hp, o.open, o.guarded = True, 100, 100, 99, True
         g.actors.append(b)
         g.holders.clear()                          # nobody's room lights, and no power gets in the way
+        for lying in (g.system("structures").crystals, g.system("structures").traps, g.level.bodies):
+            lying.clear()                          # nor does what happens to lie about here
+        g.level.grass = frozenset()
         g.fx = []
         return SimpleNamespace(g=g, a=a, b=b, x=x, y=y, t=toy(), offers=lambda: {o[2][1]: o for o in toy().strike(g)})
     return start
@@ -390,8 +393,10 @@ def test_whole_runs_that_take_every_offer_keep_every_promise(play, name):  # noq
                 s.act("move", next(k for k, d in DIRS.items() if d == (x - g.player.x, y - g.player.y)))
             elif offer := next((o for o in st["can"] if o[1] == "explore" or o[1] == "move" and rng.random() < .5), None):
                 s.act(*offer[1:3])
-            else:
-                s.act("wait")
+            else:                                  # standing about on what goes off in two turns is how one shuts oneself in
+                me = g.player.x, g.player.y
+                way = None if not g.marks or g.haven(me) else next((k for k, (i, j) in DIRS.items() if g.haven(g.glide((me[0] + i, me[1] + j), (i, j)))), None)
+                s.act("move", way) if way else s.act("wait")
             assert g.fair() or g.knotted()
         return out, s.game.turn, s.game.player.hp, s.game.relit
     runs = {seed: run(seed) for seed in (3, 4, 5)}      # one walk may meet nobody who has anything to offer

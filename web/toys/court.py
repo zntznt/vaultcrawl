@@ -7,7 +7,7 @@ whoever was not in the room with you is on the wrong side of the wall.
 """
 from __future__ import annotations
 
-from web.places import PLACES, RULES
+from web.places import PLACES, RULES, spare
 from web.toys import Toy
 
 
@@ -90,13 +90,19 @@ class Court(Toy):
                     b.add(to(c))
         kept = g._kept[was][1]
         for name, fields in LYING.items():
-            for f in fields:
+            for f in fields if name != "portals" else ():      # a gate leads out of one world only, and stays in it
                 a, b = kept.get((name, f)), getattr(g.system(name), f, None)
                 if isinstance(a, (dict, set)) and isinstance(b, (dict, set)):
                     carry(a, b)
         for f in ("rigs", "bodies", "pools", "ice"):
             if hasattr(old, f) and hasattr(level, f):
                 carry(getattr(old, f), getattr(level, f))
+        rigs, full = getattr(level, "rigs", {}), {*g.steps, *g.steps.values(), *g._gates}
+        for c in sorted(here & rigs.keys()):       # a machine that would stand in a way out on this side is a step further along
+            rig, busy = rigs.pop(c), g._busy()
+            free = [t for t in here if t not in full and (t == c or t not in busy) and level.walkable(*t) and spare(t, level.walkable)]
+            if free:
+                rigs[min(free, key=lambda t: (max(abs(t[0] - c[0]), abs(t[1] - c[1])), t))] = rig
         level.grass = frozenset(level.grass - here | {to(c) for c in old.grass & there})
         fell = g.__dict__.get("fell", {})
         for c in sorted(there & fell.keys()):
