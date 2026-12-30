@@ -417,7 +417,7 @@ class Session:
             sigils=[self.sigil(s) for s in sig.slots], slots=sig.max_slots(g),
             matter=salv.inventory(g).total(), costs=dict(build=g.costs(BUILD), forge=g.costs(FORGE)), stairs=g.on_stairs(),
             log=self.news(),
-            lit=sorted(g.lit), next=g.next_dark(), left=len(self.dark()),
+            lit=sorted(g.lit - getattr(g.level, "unfound", set())), next=g.next_dark(), left=len(self.dark()),
             lamps=self.lamps(), score=g.relit,
             boons=[[k, n, BOONS[k][0], boon_line(k, n)] for k, n in g.boons.items()],
             marks=self.marks(ahead), kinds=g.law.kinds, steam=[[*c, n] for c, n in g.steam.items()], sparks=g.sparks, most=g.most(),
