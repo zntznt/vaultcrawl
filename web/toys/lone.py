@@ -23,7 +23,7 @@ class Lone(Toy):
 
     def place(self, g, rooms):
         have, level, know = self.at(g), g.level, g.system("knowledge")
-        level.leaves, level.nook = set(), set()
+        level.leaves, level.nook, level.unfound = set(), set(), set()      # shut leaves; every tile of such a room; those that the page may not tell of
         for note in sorted(g.lands.get(g.land, {}).get("lone", ())) if g._on_surface() else ():
             room = set(g._room(note))
             leaf = next((c for x, y in sorted(room) for i, j in ORTH for c in [(x + i, y + j)] if c not in room and level.tiles[c[1]][c[0]] != "#"), None)
@@ -33,6 +33,7 @@ class Lone(Toy):
             have.setdefault("those", {})[note] = dict(leaf=leaf, at=(sorted(xs)[len(xs) // 2], sorted(ys)[len(ys) // 2]), torn=False)
             have[leaf] = note
             level.leaves.add(leaf)
+            level.unfound.add(note)
             level.nook |= room | {leaf}
             g._town_tiles.add(leaf)
             i, j = next((leaf[0] - x, leaf[1] - y) for x, y in room if abs(leaf[0] - x) + abs(leaf[1] - y) == 1)
@@ -49,7 +50,8 @@ class Lone(Toy):
         if not o["torn"]:
             o["torn"] = True
             g.level.leaves.discard(o["leaf"])
-            g.fx.append(dict(t="tear", at=[*o["leaf"]]))
+            g.level.unfound.discard(note)
+            g.fx.append(dict(t="tear", at=[*o["leaf"]], note=note))
             g._look()
 
     def entered(self, g, c):

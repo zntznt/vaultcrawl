@@ -90,7 +90,7 @@ def test_nothing_gives_it_away_but_the_leaf(found):
     assert all(s.note not in l for l in s.realm()["links"]) and s.note not in {n for e in FOLDS.at(g).values() if e for n in e}
     on = s.onward()
     assert on is None or on[0] not in room
-    assert not room & s.visible() and s.leaf in s.visible()
+    assert not room & s.visible() and s.leaf in s.visible() and s.note not in s.state()["lit"]
     shown = s.state()["toys"]["lone"][0]
     assert shown["at"] == [*s.leaf] and not shown["torn"]
     assert all(f["t"] != "tear" for f in g.fx)
@@ -102,7 +102,7 @@ def test_you_walk_at_it_and_take_what_is_there_once(found):
     for _ in range(2):
         g.try_move(-i, -j)
     assert (g.player.x, g.player.y) == s.leaf and LONE.those(g)[s.note]["torn"]
-    assert set(g._room(s.note)) & s.visible()
+    assert set(g._room(s.note)) & s.visible() and s.note in s.state()["lit"]
     g.try_move(-i, -j)
     was = sum(g.boons.values())
     offer = next(o for o in LONE.can(g))
@@ -128,21 +128,68 @@ def test_a_blast_and_a_thrown_crystal_go_through(found):
     assert torn() and s.front not in g.loads
 
 
-def test_a_keeper_cannot_follow_you_in_and_loses_you_behind_the_wall(play):  # noqa: F811
+@pytest.fixture
+def held(play):  # noqa: F811
+    """A keeper of this world before the leaf, alone with you; the leaf is torn and you stand in it."""
     s = play("world", hall=True)
     g = s.game
     g._go(LAND + next(i for i in sorted(g.lands) if g.lands[i]["lone"]))
-    note, o = next(iter(LONE.those(g).items()))
-    a = next(a for _, a in sorted(g.holders.items()))
-    room = set(g._room(note))
-    x, y = o["leaf"]
-    i, j = next((x - u, y - v) for u, v in room if abs(x - u) + abs(y - v) == 1)
-    g.actors[:] = [a]
-    g.player.x, g.player.y = x - 2 * i, y - 2 * j
-    a.x, a.y = x + 2 * i, y + 2 * j
-    LONE.tear(g, note)
+    s.note, o = next(iter(LONE.those(g).items()))
+    s.room, s.leaf, s.mid = set(g._room(s.note)), o["leaf"], o["at"]
+    s.out = next((s.leaf[0] - x, s.leaf[1] - y) for x, y in s.room if abs(s.leaf[0] - x) + abs(s.leaf[1] - y) == 1)
+    s.keeper = sorted(g.holders.items())[0][1]
+    g.actors[:] = [s.keeper]
+    LONE.tear(g, s.note)
+    g.player.x, g.player.y = g.at = s.leaf
+    s.keeper.x, s.keeper.y = s.leaf[0] + 3 * s.out[0], s.leaf[1] + 3 * s.out[1]
+    g._arrive()
+    g._look()
+    return s
+
+
+@pytest.mark.parametrize("kind", ["warden", "chorus"])
+def test_it_stays_outside_and_one_that_goes_by_its_ears_loses_you(held, kind):
+    s, g, a = held, held.game, held.keeper
+    a.kind = kind                                  # by its eyes: it comes to the mouth, looks in, and may well find you
     g._rouse(a)
+    i, j = s.out
+    g.try_move(-i, -j)
+    g.try_move(j, i)                               # one step in, one step aside
+    assert (g.player.x, g.player.y) in s.room
     for _ in range(12):
         g.player.hp = g.player.max_hp
         g.wait()
-        assert (a.x, a.y) not in room | {o["leaf"]}
+        assert (a.x, a.y) not in s.room | {s.leaf}
+    assert kind == "warden" or not g.sense.knows(g, a)
+
+
+def test_big_figures_find_no_room_in_there(held):
+    """Marks that would leave you no way out are not laid at all."""
+    from web.figures import SMALL
+    s, g, a = held, held.game, held.keeper
+    i, j = s.out
+    a.awake, a.beat = True, 0
+
+    def laid(me, foe):
+        g.player.x, g.player.y = me
+        a.x, a.y = foe
+        g.marks = {}
+        g._look()
+        return {k for k in SMALL if (m := g._inked(a, (k, FIRE), 2)) and g.fair(m)}
+    spots = [((s.leaf[0] + (n + 3) * i, s.leaf[1] + (n + 3) * j), (s.leaf[0] + n * i, s.leaf[1] + n * j)) for n in range(1, 4)]
+    assert len(laid(s.mid, (s.leaf[0] + i, s.leaf[1] + j))) < min(len(laid(*c)) for c in spots if all(g.level.walkable(*q) for q in c))
+
+
+def test_tearing_it_is_heard(held):
+    s, g = held, held.game
+    LONE.those(g)[s.note]["torn"] = False
+    LONE.tear(g, s.note)
+    g.sense.at(g).update(n=0, fx=g.fx)
+    assert (s.leaf, 5, None) in g.sense.noises(g)
+
+
+def test_same_notes_same_ground():
+    a, b = (plan(vault(60, 5)) for _ in range(2))
+    assert a == b
+    for v, w in zip(a["regions"], b["regions"]):
+        assert lay(v, a["graph"]["nodes"], 5)[0].tiles == lay(w, b["graph"]["nodes"], 5)[0].tiles

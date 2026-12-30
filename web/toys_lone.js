@@ -2,7 +2,7 @@
 // The discovery: a note that hardly hangs on anything is found from the one place that comes nearest to it. The ground is laid in web/patterns/lone.py, the rule is in web/toys/lone.py
 // One sheet of the wall is only paper, pasted over a gap and lit from behind: the shadow on it is that of the thing in there. Torn, its two halves hang at the sides.
 {
-const P = R("#5a3a22", "#a8763c", "#e0a850", "#ffd98a", "#fff4cc"), V = R("#4a3a30", "#8a7454", "#c4ab7c", "#e6d5a8", "#fbf2d6"), SHADE = R("#1c1012", "#33201a", "#4c3020"), DK = rgb("#15101c"), WARM = [1.25, .84, .42];
+const P = R("#5a3a22", "#a8763c", "#e0a850", "#ffd98a", "#fff4cc"), V = R("#4a3a30", "#8a7454", "#c4ab7c", "#e6d5a8", "#fbf2d6"), DK = rgb("#15101c"), WARM = [1.25, .84, .42];
 const W = 32, H = 40, SIDE = 12, HS = 62;                                  // seen from the front it fills the gap; in a wall that runs away from us one sees its edge, as deep as the tile
 const edge = (i, s, a = 2) => Math.round((hash(i >> 1, s, 61) - .3) * a + Math.sin(i * .5 + s) * .8);     // nobody cut this straight
 MORE.sprites.push((make, tri, { S: DONE }) => {
@@ -14,10 +14,10 @@ MORE.sprites.push((make, tri, { S: DONE }) => {
       if (y > 4 && y < H - 4 && y % 5 === 0 && x > 3 && x < W - 4 && hash(x >> 1, y, 7) > .28) { v -= .22; k -= .12; }                  // somebody's words, seen from the wrong side
       if (x === 10 || x === 21) v += .08;                                                                                          // it was folded once, to be sent
       let n = 0; for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) n += shade(x + i, y + j) ? 1 : 0; 
-      g.p(x, y, n / 5 > BAYER[(y & 3) * 4 + (x & 3)] ? ramp(SHADE, .5 - y / H * .4, x, y) : ramp(P, v, x, y), n > 3 ? .04 : k); }
+      const c = ramp(P, v, x, y), q1 = 1 - n * (.13 + y / H * .03); g.p(x, y, n ? [c[0] * q1, c[1] * q1 * (1 - n * .04), c[2] * q1] : c, k * (1 - n * .15)); }
     for (const [x, y, s] of [[0, 2, 1], [W - 8, 2, -1], [0, H - 7, -1], [W - 8, H - 7, 1]]) for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) g.p(x + i, y + j + (s > 0 ? 4 - i / 2 : i / 2), V[j ? 3 : 4], .06);      // strips that hold it
     g.outline(DK); });
-  make("lonetorn", W, H, g => { for (const s of [0, 1]) for (let y = 1; y < H; y++) { const w = 5 + edge(y, 11 + s, 5) + Math.round(3 * Math.sin(y / H * 3.1)) + (y < 9 ? 9 - y : 0); for (let i = 0; i < w; i++) { const last = i >= w - 2; g.p(s ? W - 1 - i : i, y, ramp(last ? V : P, last ? 1 : .8 - i / w * .4 + (hash(i, y, 4) - .5) * .1, i, y), last ? .25 : .4); } } g.outline(DK); });
+  make("lonetorn", W, H, g => { for (const s of [0, 1]) for (let y = 1; y < H; y++) { const w = 5 + Math.abs(edge(y, 11 + s, 7)) + Math.round(3 * Math.sin(y / H * 3.1 + s)) + (y < 9 ? 9 - y : 0); for (let i = 0; i < w; i++) { const last = i >= w - 2; g.p(s ? W - 1 - i : i, y, ramp(last ? V : P, last ? 1 : .8 - i / w * .4 + (hash(i, y, 4) - .5) * .1, i, y), last ? .25 : .4); } } g.outline(DK); });
   make("loneedge", SIDE, HS, g => { for (let y = 1; y < HS - 1; y++) { const a = 3 + edge(y, 21, 2), w = 5; for (let i = 0; i < w; i++) g.p(a + i, y, ramp(P, 1 - Math.abs(y - HS / 2) / HS * .8 - i * .07, i, y), .85); } g.outline(DK); });
   make("lonerags", SIDE, HS, g => { for (let y = 1; y < HS - 1; y++) { if (y > 15 && y < HS - 9) continue; const a = 3 + edge(y, 21, 2); for (let i = 0; i < 5; i++) g.p(a + i, y, ramp(V, .95 - i * .1, i, y), .3); } g.outline(DK); });
   // what falls through it onto the floor, wider the further it goes: down, up, to the right, to the left
@@ -33,7 +33,7 @@ MORE.toys.lone = (l, light) => { for (const o of l) { const [x, y] = px2(o.at), 
   else spr(o.torn ? "lonerags" : "loneedge", x + i * 11, y + 16, { m: 1, k: fl });
   if (o.torn && o.full) { const [X, Y] = px2(o.stand); spr("gfmat", X, Y + 18, { m: 5 }); } } };
 MORE.each.push(() => { for (const o of all()) if (!o.torn) { const [x, y] = px2(o.at), [i, j] = [[0, 1], [1, 0], [-1, 0], [0, -1]][o.side]; spr("lonefall" + o.side, x + i * 45, y + j * 45 + (i ? 32 : 29), { m: 5 }); } });      // over whatever is laid on the floor there
-MORE.acts.tear = f => { const [x, y] = px2(f.at); shake = Math.max(shake, 2); flashes.push({ x, y, c: WARM, t: 0 }); for (let i = 0; i < (calm ? 8 : 34); i++) bit({ x: x + (Math.random() - .5) * 26, y: y + 6, h: 6 + Math.random() * 38, vx: (Math.random() - .5) * 90, vy: (Math.random() - .5) * 50, vh: 10 + Math.random() * 40, g: 70, life: .7 + Math.random() * .8, c: i % 3 ? [1, .92, .70] : [1.2, .80, .4], k: 1.2 }); };
+MORE.acts.tear = f => { const [x, y] = px2(f.at); const n = S.places.findIndex(p => p.id === f.note) + 1; if (n) { home.add(f.note); dusky = true; for (let k = 0; k < heldNow.length; k++) if (M.room[k] === n) heldAt[k] = time + Math.hypot((k % M.W + .5) * T - x, ((k / M.W | 0) + .5) * T - y) / 260 + .001; } shake = Math.max(shake, 2); flashes.push({ x, y, c: WARM, t: 0 }); for (let i = 0; i < (calm ? 8 : 34); i++) bit({ x: x + (Math.random() - .5) * 26, y: y + 6, h: 6 + Math.random() * 38, vx: (Math.random() - .5) * 90, vy: (Math.random() - .5) * 50, vh: 10 + Math.random() * 40, g: 70, life: .7 + Math.random() * .8, c: i % 3 ? [1, .92, .70] : [1.2, .80, .4], k: 1.2 }); };
 MORE.tips.unshift((cx, cy) => { const o = all().find(o => o.at[0] === cx && o.at[1] === cy); if (!o) return null;
   return o.torn ? ["Torn paper", `Behind it is ${o.title}. Hardly anything links to it, so nobody had been here.`] : ["Paper, with a light behind it", "This piece of the wall is only a sheet. Walk at it and you are through. Tearing it is heard five steps off."]; });
 MORE.help.push(() => ["", "Light in a wall", "A note that hardly links to anything has no door and no road. It lies behind the wall of the one room that comes nearest to it, and where the wall is only paper its light comes through. Walk at it, or send something through. No keeper has it: it is lit, no creature walks in, and its power is there to take."]);
