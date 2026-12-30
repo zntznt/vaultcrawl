@@ -20,7 +20,7 @@ MORE.ills.unstitched = { hue: "#e2557f", hand: "Send your arm where?", gone: (o,
 
 // what you hold is frozen to your fingers, and its sign shows under whoever a blow of yours would lay it
 MORE.ills.frostbound = { hue: "#7cc4ea", air: (x, y) => bit({ x: x - 8, y: y + 2, h: 12, vh: -4, g: 14, life: .8, c: RIME, k: 1.3 }), now: o => o.holds ? ` You hold ${o.holds}.` : " You hold nothing.",
-  draw(o) { if (!st.alive || !o.holds) return; const c = EL[o.holds]; for (const t of o.under) { const [x, y] = px2(t); for (const s of [-1, 1]) spr("sign" + o.holds, x + s * 11, y + 14, { m: 6, z: 1, c, k: .7 + (calm ? 0 : Math.sin(time * 5) * .25) }); } } };
+  draw(o) { if (!st.alive || !o.holds) return; const c = EL[o.holds]; for (const t of o.under) { const [x, y] = px2(t); for (const s of [-1, 1]) spr("sign" + o.holds, x + s * 12, y + 27, { m: 6, z: 11, c, k: .7 + (calm ? 0 : Math.sin(time * 5) * .25) }); } } };
 
 MORE.ills.restless = { hue: "#f2c14e", hand: "Reach for what?", no: () => "Nothing exactly two squares off to take, work or pull.", now: o => ` ${o.made} of ${o.of} made.`,
   air: (x, y) => { for (const s of [-1, 1]) bit({ x: x + s * 9, y: y + 2, h: 12, vx: s * 26, vh: 12, g: 60, life: .25, c: [1.4, 1.1, .45], k: 1.6 }); } };
