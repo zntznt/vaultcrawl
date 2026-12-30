@@ -44,6 +44,9 @@ class Ill:
     def felt(self, g, n, what):
         """That wound has come, and this is what was left of it."""
 
+    def turns(self, g):
+        """The end of every turn, however bad it is and before `settled`: to count something down."""
+
     def clings(self, g, what) -> int:
         """Which of these elements (as bits) the ground can leave on you. Asked beforehand as well, so it changes nothing."""
         return what

@@ -333,6 +333,8 @@ class Body(Toy):
                 g.fx.append(dict(t="body", what="fell", at=[*page["at"]], say="Your page lies where it fell."))
         if page:
             self._works(g, page, 2 if self.near(g, page) else 0)
+        for i in self.has(g):
+            i.turns(g)
         for part, i in [*f["ill"].items()]:
             if i["turn"] == g.turn or i["bad"] > 2:
                 continue
