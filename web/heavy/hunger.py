@@ -13,7 +13,7 @@ from __future__ import annotations
 from itertools import takewhile
 
 from web.heavy import Burden
-from web.marks import ELEMENTS, LIGHT, Law, beside, pair, step
+from web.marks import ELEMENTS, LIGHT, Law, beside, on, pair, step
 
 NEAR = 3                              # how far away something may lie for it to eat it, if it sees it
 SMELL = 7                             # how many steps it goes for something, if that lies nearer than you
@@ -54,7 +54,7 @@ class Hunger(Burden):
         if not a.belly:
             return 0
         v = tuple(sum(p for e, p in a.belly if e == k) for k in range(6))
-        return step({(0, 0): (v, 1, 99)}, set(), Law(*g.law[:4]))[2][0, 0][0]
+        return step({(0, 0): (v, 1, 99)}, set(), Law(*on(g.law, (a.x, a.y))[:4]))[2][0, 0][0]
 
     @staticmethod
     def up(a) -> bool:
