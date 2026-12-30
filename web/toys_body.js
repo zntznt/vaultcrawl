@@ -38,7 +38,7 @@ let due = 0;
 MORE.toys.body = (d, light) => { if (d !== last) { last = d; figure(d); }
   const page = d.page; if (page?.at) { const w = page.who && find(page.id), [x, y] = w ? at(w) : px2(page.at); spr("bdleaf", x, y + (w ? 2 : 8), { m: 6, z: w ? 40 : 0 }); if (!w) { brackets(x, y, page.on > 1 ? [1.2, 1, .6] : [.5, .46, .4], .8); light(x, y, 12, page.on > 1 ? 110 : 40, [1, .92, .7], page.on > 1 ? .5 : .2); if (page.on > 1) tagline("x2", x, y + 6, 26, [1.2, 1.05, .7]); } }
   if (!st.alive || calm || time < due) return; due = time + .45;
-  const here = st.rests.filter(i => st.vis.includes(i)); if (here.length) { const i = here[Math.random() * here.length | 0], [x, y] = px2([i % CW, i / CW | 0]); bit({ x, y: y + 6, h: 4, vh: 16, g: -6, life: 1.4, c: [1.1, .95, .6], k: 1.2 }); }      // where there is rest left, it rises off the floor
+  const here = st.rests.filter(i => st.vis.includes(i)); for (let n = Math.min(6, here.length / 8 + 1 | 0); here.length && n--;) { const i = here[Math.random() * here.length | 0], [x, y] = px2([i % CW, i / CW | 0]); bit({ x: x + Math.random() * 16 - 8, y: y + 6, h: 2, vh: 14, g: -4, life: 2.2, c: [1.7, 1.25, .5], k: 2.2 }); }      // where there is rest left, it rises off the floor
   const ill = d.parts.filter(p => p.ill).map(p => p.ill[0]); if (ill.length) spark[ill[shed++ % ill.length]]?.(...image(...at(me))); };
 MORE.acts.body = f => { const [x, y] = at(me);
   if (f.what === "ill") { later(.5, () => announce(`${f.name}${f.bad > 1 ? `, ${["", "", "serious", "grave"][f.bad]}` : ""}`, f.say)); hoop(x, y, 8, 46, .6, rgb(HUE[mine()?.parts.find(p => p.k === f.part)?.ill?.[0]] || "#ff8a5a"), { n: 50 }); return; }
