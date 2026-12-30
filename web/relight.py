@@ -101,7 +101,7 @@ BOONS = {
     "scales": ("Balance", "whoever wounds you finds acid {n} under it", 5),
     "mech": ("Plating", "every blast does {n} less to you", 1),
     "figure": ("Stand-in", "in each fight, {n} blast lands on a painted copy of you", 1),
-    "rack": ("Redundancy", "you get back up from {n} killing blow, and the marks near you are swept away", 1),
+    "rack": ("Redundancy", "a killing blow does not end you, {n} left: you get back up, and the marks near you are swept away", 1),
     # what the ground does
     "stove": ("Warm meal", "felling a foe mends you {n}, and fire reaches {k} further", 2),
     "hourglass": ("Sand", "a foe that has struck stays open {n} turn longer, and ice holds a mix as long again", 1),
