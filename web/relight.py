@@ -228,6 +228,9 @@ class Relit(Game):
                 go(g)
                 self.player.hp = max(hp, self.player.hp)
             chem.on_player_act = settle
+        rot = self.system("decay")
+        if rot is not None:                        # nor does a body you stand on gnaw at you: nothing on the page would have told you
+            rot._seep = lambda g, x, y, go=rot._seep: None if (x, y) == (g.player.x, g.player.y) else go(g, x, y)
         for own in self.systems:                   # beasts wander and things arrive on their own time, too
             own.on_player_act = lambda g, go=own.on_player_act: self._mind_the_way(go, g)
         self._dim()
@@ -2289,7 +2292,7 @@ class Relit(Game):
     def haven(self, at) -> bool:
         """Would ending this turn here leave you untouched, with a way through whatever comes after?"""
         full, ahead = {(a.x, a.y) for a in self.actors}, self.ahead()
-        return self.level.walkable(*at) and at not in full and not (ahead and ahead[0].get(at, (0,))[0]) and survivable(
+        return self.level.walkable(*at) and at not in full and at not in self.system("structures").traps and not (ahead and ahead[0].get(at, (0,))[0]) and survivable(
             at, ahead[1:], lambda c: self.level.walkable(*c) and c not in full)
 
     def foresee(self, name, way=None) -> dict | None:

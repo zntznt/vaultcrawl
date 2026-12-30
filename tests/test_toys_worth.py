@@ -106,3 +106,20 @@ def test_thrown_out_you_lose_a_part_and_never_your_last_life(game):  # noqa: F81
     g.standins, was = 1, g.player.hp
     BODY.lame(g, a)
     assert g.player.hp == was and not g.standins
+
+
+def test_nothing_takes_life_from_you_that_the_page_has_not_shown(game):  # noqa: F811
+    """A body underfoot does not gnaw, and a step the page calls safe does not end on spikes."""
+    s, g = game
+    g.actors[:], g.marks = [], {}
+    me = g.player.x, g.player.y
+    g.system("decay").corpses[me] = 9
+    was = g.player.hp
+    g.wait(False)
+    g.wait(False)
+    assert g.player.hp == was
+    add(g.marks, me, 0, 3, 1)
+    g._look()
+    x, y = s.state()["safe"][0]
+    g.system("structures").traps[x, y] = "spike"
+    assert [x, y] not in s.state()["safe"]
