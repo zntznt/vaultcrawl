@@ -14,7 +14,7 @@ import bisect
 import hashlib
 
 from .analyze import Analysis
-from .ingest import Vault
+from .ingest import Vault, parts_of
 
 MAX_DEPTH = 26  # classic 26-floor descent
 
@@ -280,6 +280,7 @@ def build_graph_block(vault: Vault, an: Analysis) -> dict:
             "activity": activity.get(nid, 0.0),
             "tags": note.tags[:8],
             "neighbors": sorted(nbrs[nid]),
+            **parts_of(note.body),                                   # how it is divided: four counts, never a word
         }
     # Interlock-weighted undirected edge list: how deeply two centers should interpenetrate.
     # weight = 1 + (shared tags) + (mutual link ? 1 : 0).

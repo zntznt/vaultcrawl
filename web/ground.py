@@ -35,6 +35,7 @@ class Ground:
         self.courts, self.halves = {}, {}          # rooms that lie in two worlds: where the corner of each is, and {tile: the other country} for their other halves
         self.kept = {}                             # what a pattern wants to find again on the level, by name: a set or list of tiles, or a list of those
         self.hall = None                           # a maze: where there is room for its gallery (web/patterns/street.py)
+        self.parts = {}                            # {note: (how many bays its room has, is there a room behind them)}: web/patterns/within.py
         self.loop = None                           # how far you walk before you are back, if the world has no edge
 
     def house(self, note, at) -> tuple:
@@ -93,8 +94,9 @@ class Ground:
         for n in self.fronts:
             w, h = size(n)
             w, h, shape = w + 4, h + 2, self.rng.choice(("box", "box", "ell", "ring", "long"))
+            shape = "box" if n in self.parts else shape          # it is divided as its note is, and not by a die
             if x > left and x + w > right:
-                x, y, deep = left, y + deep + 7, 0
+                x, y, deep = left, y + deep + 7 + 5 * bool(self.parts), 0
             self.inside(n, (x, y), (w, h), shape)
             x, deep = x + w + 9, max(deep, h + 9 * (shape == "long"))
 
@@ -236,10 +238,10 @@ def maze(g: Ground, notes, size, ways):
     spots = [order.pop(g.rng.randrange(len(order) // 2, len(order))) for _ in range(ways)]
     g.rng.shuffle(order)
     k, last = seam(grid, link)                     # between two rows, or two columns, there is room left for the gallery
-    box, room_at = {}, {}
+    box, room_at, more = {}, {}, 4 * bool(g.parts)  # bays need somewhere to go
     for c, n in [(grid[0], None), (end, heart), *zip(spots, [None] * ways), *zip(order, neighbours(some, order, g.near))]:
         w, h = size(n) if n is not None else (5, 5)
-        x, y = c[0] * 14 + g.rng.randint(-1, 1) + STRIP * (not k and c[0] > last), c[1] * 11 + g.rng.randint(-1, 1) + STRIP * (k and c[1] > last)
+        x, y = c[0] * (14 + more) + g.rng.randint(-1, 1) + STRIP * (not k and c[0] > last), c[1] * (11 + more) + g.rng.randint(-1, 1) + STRIP * (k and c[1] > last)
         room = {(i, j) for i in range(x - w // 2, x - w // 2 + w) for j in range(y - h // 2, y - h // 2 + h)}
         box[c], room_at[c] = (x, y), room
         g.open |= room
@@ -312,6 +314,8 @@ def lay(world: dict, nodes: dict, seed) -> tuple:
     rng = random.Random(f"{seed}:lay:{world['id']}")
     g, notes, heart = Ground(rng), [n for n in world["notes"] if n != world["sourceNoteId"] and n not in world.get("court", ())], world["sourceNoteId"]
     g.near = {n: sorted({*nodes[n].get("neighbors", ())} & {*world["notes"]} - {n}) for n in world["notes"]}
+    for p in all_of():
+        p.asks(g, world, nodes)
     by = sorted(n.get("pagerank", 0) for n in nodes.values())
     rank = lambda n: by.index(nodes[n].get("pagerank", 0)) / len(by)
     size = lambda n: (7 + round(3 * rank(n)) + rng.randint(0, 1), 6 + round(2 * rank(n)))

@@ -77,7 +77,11 @@
               "role": { "enum": ["hub", "bridge", "orphan", "leaf", "cluster"] },
               "activity": { "type": "number" },
               "tags": { "type": "array", "items": { "type": "string" } },
-              "neighbors": { "type": "array", "items": { "type": "string" } }
+              "neighbors": { "type": "array", "items": { "type": "string" } },
+              "headings": { "type": "integer", "description": "Headings of the note, its title aside. Absent in worlds baked before 2026-12-30, as are the next three." },
+              "nested": { "type": "integer", "description": "Headings that stand under those." },
+              "blocks": { "type": "integer", "description": "Blocks of text with an empty line between them." },
+              "length": { "type": "integer", "description": "Characters, without the spaces." }
             }
           }
         },

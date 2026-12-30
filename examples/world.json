@@ -66,7 +66,11 @@
         "neighbors": [
           "journaling",
           "stoicism"
-        ]
+        ],
+        "headings": 1,
+        "nested": 0,
+        "blocks": 4,
+        "length": 232
       },
       "ecs": {
         "title": "ECS",
@@ -88,7 +92,11 @@
         "neighbors": [
           "roguelike project",
           "rust"
-        ]
+        ],
+        "headings": 1,
+        "nested": 0,
+        "blocks": 3,
+        "length": 227
       },
       "grocery list": {
         "title": "Grocery List",
@@ -101,7 +109,11 @@
         "role": "orphan",
         "activity": 0.111,
         "tags": [],
-        "neighbors": []
+        "neighbors": [],
+        "headings": 0,
+        "nested": 0,
+        "blocks": 2,
+        "length": 150
       },
       "journaling": {
         "title": "Journaling",
@@ -123,7 +135,11 @@
           "discipline",
           "second brain",
           "stoicism"
-        ]
+        ],
+        "headings": 1,
+        "nested": 0,
+        "blocks": 4,
+        "length": 234
       },
       "memento mori": {
         "title": "Memento Mori",
@@ -143,7 +159,11 @@
         ],
         "neighbors": [
           "stoicism"
-        ]
+        ],
+        "headings": 1,
+        "nested": 0,
+        "blocks": 3,
+        "length": 170
       },
       "procedural generation": {
         "title": "Procedural Generation",
@@ -164,7 +184,11 @@
         "neighbors": [
           "roguelike project",
           "rust"
-        ]
+        ],
+        "headings": 1,
+        "nested": 0,
+        "blocks": 4,
+        "length": 271
       },
       "roguelike project": {
         "title": "Roguelike Project",
@@ -188,7 +212,11 @@
           "procedural generation",
           "rust",
           "second brain"
-        ]
+        ],
+        "headings": 0,
+        "nested": 0,
+        "blocks": 3,
+        "length": 298
       },
       "rust": {
         "title": "Rust",
@@ -210,7 +238,11 @@
           "ecs",
           "procedural generation",
           "roguelike project"
-        ]
+        ],
+        "headings": 1,
+        "nested": 0,
+        "blocks": 3,
+        "length": 206
       },
       "second brain": {
         "title": "Second Brain",
@@ -232,7 +264,11 @@
         "neighbors": [
           "journaling",
           "roguelike project"
-        ]
+        ],
+        "headings": 1,
+        "nested": 0,
+        "blocks": 3,
+        "length": 321
       },
       "stoicism": {
         "title": "Stoicism",
@@ -254,7 +290,11 @@
           "discipline",
           "journaling",
           "memento mori"
-        ]
+        ],
+        "headings": 0,
+        "nested": 0,
+        "blocks": 2,
+        "length": 219
       }
     },
     "edges": [

@@ -14,6 +14,9 @@ from __future__ import annotations
 class Pattern:
     name = ""
 
+    def asks(self, g, world: dict, nodes: dict):
+        """Before anything is laid: what the ground should leave room for."""
+
     def lay(self, g, world: dict, nodes: dict, rng):
         """Change the ground."""
 
