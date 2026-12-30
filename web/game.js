@@ -139,8 +139,8 @@ function rooted(first) { const now = new Map(), burning = new Set(st.props.filte
 
 // ================================================================ words on the screen
 const logEl = $("log"), placeEl = $("place"), tip = $("tip"); let placeT = 0, room = -1, region = "";
-function say(t, soft) { const p = document.createElement("p"); p.textContent = t; if (soft) p.className = "soft"; logEl.append(p); while (logEl.children.length > 5) logEl.firstChild.remove(); [...logEl.children].forEach((c, i, a) => c.style.opacity = 1 - (a.length - 1 - i) * .17); setTimeout(() => p.style.opacity = 0, 11000); }
-function announce(a, c) { placeEl.innerHTML = ""; const b = document.createElement("b"), i = document.createElement("i"); b.textContent = a; i.textContent = c; placeEl.append(b, i); placeEl.classList.add("on"); clearTimeout(placeT); placeT = setTimeout(() => placeEl.classList.remove("on"), 3400); }
+function say(t, soft) { const p = document.createElement("p"); p.textContent = t; if (soft) p.className = "soft"; logEl.append(p); while (logEl.children.length > 5) logEl.firstChild.remove(); [...logEl.children].forEach((c, i, a) => c.style.opacity = 1 - (a.length - 1 - i) * .17); setTimeout(() => p.classList.add("old"), 6000); setTimeout(() => p.style.opacity = 0, 11000); }
+function announce(a, c) { placeEl.innerHTML = ""; const b = document.createElement("b"), i = document.createElement("i"); b.textContent = a; i.textContent = c.split(/(?<=[a-z]\.) /)[0]; placeEl.append(b, i); placeEl.classList.add("on"); clearTimeout(placeT); placeT = setTimeout(() => placeEl.classList.remove("on"), 3400); }
 // what lies about: a sprite, a name, what to do about it, a light
 const DOORS = { archive: "a book as tall as you, standing open", garden: "an arch cut in a hedge", foundry: "a furnace hatch", marsh: "a boat, stood on its end", catacomb: "the lid of a coffin", observatory: "a door full of stars", spire: "a sheet of ice", wastes: "a tent with nobody in it", hall: "a plain white door" };
 const leads = v => S.regions.find(r => r.id === v[0]), DOORLIGHT = { archive: [1, .74, .40], garden: [1, .66, .74], foundry: [1, .46, .16], marsh: [.62, 1, .52], catacomb: [.72, .56, 1], observatory: [.52, .66, 1], spire: [.72, .94, 1], wastes: [1, .80, .44], hall: [.86, .90, 1] };
@@ -192,7 +192,8 @@ const go2 = (o, x, y) => { if (x === o.x && y === o.y) return; Math.max(Math.abs
 // while you only walk, the desk slides away and there is nothing but the place. It comes back when something wakes,
 // when you stop and wonder, or when you reach for it
 let strides = +(getHere("strides") || 0), stirred = 0;
-function quiet() { const q = strides > 3 && !ask && !aim && time - stirred < 9 && !(mouse.on && mouse.y > innerHeight - 130 && time - mouse.at < 3); document.body.classList.toggle("quiet", q); }
+// with nobody up and nothing marked there is no desk and no candle, only the world: they come when they are wanted, or when you reach for them
+function quiet() { const on = document.body.classList, reach = mouse.on && time - mouse.at < 3 && mouse.y > innerHeight - (on.contains("quiet") ? 40 : 130) && !(on.contains("quiet") && document.querySelector("#can:hover")), q = !ask && !aim && !reach && (FINGER ? strides > 3 && time - stirred < 9 : !on.contains("more") && !st.marks.length && !st.actors.some(a => a.foe && !a.asleep)); on.toggle("quiet", q); on.toggle("hurt", st.me.hp < st.me.max); on.toggle("walking", time - stirred < 1.2); }
 function hear(s) { if (!s.fx.some(f => f.t === "door")) return take(s); busy = true; document.body.classList.add("dark");      // through a door: the eye shuts, and opens somewhere else
   setTimeout(() => { busy = false; Object.assign(me, { x: s.me.x * 2, y: s.me.y * 2, fx: s.me.x * 2, fy: s.me.y * 2, mt: 1 }); strides++; stirred = time; if (run?.do === "goto") run = null; take(s); cam.set = 0; document.body.classList.remove("dark"); }, calm ? 0 : 420); }
 function take(s) { if (st.alive && !s.alive) parting(st, s); st = s; alarm = s.fx.some(f => f.t === "hit" && f.b === me.id);

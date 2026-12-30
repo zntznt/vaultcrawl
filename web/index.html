@@ -54,7 +54,7 @@
   #stand{position:absolute;right:16px;bottom:44px;display:flex;align-items:flex-end;gap:10px;pointer-events:none;transition:transform .7s} #stand canvas,#sill{display:block} #stand canvas{filter:drop-shadow(0 4px 0 #0a0d1699)} #sill{position:absolute;left:0;top:-88px;pointer-events:none;transition:opacity .3s}
   #log{left:32px;bottom:222px;max-width:min(400px,26vw)} #log p{margin:0 0 2px;transition:opacity 1.5s} #log .soft{color:#b59e79}
 
-  body:has(#lesson.on) #log{max-height:96px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+  body:has(#lesson.on) #log{max-height:112px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
   #tip{z-index:3;width:max-content;max-width:390px;opacity:0;transition:opacity .15s;line-height:24px} #tip b{display:block;color:#8a3a14}
   #lesson{left:28px;top:27vh;width:350px;opacity:0;transition:opacity .35s} #lesson.on{opacity:1;pointer-events:auto} #lesson::before,#menu:has(>h2:first-child)::before{content:"";float:right;width:84px;height:48px;margin:-4px -4px 0 8px;background:var(--stamp) 0 0/84px 48px} #lesson strong{display:block;font-size:30px;line-height:32px;color:#8a3a14} #lesson p{margin:8px 0 12px} #lesson button,#menu>button{padding:3px 12px;background:#1a1016;color:#ffd978;box-shadow:0 4px #6b421d} #lesson button:focus-visible{outline:2px solid #1a1016;outline-offset:3px} #lesson button:active{transform:translateY(4px);box-shadow:none}
 
@@ -70,7 +70,24 @@
   #ills{left:18px;bottom:150px;z-index:2;display:flex;align-items:flex-end;gap:10px;pointer-events:auto;transition:transform .7s} #flesh{cursor:help} #flesh canvas{display:block;image-rendering:pixelated;filter:drop-shadow(0 0 2px #0a0d16)} #ail{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
   #ail b{font-weight:400;font-size:19px;line-height:22px;color:#f6ebc8;background:#1a1016;padding:0 8px;cursor:help;box-shadow:inset 4px 0 var(--c)} #ail b.now{background:#5c1c14} .quiet #ills{transform:translateY(200px)} body:has(#ail b:nth-child(3)) #log{bottom:262px} @media(max-width:930px){#ills{bottom:auto;top:60px;left:8px}}
   #bar{transition:margin .7s ease-in-out} #life,#boons,#goal{transition:transform .7s ease-in-out,opacity .45s} #kit{transition:opacity .7s}
-  .quiet #bar{margin-bottom:-124px} .quiet :is(#life,#boons){transform:translateY(200px)} .quiet #stand{transform:translateY(80px)} .quiet #sill{opacity:0} .quiet #goal{transform:translateY(-120px)} .quiet #kit{opacity:0} .quiet .chip.far{display:none}
+  .quiet #bar{margin-bottom:-124px} .quiet :is(#life,#boons){transform:translateY(200px)} .quiet #stand{transform:translateY(80px)} .quiet #sill{opacity:0} .quiet #goal{transform:translateY(-120px)} .quiet #kit{opacity:0}
+
+
+  /* the screen keeps to what changes your next move. Everything else is where you point, and all of it while Shift is held (body.more) */
+  .brief{display:none} body:not(.more) .brief{display:inline}
+  #bar{height:84px} .slot{height:78px} .slot span,.sparks span{display:none} .slot:not(.on){opacity:.28} .slot.locked{display:none} .sparks{height:78px} #boons{bottom:6px} #boons b{display:none} #stand{bottom:16px} #log{bottom:170px} #ills{bottom:122px} #wax{transform-origin:0 100%;transform:scale(.75);margin-right:-20px} #hp{font-size:20px}
+  .more #bar{height:112px} .more .slot{height:104px} .more .slot span{display:block} .more .slot:not(.on){opacity:1} .more .slot.locked{display:block} .more #boons{bottom:34px} .more #boons b{display:block}
+  #bar{justify-content:center;padding:0 170px} .chip,#can p{background-clip:padding-box}
+  body:not(.more) .foe:not(.new,:hover){grid-template-columns:36px 1fr;gap:0 10px;width:190px;box-sizing:border-box;justify-self:end;padding:0} body:not(.more) .foe:not(.new,:hover) :is(small,p,.how){display:none} body:not(.more) .foe:not(.new,:hover) .photo{width:36px!important;height:36px!important} body:not(.more) .foe:not(.new,:hover)::after{width:24px;height:24px;background-size:24px;left:24px;top:22px} body:not(.more) .foe:not(.new,:hover) strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .foe{pointer-events:auto} #foes{justify-items:end;top:28px} .foe{width:300px;box-sizing:border-box}
+  .tag,.way{pointer-events:auto} body:not(.more) #goal:not(.news,:hover) :is(.tag span,.long){display:none} body:not(.more) #goal:not(.news,:hover) .houses:not(.hunted){display:none} body:not(.more) #goal.news .brief,body:not(.more) #goal:hover .brief{display:none}
+  body:not(.more) #log p:nth-last-child(n+3),body:not(.more) #log p.old{display:none} .more #log p{opacity:1!important} body:not(.more) #kit{opacity:0}
+  #lesson.slip{width:auto;max-width:350px} #lesson.slip::before{display:none} #lesson.slip strong{font-size:20px;line-height:24px} body:not(.more) #lesson.slip:not(:hover) :is(p,button){display:none} body:not(.more) #lesson.slip:not(:hover) strong::before{content:"New: "}
+  body:not(.more) .foe:not(.new,:hover){grid-template-columns:36px minmax(0,1fr)!important} body:not(.more) .foe.new:not(:hover) :is(.how,p.trade~p.trade){display:none}
+  body:not(.quiet,.more) #place{top:84px} body:not(.quiet,.more) #place b{font-size:30px;line-height:34px} body:not(.quiet,.more) #place i{display:none}
+  .quiet #bar{margin-bottom:-92px} body:not(.more) #log p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  body:not(.more) .foe:not(.new,:hover) .hp{position:relative;margin-right:34px} body:not(.more) .foe:not(.new,:hover) .hp::after{content:attr(data-n);position:absolute;left:calc(100% + 8px);top:-10px;color:#643c29}
+  .quiet.hurt :is(#life,#ills){transform:none} .quiet.hurt #life{bottom:6px} .walking .chip.far{display:none!important} .quiet:not(.walking) .chip.far{display:inline-block} .quiet #goal{transform:none} .quiet #sill{opacity:0}
 
   /* the notebook, opened */
   #menu{z-index:2;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,90vw);max-height:80vh;overflow:auto;padding:12px 20px 14px 58px;border-image-slice:6;background:var(--wire) 0 0/36px 28px repeat-y local,var(--pageface,#dfcda0);background-clip:padding-box;scrollbar-color:#84705f #0000} #menu[hidden]{display:none}
