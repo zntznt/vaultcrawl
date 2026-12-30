@@ -233,7 +233,7 @@ void main(){
   vec3 c=texelFetch(A,ivec2(clamp(w,vec2(0),s-1.)),0).rgb;
   vec2 t=w/s; vec3 b=texture(B1,t).rgb*.34+texture(B2,t).rgb*.42; float bm=max(b.r,max(b.g,b.b)); b*=min(1.,.22/max(.001,bm))*.5+.5*min(1.,.10/max(.001,bm)); c+=b;      // a glow is a rim round a bright thing: however many go off, it never becomes a fog
   vec2 q=gl_FragCoord.xy/res-.5; c*=1.-dot(q,q)*.95;
-  c+=vec3(.55,.03,.02)*hurt*smoothstep(.18,.6,length(q));
+  c+=vec3(.42,.03,.02)*hurt*smoothstep(.3,.75,length(q));
   c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);              // filmic
   c=pow(clamp(c,0.,1.),vec3(1./1.9)); 
   float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.14);
