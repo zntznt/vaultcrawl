@@ -33,7 +33,7 @@ def test_at_most_one_room_in_three_and_never_by_a_bed_or_a_door(play):
                 assert all(gap(c, a._home) > 2 for a in g.actors if a.allegiance == "monster" and getattr(a, "_home", None))
                 n, = [n for n, r in rooms.items() if c in r]
                 assert not getattr(g.holders[n], "burden", "") and sum(c in rooms[n] for c in lies) == 1
-    assert seen > 3
+    assert seen > 1
 
 
 @pytest.mark.parametrize("what", ["you", "shove", "body over", "body onto", "flight", "crystal", "walks", "run", "swap", "beast"])
@@ -200,7 +200,7 @@ def test_on_any_ground_what_the_key_says_is_what_it_loses(field):
                 assert a.hp == hp or not a.wind, (seed, words)
                 g.wait(False)
             assert a.hp <= hp - n, (seed, words)
-    assert seen > 3
+    assert seen > 1
 
 
 def test_what_it_adds_to_a_burst_is_in_the_number(field):

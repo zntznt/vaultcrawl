@@ -43,7 +43,7 @@ def test_it_is_shut_all_round_but_for_one_leaf_into_one_room():
         m = plan(vault(20 + 13 * seed, seed))
         for w in m["regions"]:
             level, rooms, _ = lay(w, m["graph"]["nodes"], m["seed"])
-            assert {r.id for r in rooms} == set(w["notes"])
+            assert {r.id for r in rooms} == {*w["notes"], *w.get("court", ())}
             where = {c: r.id for r in rooms for c in r.footprint}
             for note, by in w["lone"].items():
                 room = next(set(r.footprint) for r in rooms if r.id == note)

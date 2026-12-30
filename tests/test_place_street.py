@@ -6,8 +6,10 @@ from types import SimpleNamespace
 import pytest
 
 import web.ground as ground
+import web.worlds as worlds_
 from tests.folk_kit import scene  # noqa: F401
 from tests.test_relight import play  # noqa: F401
+from web.patterns import all_of
 from web.relight import LAND, Relit
 from web.toys import TOYS
 from web.toys.life import PEOPLE, Turn
@@ -52,7 +54,8 @@ def test_every_world_but_a_plain_has_a_street_with_a_bay_and_all_of_it_hangs_tog
         dug.append(sum(a != b for r, q in zip(before, tiles) for a, b in zip(r, q)))
     monkeypatch.setattr(ground, "whole", whole)
     for r, level in worlds(name):
-        assert bool(level.kept.get("street")) == bool(level.kept.get("bays")) == (r["form"] != "plain"), r["id"]
+        few = r["form"] == "town" and len(r["notes"]) < 5      # there may be nowhere to walk between so few houses
+        assert few or bool(level.kept.get("street")) == bool(level.kept.get("bays")) == (r["form"] != "plain"), r["id"]
         assert all(level.tiles[y][x] != "#" for x, y in level.kept.get("street", ()))
     assert not any(dug)                            # nothing had to be dug to reach a part the street had shut off
 
@@ -118,7 +121,10 @@ def test_they_slip_into_a_bay_from_what_could_see_them_and_not_from_a_sleeper(sc
 
 
 def alone(play, monkeypatch, at):
-    """The road of the small example with nobody in it but you, and the first bay whose ends lie to both sides."""
+    """The road of the small example with nobody in it but you, and the first bay whose ends lie to both sides. With no other pattern about: the steps below are for this ground."""
+    monkeypatch.setattr(worlds_, "courts", lambda *a: None)
+    monkeypatch.setattr(worlds_, "lonely", lambda *a: {})
+    monkeypatch.setattr(ground, "all_of", lambda: [p for p in all_of() if p.name == "street"])
     g = play("world", hall=True).game
     g._go(LAND + "w0")
     NAMED["life"].at(g)["folk"][:] = []

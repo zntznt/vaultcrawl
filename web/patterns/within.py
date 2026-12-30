@@ -71,7 +71,7 @@ class Within(Pattern):
     name = "within"
 
     def asks(self, g, world, nodes):
-        g.parts = {n: v for n, v in parts(nodes).items() if n in world["notes"]}
+        g.parts = {n: v for n, v in parts(nodes).items() if n in world["notes"] and n not in world.get("court", ()) and n not in world.get("lone", ())}      # those have a shape of their own
 
     def lay(self, g, world, nodes, rng):
         family = rng.choice(FAMILIES)
