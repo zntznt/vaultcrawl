@@ -31,12 +31,12 @@ class Lone(Toy):
                 continue
             xs, ys = zip(*room)
             have.setdefault("those", {})[note] = dict(leaf=leaf, at=(sorted(xs)[len(xs) // 2], sorted(ys)[len(ys) // 2]), torn=False)
-            have[leaf] = note
             level.leaves.add(leaf)
             level.unfound.add(note)
             level.nook |= room | {leaf}
             g._town_tiles.add(leaf)
             i, j = next((leaf[0] - x, leaf[1] - y) for x, y in room if abs(leaf[0] - x) + abs(leaf[1] - y) == 1)
+            have.update({(leaf[0] + i * d, leaf[1] + j * d): note for d in range(3)})      # the page puts no furniture there
             for d in range(1, OPEN + 1):           # nothing grows in its light, or one would walk by a hedge
                 for q in range(-1 - d // 2, 2 + d // 2):
                     g._overlay.pop((leaf[0] + i * d + j * q, leaf[1] + j * d + i * q), None)
