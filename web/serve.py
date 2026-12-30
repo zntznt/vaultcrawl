@@ -54,6 +54,7 @@ DIRS = {"l": (1, 0), "h": (-1, 0), "j": (0, 1), "k": (0, -1),
         "y": (-1, -1), "u": (1, -1), "b": (-1, 1), "n": (1, 1)}
 
 
+FORGE = 2                              # what a sigil costs, in matter: `ForgeSystem._COST` in runtime/forge.py
 AIMED = ("Phase", "Recall")            # the arts that ask which way
 OWN_KEY = {"brews", "sigils", "beings"}      # what these toys do has a key that asks what and where (W, S, E). The others can only be used by their strip
 
@@ -406,7 +407,7 @@ class Session:
             hush=self.flat({*g._town_tiles, *g._weather_suppressed}), rests=self.flat(g.rests() & known) if g._on_surface() else [],
             ways=list(g.system("effects").collected), worn=g.system("effects").worn,
             sigils=[self.sigil(s) for s in sig.slots], slots=sig.max_slots(g),
-            matter=salv.inventory(g).total(), stairs=g.on_stairs(),
+            matter=salv.inventory(g).total(), costs=dict(build=g.costs(BUILD), forge=g.costs(FORGE)), stairs=g.on_stairs(),
             log=self.news(),
             lit=sorted(g.lit), next=g.next_dark(), left=len(self.dark()),
             lamps=self.lamps(), score=g.relit,
@@ -473,7 +474,7 @@ class Session:
         want, room = {}, len(s("sigils").slots) < s("sigils").max_slots(g)
         for cells, words in ((s("loci").loci if not g.marks else (), "Go and listen at the strange place"), (s("machines").terminals, "Read the terminal"),
                              (s("caches").caches, "Open the chest"), (s("sigils").ground if room else (), "Pick up the sigil"),
-                             (s("machines").fabricators if room else (), "Go to the fabricator: it forges a sigil from matter"),
+                             (s("machines").fabricators if room else (), f"Go to the fabricator: it forges a sigil for {g.costs(FORGE)} matter"),
                              ([c for c, text in g._graves.items() if untold(g, text)], "Walk to the grave: it knows something you do not"),
                              (s("sacrifice").shrines, "Go to the shrine: trade something away for good")):
             for c in cells:
@@ -487,7 +488,7 @@ class Session:
     def forgeable(self) -> list:
         """The sigils you could forge right now."""
         g, f = self.game, self.game.system("forge")
-        if self.game.system("salvage").inventory(g).total() < 2 or len(g.system("sigils").slots) >= g.system("sigils").max_slots(g):
+        if self.game.system("salvage").inventory(g).total() < g.costs(FORGE) or len(g.system("sigils").slots) >= g.system("sigils").max_slots(g):
             return []
         return [a for a in play.ABILITIES if f._has_proficiency(g, a)]
 
@@ -718,8 +719,8 @@ class Session:
         """Where you could raise a machine: [way, words, what working it from here would do to them]."""
         g = self.game
         have = g.system("salvage").inventory(g).total()
-        return [[k, f"Build {'an' if w['kind'] == 'urn' else 'a'} {w['kind']}, {BUILD} of {have} matter" + (f": working it does {w['hurt']}" if w["hurt"] else ""), w["hurt"]]
-                for k, d in (DIRS.items() if have >= BUILD else ()) if (w := g.planned(*d))]
+        return [[k, f"Build {'an' if w['kind'] == 'urn' else 'a'} {w['kind']}, {g.costs(BUILD)} of {have} matter" + (f": working it does {w['hurt']}" if w["hurt"] else ""), w["hurt"]]
+                for k, d in (DIRS.items() if have >= g.costs(BUILD) else ()) if (w := g.planned(*d))]
 
     def carries(self, out) -> dict:
         """What is offered and makes a noise: who would hear it is said with it, and the page draws a thread to each of them: {"verb way": [x, y, steps, who]}."""
@@ -941,7 +942,7 @@ class Session:
 
     def do_build(self, arg):
         if (d := self.way(arg)) and not self.game.build(*d):
-            self.game.log("Nothing can stand there." if self.game.system("salvage").inventory(self.game).total() >= BUILD else f"A machine takes {BUILD} matter.")
+            self.game.log("Nothing can stand there." if self.game.system("salvage").inventory(self.game).total() >= self.game.costs(BUILD) else f"A machine takes {self.game.costs(BUILD)} matter.")
 
     def do_toss(self, arg):
         if d := self.way(arg):
@@ -1027,13 +1028,13 @@ class Session:
     def do_forge(self, arg):
         g, able = self.game, self.forgeable()
         if not able:
-            g.log("Nothing to forge: it takes 2 matter and room to carry another sigil.")
+            g.log(f"Nothing to forge: it takes {g.costs(FORGE)} matter and room to carry another sigil.")
             return None
         i = self.chosen(arg, able)
         if i is None:
             have = g.system("salvage").inventory(g).total()
             return self.ask("forge", "Forge a sigil", [f"{a}: {ARTS[a][2]}" for a in able],
-                            [f"Set down on the ground, it does this round itself. Kept, it pays once for it in place of a spark. It costs 2 of your {have} matter."])
+                            [f"Set down on the ground, it does this round itself. Kept, it pays once for it in place of a spark. It costs {g.costs(FORGE)} of your {have} matter."])
         if g.system("forge").forge(g, able[i]):
             exercise(able[i])
             g.wait()
@@ -1061,11 +1062,12 @@ class Session:
         i = self.chosen(arg, known)
         if i is None:
             have = g.system("salvage").inventory(g).total()
-            return self.ask("craft", "Craft", [f"{r.replace('_', ' ')}  ({RECIPE_COSTS.get(r, 99)} matter)" for r in known],
+            return self.ask("craft", "Craft", [f"{r.replace('_', ' ')}  ({g.costs(RECIPE_COSTS.get(r, 99))} matter)" for r in known],
                             [f"You carry {have} matter."])
         if craft_consumable(g, known[i]):
             g.wait()
         else:
+            g.made(known[i])
             g.log("You lack the matter for that.")
 
     def do_effect(self, arg):

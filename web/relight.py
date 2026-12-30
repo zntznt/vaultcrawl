@@ -519,6 +519,21 @@ class Relit(Game):
         busy |= {c for name, held in getattr(self.level, "toys", {}).items() if name not in but for c in held if isinstance(c, tuple)} | set(getattr(self.level, "rigs", ()))
         return busy
 
+    def costs(self, n) -> int:
+        """What making something out of `n` matter takes of you now."""
+        for i in BODY.has(self):
+            n = i.costs(self, n)
+        return n
+
+    def made(self, what):
+        for i in BODY.has(self):
+            i.made(self, what)
+
+    def emit(self, etype, **data):
+        if etype == "forge_used":
+            self.made(data["ability"])
+        super().emit(etype, **data)
+
     def pass_turn(self):
         """What you did took a turn, and was neither a step nor a rest."""
         self.deed = self.deed or "arms"
@@ -527,7 +542,7 @@ class Relit(Game):
     def planned(self, dx, dy) -> dict | None:
         """The machine you could raise on the tile that way, and what working it from here would do. None if not there."""
         c, what, have = (self.player.x + dx, self.player.y + dy), PLACES.get(self.country()), self.system("salvage").inventory(self)
-        if not what or have.total() < BUILD or not hasattr(self.level, "rigs") or not self.level.walkable(*c) or not spare(c, self.level.walkable) \
+        if not what or have.total() < self.costs(BUILD) or not hasattr(self.level, "rigs") or not self.level.walkable(*c) or not spare(c, self.level.walkable) \
                 or c in self.steps or c in self.loads or c in self._busy() or c in {*getattr(self.level, "fronts", {}).values(), *getattr(self.level, "spots", {}).values()}:
             return None
         self.rigs[c] = [what[1], 0]
@@ -540,7 +555,8 @@ class Relit(Game):
         plan = self.planned(dx, dy)
         if plan is None:
             return False
-        _spend_matter(self.system("salvage").inventory(self), BUILD)
+        _spend_matter(self.system("salvage").inventory(self), self.costs(BUILD))
+        self.made(plan["kind"])
         self.rigs[plan["at"]] = [plan["kind"], 0]
         self.fx.append(dict(t="build", what=plan["kind"], at=list(plan["at"])))
         self.log(f"You raise a {plan['kind']}.")

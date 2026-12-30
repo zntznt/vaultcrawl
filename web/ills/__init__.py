@@ -30,7 +30,7 @@ class Ill:
         return ""
 
     def price(self, g, does) -> int:
-        """What this deed costs you in life more than it would: "strike", "lay", "take", "step" or "still". Asked beforehand, and the page says it. It changes nothing."""
+        """What this deed costs you in life more than it would: "strike", "lay", "hurl" (throwing the crystal you hold), "take", "step" or "still". Asked beforehand, and the page says it. It changes nothing."""
         return 0
 
     def might(self, g, n) -> int:
