@@ -6,7 +6,7 @@ and `step` in web/marks.py which of them undo each other. The box only counts: s
 """
 from __future__ import annotations
 
-from web.marks import ACID, CHARGE, CORNERS, ELEMENTS, FIRE, ICE, LIGHT, ORTH, WATER, beside, step, worn
+from web.marks import ACID, CHARGE, CORNERS, ELEMENTS, FIRE, ICE, LIGHT, ORTH, WATER, beside, on, step, worn
 from web.puzzles import Puzzle
 
 MANY = {1: ((1, 0, 0), 2), 2: ((1, 0, 0, 0), 3), 3: ((1, 1, 0, 0), 3)}      # by how hard it is: which colours there are (1 for one that is there twice), and how many shoves
@@ -65,7 +65,7 @@ class Board:
         if (c, e) not in self._far:
             g, hit = self.g, {*self.g.spread(c, e)}
             if e == ACID:                          # and it splashes on from each of them
-                hit |= {(x + i * k, y + j * k) for x, y in hit for i, j in CORNERS for k in range(1, 2 + g.law.splash)}
+                hit |= {(x + i * k, y + j * k) for x, y in hit for i, j in CORNERS for k in range(1, 2 + on(g.law, c).splash)}
             near = {n for t in hit for n in (t, *beside(t))}
             if e == CHARGE:
                 near |= {n for x in range(c[0] - THROW, c[0] + THROW + 1) for y in range(c[1] - THROW, c[1] + THROW + 1) if (n := (x, y)) != c and g.level.walkable(x, y) and g._sees(c, n)}

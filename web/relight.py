@@ -41,6 +41,7 @@ from web.worlds import HALL
 SENSE = next(t for t in TOYS if isinstance(t, Senses))      # what each keeper knows of you
 BED = next(t for t in TOYS if t.name == "bed")               # where each of them sleeps
 BODY = next(t for t in TOYS if t.name == "body")             # what you are made of
+COURT = next(t for t in TOYS if t.name == "court")           # the rooms that lie in two worlds
 PIECES = next(t for t in TOYS if t.name == "pieces")         # what the fallen leave, and who has it on
 
 HP, ATK = 30, 4                       # the player, before any room is lit
@@ -288,8 +289,9 @@ class Relit(Game):
             spots = dict(zip([HALL, *here["to"]], exits))
         self._site, self._places, self._dungeon, self._levels, self._graves = (level, rooms), [], None, {}, getattr(level, "graves", {})
         self._set_level(level)
-        self.m = {**m, "regions": [here], "enemies": [e for e in m["enemies"] if e["regionId"] == rid],
-                  "graph": {**m["graph"], "nodes": {n: m["graph"]["nodes"][n] for n in here.get("notes", ())}}}
+        both = here.get("court", ())               # and the rooms it shares with another
+        self.m = {**m, "regions": [here], "enemies": [e for e in m["enemies"] if (e["regionId"] == rid or e["sourceNoteId"] in both) and COURT.mine(self, e["sourceNoteId"], rid)],
+                  "graph": {**m["graph"], "nodes": {n: m["graph"]["nodes"][n] for n in dict.fromkeys([*here.get("notes", ()), *both])}}}
         try:
             super()._build_sandbox()
         finally:
@@ -372,8 +374,10 @@ class Relit(Game):
         here, know = self._realm, self.system("knowledge")
         self._realms[here] = self._snapshot()
         turned = [b for b in self.behind if b[0].__dict__.get("of") == to and not getattr(b[0], "abroad", False)]
+        stay = COURT.stay(self, to)                # through the door of a court you are still in the same room
         after = self._after() if to.startswith(LAND) and not self.lands.get(to.removeprefix(LAND), {}).get("still", True) else []
-        for a in [a for a in self.actors if getattr(a, "abroad", False) and a.allegiance == "monster" or any(a is o for _, o in after)]:
+        after = [o for o in after if not any(o[1] is a for a in stay.get("who", ()))]
+        for a in [a for a in self.actors if (getattr(a, "abroad", False) and a.allegiance == "monster" or any(a is o for _, o in after)) and not any(a is o for o in stay.get("who", ()))]:
             self._rest(a)                          # it is in its own room until it comes out on the other side
         self._kept[here] = know.seen, {(n, f): getattr(self.system(n), f) for n, fields in LYING.items() for f in fields if hasattr(self.system(n), f)}
         self._realm, know.seen = to, {}
@@ -407,6 +411,7 @@ class Relit(Game):
         self._comes(after)
         self._haunt()
         self._arrive()
+        COURT.join(self, stay)
         self.at = (self.player.x, self.player.y)      # and it is here that your next turn begins
         self._legislate()
         return True
@@ -454,7 +459,7 @@ class Relit(Game):
             self._arm(self.holders[n], min(5, 1 + self.relit // 7 + (i + 1) // max(3, len(order) // 2 + 1)))
         self.region_rooms[self.land] = sorted(self.holders)
         for n in rooms:
-            if n not in self.holders and n not in self.hearts:
+            if n not in self.holders and n not in self.hearts and not COURT.dark(self, n):
                 self._settle(n)
         if self.land == HALL:
             self._town_tiles = {(x, y) for y in range(self.level.h) for x in range(self.level.w) if self.level.walkable(x, y)}
@@ -462,8 +467,10 @@ class Relit(Game):
         self._legislate()
 
     # ================================================================ the places, and what stands in them
-    def country(self) -> str:
-        """Which of the eight kinds of country this is."""
+    def country(self, at=None) -> str:
+        """Which of the eight kinds of country this is, or this tile is: half of a court is of another (web/toys/court.py)."""
+        if at is not None and (there := getattr(self.level, "halves", {}).get(at)):
+            return there
         return self.lands.get(self.land, {}).get("biome", HALL)
 
     @property
@@ -492,13 +499,14 @@ class Relit(Game):
             what = PLACES.get(self.country())
             if not what or not cells:
                 continue
-            if what[1] == "cask":                  # two pools to a room, each a blot of water
+            wet = [c for c in cells if PLACES[self.country(c)][1] == "cask"]
+            if wet:                                # two pools to a room, each a blot of water
                 for _ in range(2):
-                    pool = [rng.choice(cells)]
+                    pool = [rng.choice(wet)]
                     for _ in range(3 + len(cells) // 12):
                         x, y = rng.choice(pool)
                         i, j = rng.choice(ORTH)
-                        if (x + i, y + j) in room and level.walkable(x + i, y + j):
+                        if (x + i, y + j) in room and level.walkable(x + i, y + j) and self.country((x + i, y + j)) == self.country(pool[0]):
                             pool.append((x + i, y + j))
                     level.pools.update(pool)
             want = 0 if len(cells) < CLOSET else min(most, 1 + len(cells) // 18)
@@ -507,7 +515,7 @@ class Relit(Game):
                 if want and c not in busy and all(gap(c, r) > 2 for r in rigs) and gap(c, (self.player.x, self.player.y)) > 1 \
                         and spare(c, level.walkable):
                     want -= 1
-                    rigs[c] = [what[2] if want == 1 else what[1], 0]
+                    rigs[c] = [PLACES[self.country(c)][2 if want == 1 else 1], 0]
             # and crystals, each with an element in it: there is something to use from the first turn of a fight
             # half of them undo what the one that holds the room is made of
             keys = [pair(e) for e in getattr(self.holders.get(name), "kinds", ()) if pair(e) >= 0]
@@ -553,7 +561,7 @@ class Relit(Game):
 
     def planned(self, dx, dy) -> dict | None:
         """The machine you could raise on the tile that way, and what working it from here would do. None if not there."""
-        c, what, have = (self.player.x + dx, self.player.y + dy), PLACES.get(self.country()), self.system("salvage").inventory(self)
+        c, what, have = (c := (self.player.x + dx, self.player.y + dy)), PLACES.get(self.country(c)), self.system("salvage").inventory(self)
         if not what or have.total() < self.costs(BUILD) or not hasattr(self.level, "rigs") or not self.level.walkable(*c) or not spare(c, self.level.walkable) \
                 or c in self.steps or c in self.loads or c in self._busy() or c in {*getattr(self.level, "fronts", {}).values(), *getattr(self.level, "spots", {}).values()}:
             return None
@@ -982,7 +990,7 @@ class Relit(Game):
     def thrown(self, foe, dx, dy):
         """Where a shove would leave this creature: one tile along, or two in the wastes. None if it cannot move."""
         c, me = (foe.x, foe.y), (self.player.x, self.player.y)
-        slick, left = {t for toy in TOYS for t in toy.slick(self)}, 2 if self.country() == "wastes" else 1
+        slick, left = {t for toy in TOYS for t in toy.slick(self)}, 2 if self.country(c) == "wastes" else 1
         while left or c in slick:                  # on ice it goes on until something stops it
             left, n = max(0, left - 1), (c[0] + dx, c[1] + dy)
             if not self.level.walkable(*n) or n == me or self.actor_at(*n) is not None:
@@ -1489,7 +1497,7 @@ class Relit(Game):
             fume[1] -= 1
         self.fumes = [f for f in self.fumes if f[1] > 0]
         if landed and self.sparks < self.most():
-            self.sparks = min(self.most(), self.sparks + (2 if slipped and self.country() == "archive" else 1))
+            self.sparks = min(self.most(), self.sparks + (2 if slipped and self.country(self.at) == "archive" else 1))
             self.fx.append(dict(t="spark", b=tag(p)))
         self.signed = {c: a for c, a in self.signed.items() if c in self.marks}
 
@@ -2096,7 +2104,7 @@ class Relit(Game):
         if self.boons["stove"]:
             self._pop("stove")
             self._mend(2 * self.boons["stove"])
-        if self.country() == "catacomb":
+        if self.country((foe.x, foe.y)) == "catacomb":
             self._sow("cold", *(((foe.x + i, foe.y + j), ICE, 3) for i, j in CLOCK
                                 if (foe.x + i, foe.y + j) != (self.player.x, self.player.y)))
         if self.boons["shatter"]:

@@ -177,6 +177,25 @@ def doors(sets: list, adj: dict, seed) -> tuple:
     return to, first
 
 
+def courts(regions: list, adj: dict) -> None:
+    """The rooms that lie in two worlds. Where a door joins two of them, the note that leans over furthest, with most of its links into the other
+    one, is a court of both, and the door stands in it. No heart is one, and no world gives up more than a third of its notes."""
+    at, lean = {n: r for r in regions for n in r["notes"]}, []
+    for r in regions:
+        for n in r["notes"]:
+            over = Counter(at[b]["id"] for b in adj[n])
+            lean += [(-over[o], -over[o] / over.total(), natural(n), n, r["id"], o) for o in r["to"] if over[o] and n != r["sourceNoteId"]]
+    own, done = Counter(), set()
+    by = {r["id"]: r for r in regions}
+    for *_, n, a, b in sorted(lean):
+        if {n, frozenset((a, b))} & done or by[a]["biome"] == by[b]["biome"] or own[a] >= -(-len(by[a]["notes"]) // 3):
+            continue
+        done |= {n, frozenset((a, b))}
+        own[a] += 1
+        for r, o in ((by[a], by[b]), (by[b], by[a])):
+            r.setdefault("court", {})[n] = dict(to=o["id"], biome=o["biome"], west=r["world"] < o["world"])
+
+
 def plan(m: dict) -> dict:
     """The same baked world, regrouped into worlds: a new manifest whose regions each know their notes, form and doors."""
     seed, stub = m["seed"], OfflineStubLLM()
@@ -242,10 +261,11 @@ def plan(m: dict) -> dict:
                 e = foes.get(n) or dict(archetype=_archetype_for(v.get("role"), v.get("activity", .5), len(adj[n]), n), damageType="decay", flavor="")
                 enemies.append({**e, "id": f"enemy_{n}", "tier": e.get("tier", 1), "regionId": rid, "sourceNoteId": n,
                                 "name": e.get("name") if n in foes else f"the {e['archetype'].capitalize()} of '{nodes[n].get('title', n)}'"})
+    courts(regions, adj)
     # what is odd here. Nobody explains any of it: a room or two that belong to another country, somebody who only
     # stands and watches, and in each empty world one thing that changes what you are
     odd = random.Random(f"{seed}:odd")
-    rooms = sorted((r["id"], n) for r in regions if not r["still"] for n in r["notes"] if n != r["sourceNoteId"])
+    rooms = sorted((r["id"], n) for r in regions if not r["still"] for n in r["notes"] if n != r["sourceNoteId"] and n not in r.get("court", ()))
     at = {r["id"]: r for r in regions}
     for rid, n in odd.sample(rooms, (len(rooms) + 7) // 9):
         at[rid].setdefault("wrong", {})[n] = odd.choice([b for b in BIOMES if b != at[rid]["biome"]])
