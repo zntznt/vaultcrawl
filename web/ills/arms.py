@@ -10,7 +10,7 @@ What an arm finds on a square is asked of everybody (`Toy.lies`), so whatever co
 from __future__ import annotations
 
 from web.ills import Ill
-from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, WATER, survivable
+from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, WATER, survivable, step
 
 SEW = 2                               # matter it takes to sew the arm on at a workbench
 RIME = 4                              # of the element in your hand, under what you strike
@@ -210,10 +210,16 @@ class Frostbound(Ill):
     def settled(self, g):
         return "The fire beside you thawed your fingers." if self.its(g).get("warm") == g.turn else ""
 
+    def shown(self, g, at, after) -> bool:
+        """And will it stay there? Nothing of yours is laid where it would go off on you."""
+        left, wet, _ = after
+        laid = g._fit(left, wet, (g.player.x, g.player.y), g._seeds([(at, g.held, RIME)]))
+        return laid is not None and laid.get(at) != left.get(at)
+
     def show(self, g, known):
-        me = g.player.x, g.player.y
+        me, after = (g.player.x, g.player.y), step(g.marks, g.wet(), g.law)
         return dict(holds="" if g.held is None else ELEMENTS[g.held], n=RIME,
-                    under=[[a.x, a.y] for a in g.actors if a.hp > 0 and max(map(abs, g.off(me, (a.x, a.y)))) == 1 and g.hostile(g.player, a) and self.takes_to(g, (a.x, a.y))])
+                    under=[[a.x, a.y] for a in g.actors if a.hp > 0 and max(map(abs, g.off(me, (a.x, a.y)))) == 1 and g.hostile(g.player, a) and self.takes_to(g, (a.x, a.y)) and self.shown(g, (a.x, a.y), after)])
 
 
 class Restless(Afar):

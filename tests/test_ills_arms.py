@@ -428,3 +428,33 @@ def test_what_it_says_comes_true_two_hundred_times(game, e):  # noqa: F811
         g.alive = True
     assert sum(seen.values()) > 150 and len(seen) == (2 if key == "unstitched" else 3), seen
     g.system("structures").crystals.update(keep)
+
+
+def test_the_sign_of_what_you_hold_comes_true_two_hundred_times(game):  # noqa: F811
+    """Under whom it shows, there it lies after your blow, and under nobody else; you hold it still, and the blow does what it says."""
+    s, g = game
+    a, dice, met = foe(g, 2), random.Random(7), set()
+    x, y = alone(g)
+    hurt(g, ICE)
+    BODY.of(g)["ill"]["arms"]["bad"] = 3
+    sides = [(k, (x + i, y + j)) for k, (i, j) in DIRS.items() if len(k) == 1 and g.level.walkable(x + i, y + j)]
+    for _ in range(200):
+        g.marks, g.signed, g.sown, g.fumes, g.steam, g.behind, g.actors[:] = {}, {}, [], [], {}, [], [a]
+        g.level.pools.clear(), g.system("reactions").props.clear(), g.system("structures").crystals.clear(), g.level.bodies.clear()
+        g.player.x, g.player.y, g.player.hp, g.held, g.run, g.at = x, y, g.player.max_hp, dice.choice([None, *range(6)]), 0, (x, y)
+        key, c = dice.choice(sides)
+        a.kind, a.awake, a.open, a.wind, a.rest, (a.x, a.y), a.hp, a.max_hp = "beast", True, 9, None, 0, c, 500, 500
+        BODY.fresh(g).clear()
+        if dice.random() < .4:
+            BODY.fresh(g)[c] = [1 << dice.randrange(6), 2]
+        if dice.random() < .4:
+            add(g.marks, c, dice.randrange(6), 3, 4)
+        g._look()
+        held, sign, does = g.held, [*c] in s.state()["toys"]["body"]["ills"]["frostbound"]["under"], g.takes(a, g.might(), "blow")
+        g.fx = []
+        s.act("move", key)
+        laid = any(f["t"] == "boon" and f["what"] == "rime" for f in g.fx)      # what becomes of it after that is up to whoever is about
+        assert laid == sign and g.held == held
+        assert next(f["n"] for f in g.fx if f["t"] == "hit" and f["b"] == a._tag) == does
+        met.add((sign, held is None))
+    assert met == {(True, False), (False, False), (False, True)}
