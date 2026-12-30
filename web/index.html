@@ -85,6 +85,7 @@
   #lesson.slip{width:auto;max-width:350px} #lesson.slip::before{display:none} #lesson.slip strong{font-size:20px;line-height:24px} body:not(.more) #lesson.slip:not(:hover) :is(p,button){display:none} body:not(.more) #lesson.slip:not(:hover) strong::before{content:"New: "}
   body:not(.more) .foe:not(.new,:hover){grid-template-columns:36px minmax(0,1fr)!important} body:not(.more) .foe.new:not(:hover) :is(.how,p.trade~p.trade){display:none}
   body:not(.quiet,.more) #place{top:84px} body:not(.quiet,.more) #place b{font-size:30px;line-height:34px} body:not(.quiet,.more) #place i{display:none}
+  body:not(.quiet) #boons .got{animation:hit 1s steps(6)}      /* in a fight a new power comes straight to the desk, and does not fly over the board */
   .quiet #bar{margin-bottom:-92px} body:not(.more) #log p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
   body:not(.more) .foe:not(.new,:hover) .hp{position:relative;margin-right:34px} body:not(.more) .foe:not(.new,:hover) .hp::after{content:attr(data-n);position:absolute;left:calc(100% + 8px);top:-10px;color:#643c29}
   .quiet.hurt :is(#life,#ills){transform:none} .quiet.hurt #life{bottom:6px} .walking .chip.far{display:none!important} .quiet:not(.walking) .chip.far{display:inline-block} .quiet #goal{transform:none} .quiet #sill{opacity:0}
