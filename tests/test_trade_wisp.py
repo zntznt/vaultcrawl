@@ -64,6 +64,7 @@ def test_every_number_said_beforehand_is_what_then_happens(wisp):
             g.system(own).on_player_act = lambda g: None
         rng, soon, hurt, spared = random.Random(danger), None, 0, 0
         for n in range(120):
+            g.player.hp = g.player.max_hp              # it is about the Wisp: you last as long as it takes
             if soon is not None:
                 assert bool(g.takes(a, 1)) == soon, n
             if not n % 3 and g.fair():

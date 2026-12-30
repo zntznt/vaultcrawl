@@ -3,7 +3,7 @@ import pytest
 
 from tests.test_relight import add, arena, lie, play  # noqa: F401
 from web.figures import CLOCK
-from web.relight import Relit
+from web.relight import BODY, Relit
 
 
 @pytest.fixture
@@ -110,8 +110,9 @@ def test_what_a_pull_promises_is_what_it_does(play, kind, tmp_path, monkeypatch)
             if not w or w["kind"] != "pull" or w["foe"] is not a:
                 continue
             hp, life, base = a.hp, g.player.hp, g.feels(a, (g.ahead() or [{}])[0].get((a.x, a.y), (0,))[0])
+            fee = BODY.price(g, "take")                  # what acid on you asks for it, said beside the harm
             g.shove(*d)
-            assert (hp - a.hp, life - g.player.hp) == (w["gain"] + base, w["me"]), (kind, wait, d, w)
+            assert (hp - a.hp, life - g.player.hp) == (w["gain"] + base, w["me"] + fee), (kind, wait, d, w)
             done += w["gain"] > 0
     assert done or kind in ("wisp", "revenant")
 
