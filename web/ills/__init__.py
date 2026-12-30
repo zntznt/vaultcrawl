@@ -61,6 +61,10 @@ class Ill:
         """Is there nothing that moves you while you stand still?"""
         return False
 
+    def ash(self, g) -> set:
+        """The squares on which no nose follows you, and a creature marks with half its power."""
+        return set()
+
     def offers(self, g, fight: bool) -> list:
         """What you can do now that you could not before: [argument, words, is it pressing]. The argument is a list of strings, sent back to `do`."""
         return []

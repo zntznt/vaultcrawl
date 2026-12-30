@@ -1649,9 +1649,9 @@ class Relit(Game):
         for (x, y), e in sorted(self.loads.items()):
             if gap((x, y), (a.x, a.y)) > 1 or not 1 < gap((x, y), me) <= SLIDE or not self._sees((x, y), me):
                 continue
-            marks, tiles = dict(self.marks), [t for t in (me, *beside(me)) if self.level.walkable(*t)]
+            marks, tiles, soft, power = dict(self.marks), [t for t in (me, *beside(me)) if self.level.walkable(*t)], BODY.ash(self), min(self.force(), a.atk)
             for t in tiles:
-                add(marks, t, e, min(self.force(), a.atk), 2)
+                add(marks, t, e, -(-power // 2) if t in soft else power, 2)
             if self.fair(marks):
                 self.marks = marks
                 self.signed.update(dict.fromkeys(tiles, a))
@@ -1697,11 +1697,12 @@ class Relit(Game):
         bare = () if lent is None else tiles.keys() - shut(lent)
         if not tiles:
             return None
+        soft = BODY.ash(self)
         marks, power = dict(self.marks), max(2, -(-a.atk * 3 // 5))      # 3, 4, 5, 6, 8 for the five dangers, however many beats it has
         if self.boons["lectern"] and self.creature_look(a)[0] in self.beaten:
             power = max(1, power - self.boons["lectern"])
         for c, late in tiles.items():
-            add(marks, c, element, power, fuse + late)
+            add(marks, c, element, -(-power // 2) if c in soft else power, fuse + late)
             if c in bare:
                 add(marks, c, lent, 1, fuse + late)
         self.inked = tiles

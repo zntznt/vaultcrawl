@@ -49,6 +49,11 @@ def shines(g) -> int:
     return BODY.lit(g)
 
 
+def ash(g) -> set:
+    from web.relight import BODY
+    return BODY.ash(g)
+
+
 def spot(a) -> tuple:
     return a.x, a.y
 
@@ -177,7 +182,7 @@ class Senses(Toy):
             s = field.scent.get(c)
             if s and s[1] == own and s[0] > max(base, bn, FRESH - r) and g.level.walkable(*c):
                 best, bn = c, s[0]
-        return best if best and best not in g.wet() else None
+        return best if best and best not in g.wet() and best not in ash(g) else None
 
     @staticmethod
     def masked(g) -> bool:

@@ -191,6 +191,9 @@ class Body(Toy):
         ill = (g.__dict__.get("flesh") or {}).get("ill", {})
         return [ILLS[ill[q]["what"]] for q in PARTS if q in ill and ill[q]["what"] in ILLS]
 
+    def ash(self, g) -> set:
+        return {c for i in self.has(g) for c in i.ash(g)}
+
     def wounds(self, g, n, what=0):
         """You lose `n` life, by these elements. `Relit._wound` has seen to everything that makes it less."""
         f, part = self.of(g), self.part(g)
@@ -307,6 +310,8 @@ class Body(Toy):
     def blown(self, g, gone):
         """An attack that lands on it is a hand on it."""
         self.fresh(g).update({t: [what[1], FRESH + 1] for t, what in gone.items() if what[1] and t not in g._town_tiles and g.level.walkable(*t)})
+        for c in gone.keys() & self.at(g).get("ash", {}).keys():
+            del self.at(g)["ash"][c]               # and blows ash away
         c = self.lying(g)
         a = g.went.get(c) if c in gone else None
         if a is not None and a in g.actors and a.hp > 0 and a.allegiance == "monster":
