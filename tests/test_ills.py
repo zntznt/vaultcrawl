@@ -83,3 +83,50 @@ def test_it_is_asked_everywhere(odd):
 def test_every_injury_there_is_says_everything_and_belongs_somewhere():
     assert all(i.part in PARTS and i.name and i.takes and i.gives and i.ends and i.key == k for k, i in ILLS.items() if k != "odd")
     assert len(BROUGHT) == sum(len(i.by) for i in ILLS.values())
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_all_of_them_at_once(play, seed):  # noqa: F811
+    """Play at random with an injury in every part, a new set every few turns: nothing breaks, the price the page gives is the one paid,
+    a step it calls safe is safe, and the same keys give the same run."""
+    import json
+    import random
+
+    from web.serve import DIRS
+
+    def run():
+        s, dice, out = play(), random.Random(seed), []
+        for n in range(90):
+            g = s.game
+            if not g.alive:
+                break
+            f = body.TOYS[0]().of(g)
+            if n % 15 == 0:
+                for q in PARTS:
+                    if q in f["ill"]:
+                        body.TOYS[0]().heal(g, q, "")
+                    body.TOYS[0]()._harm(g, f, q, 1 << dice.randrange(6))
+                g.system("salvage").inventory(g).add({"scrap": 3})
+            g.player.hp, g.sparks = g.player.max_hp, max(1, g.sparks)
+            st = s.state()
+            json.dumps(st)
+            can = [(o[1], o[2]) for o in st["can"] if o[1] == "use" and o[2][0] == "body"]
+            can += [("use", ["body", [k, *w[0]]]) for k, i in st["toys"]["body"]["ills"].items() for w in i.get("ways") or ()]
+            can += [("toss", t[0]) for t in st["throws"]]
+            here, turn, g.fx = (g.player.x, g.player.y), g.turn, []
+            if can and dice.random() < .5:
+                s.act(*dice.choice(can))
+            elif st["safe"] and dice.random() < .7:
+                x, y = dice.choice(st["safe"])
+                key = next((k for k, d in DIRS.items() if d == (x - here[0], y - here[1])), None)
+                s.act("move", key) if key else s.act("wait")
+                assert not any(e["t"] == "hit" and e["b"] == g.player._tag for e in g.fx)
+            else:
+                s.act("wait")
+            sums(g)
+            assert g.turn >= turn and (g.fair() or not g.alive)
+            out.append(((g.player.x, g.player.y), g.player.hp, sorted(g.marks), sorted((q, i["what"], i["bad"]) for q, i in f["ill"].items())))
+        return out
+
+    first = run()
+    assert len(first) > 20 and first == run()
