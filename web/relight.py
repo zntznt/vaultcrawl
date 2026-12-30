@@ -1155,7 +1155,7 @@ class Relit(Game):
         p, after, turned = self.player, self._after(), [b for b in self.behind if not getattr(b[0], "abroad", False)]
         near = sorted(self._reach(to).items(), key=lambda c: (c[1], c[0]))
         side = to[1] >= self.level.below
-        p.x, p.y = next(c for c, _ in near if (c[1] >= self.level.below) == side and c not in self.steps and c not in self.ways and (c == (p.x, p.y) or self.actor_at(*c) is None))
+        p.x, p.y = next(c for c, n in near if gap(c, to) <= n and (c[1] >= self.level.below) == side and c not in self.steps and c not in self.ways and (c == (p.x, p.y) or self.actor_at(*c) is None))
         self.marks.clear()
         self.sown.clear()
         self.fumes.clear()
