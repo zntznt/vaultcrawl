@@ -7,7 +7,7 @@ const HUES = { hushed: "#8a93b8", smoulder: "#ff8a3a", loose: "#f6ebc8", stutter
 const span = Object.fromEntries("hatl".split("").map(k => [k, [FIG.findIndex(r => r.includes(k)), FIG.findLastIndex(r => r.includes(k))]]));
 const box = document.getElementById("flesh"), cv = document.createElement("canvas"); cv.width = 14; cv.height = 20; cv.style.width = 14 * BIG + "px"; cv.style.height = 20 * BIG + "px"; box.append(cv);
 const mine = () => st.toys.body, words = p => `${p.has} of ${p.most} life${p.most < p.whole ? `, ${p.whole} when it is well` : ""}. A blow finds ${/s$/.test(p.k) ? "them" : "it"} ${HIT[p.k]}.` + (p.ill ? ` ${told(p.ill)}` : "");
-const told = ([, name, takes, gives, ends, bad, word, rooms]) => `${name}, ${word}. ${takes} ${gives} ${bad > 2 ? "Nothing here ends it." : `It ends with ${ends}${rooms ? `, or when ${some(rooms, "more room")} ${rooms === 1 ? "is" : "are"} lit` : ""}.`}`;
+const told = ([key, name, takes, gives, ends, bad, word, rooms]) => `${name}, ${word}. ${takes} ${gives} ${bad > 2 ? "Nothing here ends it." : `It ends with ${ends}${rooms ? `, or when ${some(rooms, "more room")} ${rooms === 1 ? "is" : "are"} lit` : ""}.${MORE.ills[key]?.now?.(mine().ills[key]) || ""}`}`;
 
 // what the ground has left on you, and the one thing it puts a price on
 const ASKS = { fire: "Standing still costs 1 life.", water: "Throwing, laying or making something costs 1 life.", charge: "Striking costs 1 life.", ice: "A step costs 1 life if you stepped the turn before.", acid: "Picking up, lifting, shoving or pulling costs 1 life.", light: "It costs nothing, but you are seen from further off." };
@@ -18,7 +18,7 @@ function figure(d) { const g = cv.getContext("2d"); g.clearRect(0, 0, 14, 20);
     g.fillStyle = up > p.most ? ((x + y) & 1 ? hue(p.ill?.[0]) : "#241820") : up <= p.has ? p.has * 3 <= p.whole ? "#e0704a" : "#f0e0b0" : "#4a3038"; g.fillRect(x, y, 1, 1); }));
   $("ail").replaceChildren(...d.on.map(([e, n, says, , now]) => { const b = make("b", now ? "now" : "", `${cap1(e)} ${n}${now ? "  \u22121" : ""}`); b.style.setProperty("--c", css(EL[e])); b.dataset.name = `${cap1(e)} on you`; b.dataset.tip = `${says} It stays ${some(n, "more turn")}. ${WASH[e]}`; return b; }), ...d.parts.filter(p => p.ill).map(p => { const e = make("b", "", `${p.ill[1]}${p.ill[5] > 1 ? `, ${p.ill[6]}` : ""}`); e.style.setProperty("--c", hue(p.ill[0])); e.dataset.name = cap1(p.k); e.dataset.tip = words(p); return e; }));
   cv.setAttribute("aria-label", d.parts.map(p => `${p.k} ${p.has} of ${p.most}`).join(", ")); cv.setAttribute("role", "img");
-  if (slots.body) slots.body.hidden = !d.parts.some(p => p.ill?.[0] === "stutter") && !(d.page?.held && d.page.others.length); }
+  if (slots.body) slots.body.hidden = !d.parts.some(p => p.ill?.[0] === "stutter") && !(d.page?.held && d.page.others.length) && !Object.keys(d.ills).some(k => MORE.ills[k]?.hand); }
 cv.addEventListener("pointermove", e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 14 | 0, y = (e.clientY - r.top) / r.height * 20 | 0, k = [0, 1, -1].map(i => FIG[y]?.[x + i]).find(k => WHO[k]), p = k && mine()?.parts.find(p => p.k === WHO[k]);
   if (p) { box.dataset.name = cap1(p.k); box.dataset.tip = words(p); uiTip = [box.dataset.name, box.dataset.tip, null]; } });
 box.dataset.name = "Your body"; box.dataset.tip = "Your life is in four parts. What you do in a turn says which of them a blow finds.";
@@ -27,11 +27,13 @@ box.dataset.name = "Your body"; box.dataset.tip = "Your life is in four parts. W
 PICT.body = ["....##......", "....##......", "............", "..######....", ".#.####.#...", ".#.####.#...", "...####.....", "...#..#.....", "...#..#..##.", "..##..##.##.", "............", ".#.#.#.#.#.#"];
 const blink = () => { const { ways, page } = mine(); point(`Blink two squares, over whatever is between.${page?.held && page.others.length ? " Q for your loose page." : ""}`, d => send("use", ["body", ["blink", d]]), Object.fromEntries(ways.map(([d, at, hurt, ok]) => [d, { at, say: hurt ? `into ${hurt} damage` : ok ? "clear" : "no way out from there", bad: !ok }]))); };
 const pick = () => { const { page } = mine(); point(`${page.name} sleeps. Let another sleep in its place?`, d => send("use", ["body", ["pick", page.others[d - 1][0]]]), Object.fromEntries(page.others.slice(0, 8).map(([, name], i) => [String(i + 1), { say: name }]))); aiming.brew = []; };
-let blinking = -1;
-HANDS.splice(HANDS.length - 1, 0, { id: "body", key: "Q", name: "Body", tip: "What an injury lets you do: blink two squares when your legs stutter, or choose which of your powers sleeps while its page is loose.", no: "You can blink again in a few turns.",
-  on: () => mine()?.ways.length || mine()?.page?.others.length, hot: () => false,
-  go() { const d = mine(), can = d.page?.held && d.page.others.length; run = null; if (d.ways.length && !(can && blinking === st.turn)) { blinking = st.turn; return blink(); } if (can) { blinking = -1; return pick(); }
-    refuse("body", d.blink ? `You can blink again in ${some(d.blink, "turn")}.` : "Your body does nothing out of the ordinary."); } });
+// all that Q can do now, one after the other when it is pressed again. An injury that reaches further has `hand` in MORE.ills, and sends `ways`
+const uses = () => { const d = mine(); return [d.ways.length && blink, ...Object.entries(d.ills).map(([k, o]) => o.ways?.length && (() => MORE.reach(MORE.ills[k].hand, d.parts.find(p => p.ill?.[0] === k).ill[1], o.ways, arg => send("use", ["body", [k, ...arg]])))), d.page?.held && d.page.others.length && pick].filter(f => f); };
+let nth = 0, asked = -1;
+HANDS.splice(HANDS.length - 1, 0, { id: "body", key: "Q", name: "Body", tip: "What an injury lets you do: blink two squares when your legs stutter, spit ink where you want wet ground, or choose which of your powers sleeps while its page is loose.", no: "There is nothing for it to do from here.",
+  on: () => mine() && uses().length, hot: () => Object.values(mine()?.ills || {}).some(o => o.ways?.some(w => w[3])),
+  go() { const d = mine(), all = uses(); run = null; nth = asked === st.turn ? nth + 1 : 0; asked = st.turn; if (all.length) return all[nth % all.length]();
+    refuse("body", d.blink ? `You can blink again in ${some(d.blink, "turn")}.` : Object.entries(d.ills).map(([k, o]) => MORE.ills[k]?.no?.(o)).find(t => t) || "Your body does nothing out of the ordinary."); } });
 
 // ---- on the floor, and on you
 const LEAF = ["..ppppppppk.", "..pcccccccpk", ".pciiiiiccpk", ".pccccccccpk", ".pciiiicccpk", "pccccccccpk.", "pciiiiiccpk.", "pcccccccpk..", "pciiicccpk..", "pcccccccpk..", ".pppppppk..."], INKS = Object.fromEntries(Object.entries({ p: "#fff6d8", c: "#ecdcae", i: "#6f4a63", k: "#1a1016" }).map(([k, v]) => [k, rgb(v)]));
