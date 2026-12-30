@@ -175,7 +175,8 @@ class Body(Toy):
                     on[e] = STAYS[e]
         if FIRE in on and me in g.wet():
             del on[FIRE]
-        if not g.marks and not any(a.awake and g.hostile(g.player, a) and max(map(abs, g.off((a.x, a.y), me))) <= CALM for a in g.actors if hasattr(a, "awake")):
+        f["calm"] = not g.marks and not any(a.awake and g.hostile(g.player, a) and max(map(abs, g.off((a.x, a.y), me))) <= CALM for a in g.actors if hasattr(a, "awake"))
+        if f["calm"]:
             on = {e: n for e, n in on.items() if e == LIGHT}
         for e in sorted(on.keys() - f["on"].keys()):
             g.fx.append(dict(t="body", what="on", e=ELEMENTS[e]))
@@ -453,7 +454,7 @@ class Body(Toy):
         full = shares(f["whole"])
         on = [[ELEMENTS[e], n, f"{SAYS[e]} costs you {PRICE} life." if e in ASKS else f"You are seen from {FURTHER} squares further off.", ASKS.get(e, ""), self.price(g, ASKS.get(e))] for e, n in sorted(f["on"].items())]
         return dict(on=on, fresh=[[*c, [e for i, e in enumerate(ELEMENTS) if has >> i & 1], n] for c, (has, n) in sorted(self.fresh(g).items()) if c in known and c not in g._town_tiles], parts=[dict(k=q, has=f["has"][q], most=self.holds(f, q), whole=full[q], ill=(i := f["ill"].get(q)) and [i["what"], *INJURIES[i["what"]], i["bad"], WORDS[i["bad"]], max(0, ROOMS - g.relit + i["lit"]) if i["bad"] == 1 else 0]) for q in PARTS],
-                    whole=f["whole"], page=kept, ills={i.key: i.show(g, known) for i in self.has(g)}, blink=f["blink"], ways=[[k, [*c], g.felt(ahead.get(c, (0,))[0]), g.haven(c)] for k, c in self.blinks(g).items()])
+                    whole=f["whole"], step=self.price(g, "step"), page=kept, ills={i.key: i.show(g, known) for i in self.has(g)}, blink=f["blink"], ways=[[k, [*c], g.felt(ahead.get(c, (0,))[0]), g.haven(c)] for k, c in self.blinks(g).items()])
 
 
 TOYS = (Body,)

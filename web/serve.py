@@ -744,6 +744,10 @@ class Session:
                 c = p.x + DIRS[arg][0], p.y + DIRS[arg][1]
                 a = g.actor_at(*c)
                 return "strike" if a is not None and g.hostile(p, a) else "" if c in g.rigs or any(c in t.solid(g) for t in TOYS) else "step"
+            if verb in ("explore", "goto"):        # a walk begins with a step, unless what it goes to stands beside you
+                to = arg if verb == "goto" else (self.onward() or [arg])[0] if BODY.price(g, "step") else None
+                a = to and gap(to, (p.x, p.y)) == 1 and g.actor_at(*to)
+                return "strike" if a and g.hostile(p, a) else "step"
             if verb == "act":
                 return "take" if (p.x, p.y) in {*g.system("flora").plants, *g.system("structures").crystals} else ""
             if verb == "use":
