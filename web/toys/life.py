@@ -1160,6 +1160,9 @@ class Life(Toy):
         for f in s["folk"]:
             if f["k"] in PEOPLE and f["pose"] == "" and (w.gap(f["at"], me) > 16 or w.ways().get(f["at"], (0,))[0] > 30):
                 self.roam(w, f)
+        for f in s["folk"] if g.crossed else ():       # whoever was walking with you comes through the fold behind you
+            if f["pose"] == "walk" and w.gap(f["at"], me) > 3 and (c := w.begin().spot(me, 2, bare=False)):
+                f["at"] = c
         if w.fight:                            # nothing of their own now: they look to their skins
             s["hid"] = 2
             self.panic(w.begin())

@@ -240,7 +240,7 @@ def test_any_vault_every_offer_works_and_the_same_moves_end_the_same(play, name)
     def run():
         s = play(name)
         g, rng, out, used = s.game, random.Random(3), [], 0
-        while g.alive and not g.won and g.turn < 260:
+        while g.alive and not g.won and g.turn < (260 if g.hunt["sent"] else 700):
             turn, offers = g.turn, [o for o in s.can(g.ahead()) if o[1] == "use" and o[2][0] == "hunters"]
             assert g.fair() or g.knotted()
             if offers and rng.random() < .5:
@@ -254,7 +254,7 @@ def test_any_vault_every_offer_works_and_the_same_moves_end_the_same(play, name)
             out.append((g.player.x, g.player.y, g.player.hp, sorted((a.name, a.x, a.y, a.hp) for a in g.actors)))
             show = s.state()["toys"]["hunters"]
             assert all(0 <= f["hurts"] <= f["need"] for f in show["houses"])
-        assert g.hunt["sent"], "nobody ever came"
+        assert g.hunt["sent"] or g.won, "nobody ever came"      # two rooms, and it was over before anybody could
         return out
     assert run() == run()
 

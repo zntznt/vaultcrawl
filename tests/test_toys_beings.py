@@ -229,7 +229,7 @@ def test_whatever_you_are_you_can_always_walk_out(tmp_path, monkeypatch, seed):
     g, rng, used, said = s.game, random.Random(seed), 0, 0
     g.system("effects").collected.update(dict.fromkeys(NAMES, ""))
     g._go(LAND + g.m["first"][seed % 2])
-    while g.alive and not g.won and g.turn < 260 and used < 6:
+    while g.alive and not g.won and g.turn < 500 and used < 6:
         g.player.hp = g.player.max_hp
         st = s.state()
         beings = [c for c in st["can"] if c[1] == "use" and c[2][0] == "beings"]

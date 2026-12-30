@@ -142,8 +142,11 @@ def test_it_holds_on_any_other_ground(play):  # noqa: F811
         first = min(lie)
         said = {c for link in b.goes(lie, [first]) for c in link}
         g._burst(first, ride=False)
-        rest(g, 14)
-        assert {c for c in lie if c not in g.loads} == said, (seed, first, lie, said, g.country())
+        went = set()                                           # a blast may leave something new lying where one went off
+        for _ in range(14):
+            went |= {c for c in lie if c not in g.loads}
+            rest(g, 1)
+        assert went == said, (seed, first, lie, said, g.country())
         many += len(said) > 1
     assert many
 

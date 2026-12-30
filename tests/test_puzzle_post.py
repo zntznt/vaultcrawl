@@ -77,6 +77,8 @@ def test_in_the_real_world_the_flag_brings_him_and_a_right_round_opens_the_box(l
     g, o = laid()
     life = g.level.toys["life"]
     life["folk"][:] = [f for f in life["folk"] if f["k"] == "post"]
+    for lying in (g.system("structures").crystals, g.level.bodies, g.system("decay").corpses, life["drops"]):
+        lying.clear()                              # what lies about beside it he picks up as well, and then it is another round
     from itertools import permutations
     tray, flag = next((p, f) for p in permutations(o["wants"]) for f in range(len(p)) if played(o, p, f, o["cord"])["right"])
     c = o["boxes"][flag]
@@ -88,6 +90,7 @@ def test_in_the_real_world_the_flag_brings_him_and_a_right_round_opens_the_box(l
     g.player.x, g.player.y = o["cord"]
     for _ in range(80):
         life["folk"][:] = [f for f in life["folk"] if f["k"] == "post"]
+        life["drops"].clear()                      # a star may fall any night, and he would take that along
         g.wait(False)
         if o["done"]:
             break

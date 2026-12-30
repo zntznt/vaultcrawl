@@ -129,7 +129,7 @@ def test_it_follows_you_on_foot(asked):
         if e["over"] or not to:
             break
         s.reply({"do": "goto", "arg": [*to[0]]})
-        assert g.indoors != (who.y >= getattr(g.level, "below", 1 << 30)) or max(abs(who.x - g.player.x), abs(who.y - g.player.y)) <= 3
+        assert g.crossed or g.indoors != (who.y >= getattr(g.level, "below", 1 << 30)) or max(abs(who.x - g.player.x), abs(who.y - g.player.y)) <= 3
 
 
 def test_no_keeper_dies_of_your_fight(asked):

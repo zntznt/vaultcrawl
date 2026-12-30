@@ -173,7 +173,7 @@ class Allies(Toy):
             return
         a.hp = min(a.hp, a.life)                   # a door gives everybody else their life back
         side = lambda y: (y >= getattr(g.level, "below", 1 << 30)) == g.indoors
-        here = a in g.actors and side(a.y)
+        here = a in g.actors and side(a.y) and not g.crossed
         if here and near(g, a, me) <= 3 or here and g._reach(me).get((a.x, a.y), 99) <= 12:
             return
         far = g._reach(me)

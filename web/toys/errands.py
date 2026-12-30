@@ -117,7 +117,7 @@ class Errands(Toy):
             return False
         from web.toys.allies import Allies, near
         me = (g.player.x, g.player.y)
-        if g.indoors != (a.y >= getattr(g.level, "below", 1 << 30)):       # through the door of a house behind you
+        if g.crossed or g.indoors != (a.y >= getattr(g.level, "below", 1 << 30)):       # through a door or a fold behind you
             far = g._reach(me)
             if c := next((c for c in sorted(far, key=lambda c: (far[c], c)) if c != me and far[c] < 9 and g.actor_at(*c) is None and c not in g.steps and c not in g._gates and c not in g.marks), None):
                 a.x, a.y = c

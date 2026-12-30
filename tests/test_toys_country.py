@@ -73,6 +73,7 @@ def test_it_does_what_it_says(play, kind):
         g, at = country(play, kind, n)
         g.actors[:] = []
         g.system("weather").on_player_act = lambda game: None     # the rain is not of its making
+        g.system("structures").traps.clear()                    # nor is a plate one happens to be stood on
         for p in at["pieces"]:
             for turn in range(10 if kind == "wastes" else 4):
                 spots = [t for t in {on(c, d, k): 0 for c in (*p["solid"], *KINDS[kind].soft(p)) for d in ORTH for k in (1, -1)} if g.level.walkable(*t) and t not in toy.skirt(g) and t not in g.system("caches").caches]

@@ -1037,6 +1037,7 @@ class Relit(Game):
             self._town_tiles |= room
             self._sweep(room)
 
+    crossed = False                                # you came through a door or a fold with your last step
     still = None                                   # while the page is being told how things stand nothing moves, so nobody has to walk the whole ground twice: see `Session.state`
 
     def _reach(self, start) -> dict:
@@ -1146,6 +1147,7 @@ class Relit(Game):
         near = sorted(self._reach(to).items(), key=lambda c: (c[1], c[0]))
         side = to[1] >= self.level.below
         p.x, p.y = next(c for c, _ in near if (c[1] >= self.level.below) == side and c not in self.steps and c not in self.ways and (c == (p.x, p.y) or self.actor_at(*c) is None))
+        self.crossed = True                        # whoever walks with you is through it as well a turn later
         self.marks.clear()
         self.sown.clear()
         self.fumes.clear()
@@ -2452,7 +2454,7 @@ class Relit(Game):
         try:
             return self._others_act()
         finally:
-            self.lain, self.cause = dict(self.marks), True
+            self.lain, self.cause, self.crossed = dict(self.marks), True, False
             if self.alive and self.player.hp <= 0:     # whatever it was, nobody walks on without a life
                 self.alive = False
                 self._save_death(cause="the ground", text=self._epitaph("the ground"))

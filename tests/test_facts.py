@@ -72,6 +72,7 @@ def test_the_switch_hides_advice_and_nothing_else(play, seed):  # noqa: F811
         if not g.alive or g.won:
             break
         g.player.hp = g.player.max_hp
+        s.state()                                  # whoever is hurt has less room for life than that
         full, plain = both(s)
         assert plain["plain"] is True and "plain" not in full
         assert bare(full) == bare(plain)           # every mark, warning, forecast, count and rule is there

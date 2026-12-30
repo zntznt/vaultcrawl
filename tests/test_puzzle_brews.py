@@ -22,6 +22,7 @@ def roll(play, monkeypatch):  # noqa: F811
         if o and hard:
             o.update(hard=hard, **IT.asks(g.law, B.punch(random.Random(n), Law(*g.law[:4]), hard)))
         if o:
+            g.level.toys["life"]["folk"][:] = []       # anybody may come and spoil it, but not while we look whether it can be done
             g._legislate()
             IT.again(g, o)
         return g, o
