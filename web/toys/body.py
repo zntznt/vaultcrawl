@@ -7,7 +7,7 @@ A part that comes to nothing is injured, and holds less life until that has heal
 
     light      a quarter of its life is shut. It is gone when two more rooms are lit, or by its cure
     serious    half of it. Only its cure ends it
-    grave      all of it, and nothing here ends that
+    grave      all of it. No cure is enough then: a workbench binds you a new part, out of one of your powers, and that power is gone
 
 The one law of injuries: the key you press does what it says. An injury never moves you, never takes your turn, never uses what you carry and never shows you
 anything that is not so. It puts a price on something, or shows you less, and it lets you do something you could not do before. What others do to you is another matter.
@@ -428,6 +428,21 @@ class Body(Toy):
         me = (g.player.x, g.player.y)
         return any(max(map(abs, g.off(me, c))) <= 1 for c in g.system("machines").fabricators)
 
+    def binds(self, g) -> list:
+        """[(part, power)]: what a workbench can bind anew, and out of what. A page that is loose cannot be given up."""
+        f = self.of(g)
+        page = f["page"] and f["page"]["kind"]
+        return [(q, k) for q in PARTS if f["ill"].get(q, {}).get("bad", 0) > 2 for k, n in g.boons.items() if n > 0 and k not in ONCE and k != page] if self.benches(g) else []
+
+    def bind(self, g, part, kind):
+        from web.relight import BOONS
+        g.boons[kind] -= 1
+        if not g.boons[kind]:
+            del g.boons[kind]
+        self.heal(g, part, f"Bound anew, out of {BOONS[kind][0]}.")
+        g.deed = "arms"
+        g.wait(False)
+
     def _offers(self, g, fight) -> list:
         f, out = g.__dict__.get("flesh"), []
         if not f or not f["ill"]:
@@ -439,6 +454,8 @@ class Body(Toy):
             out.append(["e", "use", [self.name, ["lay"]], f"Lay down the page of {self._called(page)}: within {REACH} squares of it that counts double", False])
         if page and page["at"] is None and not fight and self.curable(g, "loose") and self.benches(g) and g.system("salvage").inventory(g).total() >= COST:
             out.append(["e", "use", [self.name, ["sew"]], f"Sew the page of {self._called(page)} back in at the workbench, for {COST} matter", True])
+        if not fight and (new := self.binds(g)):
+            out.append(["e", "bind", None, f"Bind your {' or '.join(dict.fromkeys(q for q, _ in new))} anew, out of one of your powers", True])
         out += [["g", "goto", [*w[0]], w[1], False] for i in self.has(g) if not fight and (w := i.walk(g))]
         return out + [["e", "use", [self.name, [i.key, *arg]], says, hot] for i in self.has(g) for arg, says, hot in i.offers(g, fight)]
 

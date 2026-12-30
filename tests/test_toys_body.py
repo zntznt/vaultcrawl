@@ -248,3 +248,42 @@ def test_nonsense_from_a_page_is_refused(game):
         turn = g.turn
         s.act("use", ["body", arg])
         assert g.turn == turn
+
+
+def test_a_grave_injury_is_bound_anew_at_a_workbench_out_of_a_power_of_your_choice(game):
+    s, g = game
+    me = (g.player.x, g.player.y)
+    g.boons.update(sword=2, jar=1, arch=1)
+    ill(g, "legs", 2)
+    g.system("machines").fabricators = {me}
+    offers = lambda: [o for o in s.state()["can"] if o[1] == "bind"]
+    assert not offers()                                                       # serious: its own cure is enough
+    ill(g, "legs")
+    g.system("machines").fabricators = set()
+    assert not offers()
+    s.act("bind", 0)
+    assert BODY.of(g)["ill"]["legs"]["bad"] == 3 and g.boons["sword"] == 2
+    g.system("machines").fabricators = {me}
+    assert offers()
+    menu = s.act("bind", None)["menu"]
+    assert [o.split(":")[0] for o in menu["options"]] == ["Your legs, out of Edge", "Your legs, out of Spark"]      # never what was given to you on the spot
+    turn = g.turn
+    s.act("bind", 7)
+    assert g.turn == turn
+    s.act("bind", 1)
+    assert "legs" not in BODY.of(g)["ill"] and not g.boons["jar"] and g.boons["sword"] == 2 and g.turn == turn + 1
+    sums(g)
+
+
+@pytest.mark.parametrize("part", PARTS)
+def test_every_injury_there_is_can_be_bound_away(game, part):
+    _, g = game
+    g.system("machines").fabricators = {(g.player.x, g.player.y)}
+    for what in range(6):
+        g.boons.update(sword=1)
+        g.last_boon = "jar"
+        g.boons["jar"] = 1
+        ill(g, part, 3, 1 << what)
+        BODY.bind(g, *next(b for b in BODY.binds(g) if b[1] == "sword"))
+        assert part not in BODY.of(g)["ill"] and not g.boons["sword"] and BODY.of(g)["page"] is None
+        sums(g)

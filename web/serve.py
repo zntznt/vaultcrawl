@@ -1074,6 +1074,18 @@ class Session:
                             [f"Of the next {HITS} blasts with {ELEMENTS[g.held]} in them that hit that part, it takes the share of the {ELEMENTS[g.held]}: all, if there is nothing else in it. Your steps are heard one square further off. It costs the crystal and {g.costs(LINING)} matter."])
         toy.sew(g, PARTS[i])
 
+    def do_bind(self, arg):
+        """At a workbench: a new part for a grave injury, out of a power you give up."""
+        g = self.game
+        if not (new := BODY.binds(g)):
+            g.log("To bind a part anew, stand at a workbench with a grave injury and a power to give up.")
+            return None
+        i = self.chosen(arg, new)
+        if i is None:
+            return self.ask("bind", "Bind a part anew", [f"Your {q}, out of {BOONS[k][0]}: {boon_line(k)}" for q, k in new],
+                            ["The part is whole again, and the injury is gone. The power you bind it from is gone as well."])
+        BODY.bind(g, *new[i])
+
     def do_breakdown(self, arg):
         g, slots = self.game, self.game.system("sigils").slots
         if not slots:
