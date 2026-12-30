@@ -2469,11 +2469,11 @@ class Relit(Game):
         else:                                      # whatever you did, it was no step
             self.run = 0
         self._come_through()
-        for a in self.holders.values():            # asleep in its own room it mends, one a turn
-            if a.allegiance == "monster" and not getattr(a, "awake", True) and 0 < a.hp < a.max_hp:
-                a.hp += 1
         BODY.pays(self)
         self._tick()
+        for a in self.holders.values():            # asleep in its own room it mends, one a turn, and never before what goes off now: the page has said what that takes
+            if a.allegiance == "monster" and not getattr(a, "awake", True) and 0 < a.hp < a.max_hp:
+                a.hp += 1
         if self.steam:
             self._look()                           # some of it has only just come up
         for rig in self.rigs.values():
