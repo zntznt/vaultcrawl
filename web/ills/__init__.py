@@ -51,6 +51,10 @@ class Ill:
         """How many sparks you can hold."""
         return n
 
+    def tracked(self, g) -> bool:
+        """Does every nose follow your trail for as long as there is any of it, over wet ground too?"""
+        return False
+
     def clings(self, g, what) -> int:
         """Which of these elements (as bits) the ground can leave on you. Asked beforehand as well, so it changes nothing."""
         return what
