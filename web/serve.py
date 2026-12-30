@@ -677,7 +677,7 @@ class Session:
         g, p = self.game, self.game.player
         near = (a for i, j in DIRS.values() if (a := g.actor_at(p.x + i, p.y + j)) is not None and g.hostile(p, a) and hasattr(a, "awake"))
         fly = [[tag(a), [a.x, a.y], [*w["to"]], [*w["at"]], w["stop"]] for a in near if (w := g.flies(a))]
-        return [g.run, [[*c] for c in [*g.trail][-min(g.run, 4) - 1:]] if g.run else [], fly]
+        return [g.run, [[*c] for c in [*g.trail][-min(g.run, 4) - 1:]] if g.run and all(i.tracks for i in BODY.has(g)) else [], fly]
 
     def tale(self, w) -> str:
         """What a burst would do, in as few words as will say it."""

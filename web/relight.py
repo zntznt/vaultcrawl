@@ -880,6 +880,24 @@ class Relit(Game):
         still = foe.is_boss or getattr(foe, "kind", "") == "warden" or getattr(foe, "braced", False)
         return min(self.run, FLY) if self.run > 1 and not still else 0
 
+    def paced(self, way=None) -> int:
+        """The run you will have behind you after a step this way."""
+        n = 1
+        for i in BODY.has(self):
+            n = i.stride(self, way, n)
+        return self.run + n
+
+    def firm(self) -> bool:
+        """You have not moved this turn, and nothing else can move you."""
+        return self.at in (None, (self.player.x, self.player.y)) and any(i.firm(self) for i in BODY.has(self))
+
+    def stops(self, a, say) -> bool:
+        """This one has tried to move you, and could not: it stands open. That was its turn."""
+        a.open = max(a.open, SHORT)
+        self.fx.append(dict(t="body", what="firm", at=[self.player.x, self.player.y], b=tag(a), say=say))
+        self.log(say)
+        return True
+
     def flies(self, foe) -> dict | None:
         """What the run behind your next blow would add to it: `flight`, and the harm where it ends."""
         if not (n := self.runs(foe)) or not (d := self.takes(foe, self.might(), "blow")):      # a blow that is not felt moves nothing
@@ -2324,7 +2342,7 @@ class Relit(Game):
             self.fx.append(dict(t="ride", how="ice", path=[[*was], [*to], [*end]], me=True, to=[*end]))
         out = super().try_move(dx, dy)
         if (self.player.x, self.player.y) != was:
-            self.run = 1 if BODY.ails(self, "stutter") else self.run + 1
+            self.run = 1 if BODY.ails(self, "stutter") else self.paced((dx, dy))
             self.heading, self.stepped = (dx, dy), True
             if self.alive and (self.player.x, self.player.y) in self.ways:
                 self._go(self._gates[self.player.x, self.player.y])

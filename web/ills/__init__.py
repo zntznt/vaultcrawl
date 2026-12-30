@@ -45,8 +45,14 @@ class Ill:
         """That wound has come, and this is what was left of it."""
 
     # ---- your legs
+    tracks = True                         # does every step behind you count, so that the page may draw them as it does for anybody?
+
     def did(self, g, does):
         """You have just done this ("strike", "step" and so on) and paid for it. Nothing has gone off yet, and `g.at` is where you stood. The one place to count anything."""
+
+    def stride(self, g, way, n) -> int:
+        """How much a step this way adds to your run. `way` is None if nobody knows which way it will be."""
+        return n
 
     def struck(self, g, run):
         """You have just struck, with this much of a run behind it."""

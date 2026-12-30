@@ -219,7 +219,7 @@ class Gift(Toy):
                 busy.append((d, n, a))
         if busy:
             _, n, a = min(busy, key=lambda o: o[:2])
-            soft, now, loud = self.zone(g, a, (1, min(RUN, g.run + 1), RUN))      # by a step after standing still, by your next step, at a run
+            soft, now, loud = self.zone(g, a, (1, min(RUN, g.paced()), RUN))      # by a step after standing still, by your next step, at a run
             near = dict(note=n, soft=[[*c] for c in sorted(soft)], now=[[*c] for c in sorted(now)], loud=[[*c] for c in sorted(loud)] if loud != now else [])
         return dict(list=out, near=near, lead=LEAD, kinds={a.kind: way(a) for _, a in sorted(g.holders.items())}) if out else None
 
