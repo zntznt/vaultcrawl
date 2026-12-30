@@ -20,6 +20,7 @@ from zlib import crc32
 
 from runtime import play
 from runtime.agent_action import AgentAction, dispatch
+from runtime.caches import PERIL_DMG
 from runtime.game import load_manifest
 from runtime.negotiate import MOVES, Parley
 from runtime.proficiency import exercise
@@ -32,7 +33,7 @@ from web.figures import CLOCK, SMALL, WIDE, plan
 from web.marks import ELEMENTS
 from web.ground import disc
 from web.places import PLACES, RIGS
-from web.relight import ARTS, BODY, BOONS, BREATH, BUILD, LAND, PIECES, REST, ROLE, Relit, boon_line, gap, tag
+from web.relight import ARTS, BODY, BOONS, BREATH, BUILD, LAND, PIECES, PLATES, REST, ROLE, Relit, boon_line, gap, tag
 from web.toys import TOYS
 from web.toys.beings import NAMES
 from web.toys.body import SOUND
@@ -46,6 +47,7 @@ HERE = Path(__file__).parent
 FILES = {"/": ("index.html", "text/html"), **{f"/{p.name}": (p.name, "text/javascript") for p in sorted(HERE.glob("*.js"))}}
 # what the engine says as it takes life from you by its own means, which is no blow and no mark
 BITES = re.compile(r"^(Spikes|Its ward bites|You bleed|You burn|The blast tears|The warded cache)")
+WARDS = dict(charged="charge", flammable="fire", corrosive="acid")      # what is in the ward of a chest (runtime/caches.py)
 WAY = dict(h="left", l="right", k="up", j="down", y="up and left", u="up and right", b="down and left", n="down and right")
 TALK = ("Speak with it", "Ask its history", "Offer matter", "Confide a truth", "Seek a truce")
 # While you walk and fight, only what changes your fortunes is worth reading. The log (m) keeps it all.
@@ -118,7 +120,7 @@ class Stage(Relit):
         if does is None or not does and not d:
             return ""
         name, free, w = a.name.split(" of ")[0], getattr(a, "open", 0) > 0 or not getattr(a, "awake", True), self.flies(a)
-        return (f"{verb} {name}: {does}" if does else f"{verb} {name} for {d}" + (", enough to fell it" if d >= a.hp else ", it is open" if free else "") + self.off_it_goes(w)
+        return (f"{verb} {name}: {does}" if does else f"{verb} {name} for {d}" + (", enough to fell it" if d >= a.hp else ", it is open" if free else "") + self.off_it_goes(w) + (PLATES.word(self, (a.x, a.y), w["to"]) if w and w["far"] else "")
                 + self.more((a, d), *((b, self.feels(b, w["hurt"])) for b in ([a, w.get("other")] if w and w["hurt"] and not w["body"] else ()) if b))) + PIECES.told(self, a) + self.left_there(a)
 
     def left_there(self, a) -> str:
@@ -154,7 +156,7 @@ class Stage(Relit):
         if w["me"] != (self.player.x, self.player.y):
             more.append("carries you")
         if w["shy"]:
-            more.append(" and ".join(o["who"].name.split(" of ")[0] + (" lets go and" if o["who"].wind else "") + " steps aside" for o in w["shy"]))
+            more.append(" and ".join(o["who"].name.split(" of ")[0] + (" lets go and" if o["who"].wind else "") + " steps aside" + PLATES.word(self, o["at"], o["to"]) for o in w["shy"]))
         return ELEMENTS[w["element"]] + (f" for {n}" if n else "") + " next turn" * bool(n or w["shy"]) + "".join(", " + m for m in more) + ("" if n or more else ", hurts nobody")
 
     def watch(self):
@@ -327,7 +329,7 @@ class Session:
         add("door", g.ways.keys() - s("portals").portals.keys(), self.door)
         add("grave", g._graves)
         add("item", [(i.x, i.y) for i in g.items])
-        add("cache", s("caches").caches)
+        add("cache", s("caches").caches, lambda c: [PERIL_DMG, WARDS[w]] if (w := s("caches").caches[c]["peril"]) else 0)
         rot = s("decay").corpses
         loads = g.loads
         add("crystal", s("structures").crystals, lambda c: dict(holds=ELEMENTS[loads[c]]))
@@ -492,7 +494,8 @@ class Session:
         seen = self.visible() | s("knowledge").seen.get(g.floor, set())
         want, room = {}, len(s("sigils").slots) < s("sigils").max_slots(g)
         for cells, words in ((s("loci").loci if not g.marks else (), "Go and listen at the strange place"), (s("machines").terminals, "Read the terminal"),
-                             (s("caches").caches, "Open the chest"), (s("sigils").ground if room else (), "Pick up the sigil"),
+                             ([c for c, v in s("caches").caches.items() if not v["peril"]], "Open the chest"),
+                             ([c for c, v in s("caches").caches.items() if v["peril"] and p.hp > PERIL_DMG], f"Open the chest: its ward takes {PERIL_DMG} life"), (s("sigils").ground if room else (), "Pick up the sigil"),
                              (s("machines").fabricators if room and not BODY.benches(g) else (), f"Go to the workbench: it forges a sigil for {g.costs(FORGE)} matter, and lines a part of you with a crystal you hold"),
                              (BODY.hopes(g), "Walk to the grave: it may have what you need"),
                              ([c for c, text in g._graves.items() if untold(g, text)], "Walk to the grave: it knows something you do not"),
@@ -705,6 +708,8 @@ class Session:
                      "pull": lambda: (f"Pull {name} onto the {w['hurt']}" if w["gain"] > 0 else f"Pull {name} along" if name else f"Pull the {g.lying(w['at'])} along")
                      + (f", but step into {w['me']}" if w["me"] else ""),
                      "body": lambda: f"Shove the {g.lying(w['at'])} into {name}: {g.tale(w)}" if name else f"Slide the {g.lying(w['at'])} that way, {ELEMENTS[w['element']]} and all"}[w["kind"]]()
+            if w["kind"] == "along":
+                words += PLATES.word(g, (w["foe"].x, w["foe"].y), w["to"])
             if w["foe"] is None:
                 words += "".join(t.rests(g, w["to"], w["element"], w["at"]) for t in TOYS)
             if w["kind"] in ("wall", "pair"):

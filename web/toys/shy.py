@@ -97,17 +97,21 @@ class Shy(Toy):
         from web.relight import tag
         for w in self.all(g):
             a = w["who"]
+            g.passes(w["at"], w["to"])
             g.signed = {c: by for c, by in g.signed.items() if c in g.marks}
             g.fx.append(dict(t="shies", b=tag(a), at=[*w["at"]], to=[*w["to"]], what=w["e"], out=[[*c] for c in w["out"]]))
             a.wind, a.commit, a.tying, a.foot, a.shied, a.fears, a._staggered = None, 0, False, None, True, [], 1      # and that was its turn
 
     # ---------------------------------------------------------------- what is coming
-    def after(self, g, marks, wet, held=()) -> tuple:
-        """If this were the ground when they come to move: (who steps aside, what goes off with the next turn). Nothing is changed by asking."""
+    def after(self, g, marks, wet, held=(), over=()) -> tuple:
+        """If this were the ground when they come to move: (who steps aside, what goes off with the next turn). Nothing is changed by asking. `over`: the
+        [(from, to)] of whatever has gone over the floor by then, which may have pressed something (web/toys/plates.py)."""
         was, g.marks, g.damp = (g.marks, g.damp), marks, wet
         try:
             with g.as_if([(a, (a.x, a.y)) for a in g.actors]):
-                return self.all(g, held), (g.ahead() or [{}])[0]
+                shy, plates = self.all(g, held), toy("plates")
+                g.marks = plates.pressed(g, [c for way in (*over, *((w["at"], w["to"]) for w in shy)) for c in plates.path(g, *way)]) if plates.lie(g) else g.marks
+                return shy, (g.ahead() or [{}])[0]
         finally:
             g.marks, g.damp = was
 

@@ -195,6 +195,43 @@ def test_a_wisp_with_its_wings_shut_has_nothing_to_run_from(field):
     assert (a.x == was) == shut
 
 
+def test_a_revenant_that_shied_still_gets_up_and_does_not_shy_while_it_is_down(field):
+    g, a, (x, y) = field(you=0, who="revenant")
+    a.x = x + 3
+    burn(g, a)
+    add(g.marks, (a.x, a.y), FIRE, 5, 2)
+    g.wait(False)
+    assert a.x == x + 4 and a.shied
+    a.fears, a.shied = [FIRE], False
+    a.hp, a.rose = 0, False
+    g._fell(a)
+    assert a in g.actors and a.down and not SHY.wary(a)
+
+
+def test_one_that_is_rooted_can_be_driven_off_its_ground(field):
+    """Whatever moves a creature will do, its own feet too. Torn off, it stands still, and that wound stays."""
+    from web.toys.heavy import BURDENS
+    g, a, (x, y) = field(you=0)
+    a.x, a.burden, a.burnt = x + 3, "root", [2, 0, 0, 0, 0, 0]
+    root = BURDENS["root"]
+    root.at(g, a).update(ground={(x + i, y): abs(3 - i) for i in range(4)}, rim=[], roots=[])
+    a.bed, a.rooted, a.fears = (x + 3, y), True, [FIRE]
+    assert root.held(g, a)
+    add(g.marks, (a.x, a.y), FIRE, 5, 2)
+    g.wait(False)
+    assert (a.x, a.y) == (x + 4, y) and root.out(g, a) and a._staggered == 2
+
+
+def test_the_square_it_leaves_is_the_one_a_lonely_one_wants_you_on(field):
+    g, a, (x, y) = field(you=0)
+    a.x, a.temper, a.won, a.trace, a.spot = x + 2, "lonely", 0, None, (x + 2, y)
+    burn(g, a)
+    a.spot, a.won = (x + 2, y), 0
+    add(g.marks, (a.x, a.y), FIRE, 5, 2)
+    g.wait(False)
+    assert a.x == x + 3 and a.trace == (x + 2, y)
+
+
 def test_a_paw_for_an_attack_it_will_let_go_of_is_not_drawn(field):
     from web.toys.shy import toy
     g, a, (x, y) = field("lance", you=4)

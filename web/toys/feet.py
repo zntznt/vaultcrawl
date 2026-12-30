@@ -88,6 +88,7 @@ class Feet(Toy):
                 g._send((a.x, a.y), w["way"], w["n"])
             elif w:
                 g.fx.append(dict(t="ran", b=tag(a), at=[a.x, a.y], to=[*w["to"]]))
+                g.passes((a.x, a.y), w["to"])
                 a.x, a.y = w["to"]
 
     def over(self, g, a):

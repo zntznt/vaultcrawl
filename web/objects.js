@@ -44,6 +44,7 @@ const WEATHER = {
 const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const settle = (g, s) => { const tops = [], unders = []; for (let x = 0; x < g.w; x++) for (let y = 0; y < g.h; y++) if (g.has(x, y)) { if (!g.has(x, y - 1)) tops.push([x, y]); if (!g.has(x, y + 1)) unders.push([x, y]); } WEATHER[HERE.biome]?.(g, tops, unders, s); };
 
+MORE.sprites.push((make, tri, { dark }) => make("wardteeth", 34, 15, g => { for (let x = 1; x < 33; x++) { const t = Math.abs((x - 1) % 6 - 3), mid = Math.abs(x - 16.5) < 6; for (let y = mid ? 1 : 4; y < (mid ? 14 : 8 + t); y++) g.p(x, y, [255, 255, 255].map(v => v * (y < (mid ? 3 : 5) ? 1 : mid && y > 11 ? .55 : .78)), .2); } g.outline(dark); }));
 MORE.sprites.push((make, tri3, { S: DONE }) => {
   const B = HERE.biome, Br = PAL.brass, Wd = PAL.wood, St = PAL.stone, Bo = PAL.bone, Ir = PAL.iron, Ru = PAL.rust, V = PAL.vellum, E = TONE.ember, hot = rgb("#fff3c4"), tri = (g, a, b, c, col, k = 0) => { if (!k) return tri3(g, a, b, c, col); const p = g.p; g.p = (x, y, q) => p(x, y, q, k); tri3(g, a, b, c, col); g.p = p; };
   // a drawing with an outline, that keeps `glow` of its colour in the dark, and wears what the country puts on it
@@ -469,7 +470,9 @@ MORE.held = (x, y, z0, e, light) => { z0 += 15 + 2 * wave(2.4); put("hand" + e, 
 const some = (n, cx, cy) => hash(cx, cy, 23) * n | 0;
 Object.assign(MORE.lies, {
   crystal(X, Y, v, light, cx, cy) { const e = v.holds, s = cx * 3 + cy; LIVES[e](X, Y + 11, s); if (st.marks.length) sign(X, Y + 12, e, 44); light(X, Y + 12, 16, 84, HALO[e], .62 + (e === "fire" ? .12 * wave(9, X) : .06 * wave(2, X))); },
-  cache(X, Y, v, light, cx, cy) { put("cache" + some(2, cx, cy), X, Y + 9); const u = (time * .4 + hash(cx, cy)) % 3; if (u < 1 && !calm) fleck(X - 2 + u * 4, Y + 10, 12, [1, .92, .6], 2 * Math.sin(u * 3.14), 3); light(X, Y + 9, 14, 78, [1, .74, .34], .46 + .06 * wave(2, X)); },
+  cache(X, Y, v, light, cx, cy) { put("cache" + some(2, cx, cy), X, Y + 9); const u = (time * .4 + hash(cx, cy)) % 3; if (u < 1 && !calm) fleck(X - 2 + u * 4, Y + 10, 12, [1, .92, .6], 2 * Math.sin(u * 3.14), 3); light(X, Y + 9, 14, 78, v ? EL[v[1]] : [1, .74, .34], .46 + .06 * wave(2, X));
+    // a ward: a strip of paper teeth across the lid, in its colour, with its sign on a seal in the middle
+    if (v) { spr("wardteeth", X, Y + 9.2, { m: 9, z: 7, c: EL[v[1]].map(q => .3 + q * .8) }); spr("sign" + v[1], X, Y + 9.3, { m: 6, z: 8, c: [1.25, 1.2, 1.05], k: .9 + (calm ? 0 : .3 * Math.sin(time * 4)) }); } },
   heap(X, Y, v, light, cx, cy) { put("heap" + some(3, cx, cy), X, Y + 10); }, salvage(X, Y, v, light, cx, cy) { put("part" + some(3, cx, cy), X, Y + 8); }, item(X, Y, v, light, cx, cy) { put("item" + some(6, cx, cy), X, Y + 8); },
   grave(X, Y, v, light, cx, cy) { const s = some(2, cx, cy); put("grave" + s, X, Y + 6); light(X - 8, Y + 9, 14, 46, [1, .66, .34], .32); for (let i = 0; i < 3; i++) { const u = calm ? .4 : (time * .12 + hash(i, cx, cy)) % 1; fleck(X + Math.sin(u * 6 + i * 2) * 9, Y + 7, 6 + u * 34, [.62, .74, 1], .7 * Math.sin(u * 3.14)); } },
   lore(X, Y, v, light, cx, cy) { const s = some(4, cx, cy); put("lore" + s, X, Y + 8); for (let i = 0; i < 5; i++) { const u = calm ? i / 5 : (time * .16 + i / 5) % 1, w = S.world; glyph(w.charCodeAt((i * 3 + cx) % w.length), X + (hash(i, cx) - .5) * 20 + Math.sin(u * 4 + i) * 4, Y + 9, { z: 10 + u * 26, c: [1 - u, .8 * (1 - u), .42 * (1 - u)], k: 1 }); } light(X, Y + 8, 14, 84, [1, .84, .50], .5 + .06 * wave(2, X)); },

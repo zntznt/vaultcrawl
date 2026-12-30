@@ -42,6 +42,7 @@ SENSE = next(t for t in TOYS if isinstance(t, Senses))      # what each keeper k
 BED = next(t for t in TOYS if t.name == "bed")               # where each of them sleeps
 BODY = next(t for t in TOYS if t.name == "body")             # what you are made of
 SHY = next(t for t in TOYS if t.name == "shy")               # what has burnt them, and who steps aside
+PLATES = next(t for t in TOYS if t.name == "plates")         # what lies in the floor and feels a weight
 PIECES = next(t for t in TOYS if t.name == "pieces")         # what the fallen leave, and who has it on
 
 HP, ATK = 30, 4                       # the player, before any room is lit
@@ -629,13 +630,15 @@ class Relit(Game):
         laid, now = self._fit(left, damp, me, self._seeds(seeds), {*stand.values()}), {id(a): (a.x, a.y) for a in foes}
         mine = [a for a in foes if self.hostile(self.player, a)]
 
-        def felt(marks, stand, you, held):
+        over = [(own or at, at), *((now[i], stand[i]) for i in now), ((self.player.x, self.player.y), me)]
+
+        def felt(marks, stand, you, held, over=()):
             with self.as_if([(a, stand[id(a)]) for a in foes], you):
-                shy, now = SHY.after(self, marks, damp, held)      # who has had enough of that colour will be standing somewhere else
+                shy, now = SHY.after(self, marks, damp, held, over)      # who has had enough of that colour will be standing somewhere else
                 with self.as_if([(w["who"], w["to"]) for w in shy]):
                     return shy, sum(self.feels(a, now.get((a.x, a.y), (0,))[0], wait=1) for a in mine)
         had, less = felt(left, now, None, SHY.frozen(gone, now))
-        shy, gain = felt(left if laid is None else laid, stand, me, froze | SHY.frozen(gone, stand))
+        shy, gain = felt(left if laid is None else laid, stand, me, froze | SHY.frozen(gone, stand), over)
         gain, had = gain - less, {(id(w["who"]), w["to"]) for w in had}
         return dict(shy=[w for w in shy if (id(w["who"]), w["to"]) not in had], lit=lit, seeds=seeds, stand=stand, me=me, froze=froze, gain=max(0, gain), moved=sum(stand[id(a)] != (a.x, a.y) for a in foes))
 
@@ -655,11 +658,13 @@ class Relit(Game):
         self._sow("body", *would["seeds"])
         for a in list(self.actors):                # waking one can bring more
             if (to := would["stand"].get(id(a), (a.x, a.y))) != (a.x, a.y):
+                self.passes((a.x, a.y), to)
                 a.x, a.y = to
                 self._rouse(a)
             if id(a) in would["froze"]:
                 a._staggered = max(1, getattr(a, "_staggered", 0))
         if would["me"] != (self.player.x, self.player.y):
+            self.passes((self.player.x, self.player.y), would["me"])
             self.player.x, self.player.y = would["me"]
             self.phased = True                     # it carried you: that is not a dodge
         for c, e in would["lit"]:
@@ -729,6 +734,7 @@ class Relit(Game):
         self.deed = "lay" if self.held is None else "hurl"
         if hit["kind"] == "held":
             self.held = None
+            self.passes(hit["at"], hit["at"])
             self._let_go(hit)
             return True
         _spend_matter(self.system("salvage").inventory(self), 1)
@@ -850,6 +856,12 @@ class Relit(Game):
         for lying in (self.system("structures").crystals, self.system("decay").corpses, getattr(self.level, "bodies", {}), getattr(self, "fell", {})):
             if c in lying:
                 lying[to] = lying.pop(c)
+        self.passes(c, to)
+
+    def passes(self, c, to):
+        """Something has gone over the floor from here to there, or come down where it is: whatever feels a weight is told."""
+        for toy in TOYS:
+            toy.passed(self, c, to)
 
     def tipped(self, c, way) -> dict | None:
         """What working this machine would do: the marks it leaves, and where everyone ends up."""
@@ -891,6 +903,7 @@ class Relit(Game):
         self.marks = would["put"]
         for a in list(self.actors):                # waking one can bring more
             if (a.x, a.y) != would["stand"].get(id(a), (a.x, a.y)):
+                self.passes((a.x, a.y), would["stand"][id(a)])
                 a.x, a.y = would["stand"][id(a)]
                 self._rouse(a)
         self.rigs[c][1] = COOL + 1
@@ -966,6 +979,7 @@ class Relit(Game):
             if ok and not self.fair():             # it would shut you in
                 who.x, who.y = c
                 return
+        self.passes(c, w["to"])
         self.fx.append(dict(t="fly", b=tag(who) if who else 0, at=[*c], to=[*w["to"]], into=[*w["at"]], stop=w["stop"]))
         if who is None:
             if w["stop"] in ("who", "load"):       # what is loaded goes off on whatever it meets
@@ -1014,10 +1028,12 @@ class Relit(Game):
             c, to = would["at"], would["to"]
             if foe is not None:
                 self.log(f"You shove what is left of it into {foe.name}.")
+                self.passes(c, to)
                 self._burst(c, to)
             else:
                 self._slide(c, to)
         elif kind == "along":
+            self.passes((foe.x, foe.y), would["to"])
             foe.x, foe.y = would["to"]
             self.log(f"You shove {foe.name}.")
         else:
@@ -1119,7 +1135,8 @@ class Relit(Game):
     def route(self, goal, avoid=()):
         """The first step of the shortest walk to `goal`, through houses' doors if need be; None if there is none.
         It keeps off whatever would carry you away, unless there is no other way."""
-        return self._way(goal, {*avoid, *(c for t in TOYS for c in t.skirt(self))}) or self._way(goal, avoid)
+        wards = [c for c, v in self.system("caches").caches.items() if v["peril"]]
+        return self._way(goal, {*avoid, *wards, *(c for t in TOYS for c in t.skirt(self))}) or self._way(goal, avoid)
 
     def _way(self, goal, avoid):
         me = (self.player.x, self.player.y)
@@ -1971,7 +1988,8 @@ class Relit(Game):
             a.x, a.y = to
         elif other is None and to != (self.player.x, self.player.y) and to not in lit \
                 and (to not in self.marks or getattr(a, "small", False)):    # the loose ones do not look where they step
-            a.x, a.y = self.glide(to, d, a)
+            a.x, a.y = end = self.glide(to, d, a)
+            self.passes(to, end)
         a._acted_turn = self.turn
         return True
 
@@ -2429,6 +2447,7 @@ class Relit(Game):
         if self.actor_at(*to) is None and (end := self.glide(to, (dx, dy))) != to:
             self.player.x, self.player.y, self.slid = end[0] - dx, end[1] - dy, (dx, dy)       # it is all one step
             self.fx.append(dict(t="ride", how="ice", path=[[*was], [*to], [*end]], me=True, to=[*end]))
+            self.passes(to, end)
         out = super().try_move(dx, dy)
         if (self.player.x, self.player.y) != was:
             self.run = 1 if BODY.ails(self, "stutter") else self.paced((dx, dy))
