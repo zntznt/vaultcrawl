@@ -42,7 +42,7 @@ class Lone(Toy):
                     g._overlay.pop((leaf[0] + i * d + j * q, leaf[1] + j * d + i * q), None)
         if know is not None and not hasattr(know, "_leaf"):
             know._leaf = know._occludes
-            know._occludes = lambda g, x, y: g.lap((x, y)) in g.level.__dict__.get("leaves", ()) or know._leaf(g, x, y)
+            know._occludes = lambda g, x, y: bool(leaves := getattr(g.level, "leaves", None)) and g.lap((x, y)) in leaves or know._leaf(g, x, y)
 
     # ---------------------------------------------------------------- what tears it
     def tear(self, g, note):

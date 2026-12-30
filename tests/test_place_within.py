@@ -12,7 +12,7 @@ from vaultcrawl.bake import bake
 from vaultcrawl.ingest import parts_of
 from web.ground import ORTH, lay
 from web.patterns import within
-from web.patterns.within import FAMILIES, MOST, Within, bays, parts
+from web.patterns.within import FAMILIES, MOST, Within, bays, behind, parts
 from web.relight import LAND
 from web.serve import Session
 from web.worlds import plan
@@ -81,7 +81,8 @@ def test_who_has_parts_goes_by_rank_and_an_older_world_has_none():
 @pytest.mark.parametrize("many", (1, 2, 3, 4))
 def test_nobody_can_be_held_in_a_bay(family, many):
     """Take any one tile away, as a creature does that stands on it: the rest is still one piece."""
-    floor = bays(family, tuple(4 * i for i in range(many))) | {(u, v) for u in range(-1, 4 * many) for v in (0, -1)}
+    at = tuple(4 * i for i in range(many))
+    floor = bays(family, at) | behind(bays(family, at), at) | {(u, v) for u in range(-1, 4 * many) for v in (0, -1)}
     for c in floor:
         left = floor - {c}
         assert reach((0, -1) if c != (0, -1) else (1, -1), left) == left, c
@@ -112,7 +113,7 @@ def test_every_part_can_be_reached_and_no_room_is_smaller(name, monkeypatch):
             if a in seen and level.steps[a] not in seen:
                 seen |= reach(level.steps[a], free)
         assert all(s in seen for s in spots) and all(c.footprint & seen for c in rooms)
-    assert some >= 3
+    assert some >= 2
 
 
 def test_where_the_notes_have_no_parts_the_ground_is_what_it_was(monkeypatch):

@@ -186,19 +186,16 @@ def neighbours(notes, spots, near) -> list:
     return out
 
 
-WIDER = 5
-
-
 def town(g: Ground, notes, size, ways):
     *notes, heart = notes
     g.clear(heart, (0, 0), 5)
     spots, r = [], 0
     while len(spots) < len(notes):
-        r = r + 9 if r else 12 + WIDER * (heart in g.parts)       # the hall in the middle may have parts, and a street still goes by it
+        r = r + 9 if r else 12
         ring, turn = min(int(math.tau * r / 11), len(notes) - len(spots)), g.rng.random() * math.tau
         spots += [(round(math.cos(a) * r * 1.15), round(math.sin(a) * r * .9) + 1) for k in range(ring) for a in [turn + math.tau * k / ring]]
     steps = [g.house(n, at) for n, at in zip(neighbours(notes, spots, g.near), spots)]
-    land = max(r, 9 + WIDER * (heart in g.parts)) + 8
+    land = max(r, 9) + 8
     g.open |= g.ragged(disc((0, 0), land, .9))
     turn = math.pi / 2
     for k in range(ways + 1):

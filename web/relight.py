@@ -46,6 +46,7 @@ SHY = next(t for t in TOYS if t.name == "shy")               # what has burnt th
 PLATES = next(t for t in TOYS if t.name == "plates")         # what lies in the floor and feels a weight
 FOLDS = next(t for t in TOYS if t.name == "folds")           # rooms that touch
 PIECES = next(t for t in TOYS if t.name == "pieces")         # what the fallen leave, and who has it on
+FELT = [t for t in TOYS if type(t).felt is not Toy.felt]      # who has a say in how much a wound is felt
 
 HP, ATK = 30, 4                       # the player, before any room is lit
 #        danger: 0  1  2   3   4   5   6
@@ -1093,12 +1094,16 @@ class Relit(Game):
         return dict(self.still[tuple(start)])
 
     def _walked(self, start) -> dict:
-        far, q = {tuple(start): 0}, deque([tuple(start)])
+        far, q, no, free = {tuple(start): 0}, deque([tuple(start)]), set(), self.level.walkable
         while q:
             x, y = q.popleft()
             for dx, dy in ORTH:
                 n = (x + dx, y + dy)
-                if n not in far and self.level.walkable(*n):
+                if n in far or n in no:
+                    continue
+                if not free(*n):
+                    no.add(n)                      # a wall is asked about once, not from every side
+                else:
                     far[n] = far[x, y] + 1
                     if n in self.steps:            # nobody stops on a threshold
                         n = self.steps[n]
@@ -1246,7 +1251,7 @@ class Relit(Game):
         n = homely(a, n) if how == "blast" else n
         n = min(n, a.max_hp // CAP) if a.allegiance == "companion" else n      # yours bears no more at once than you do
         n = t.takes(self, a, n, how, wait) if (t := self.trade(a)) and n > 0 else n
-        for toy in TOYS:
+        for toy in FELT:
             n = toy.felt(self, a, n, how, wait)
         return n
 

@@ -25,6 +25,5 @@ def all_of() -> list:
     from web.patterns.court import Court
     from web.patterns.lone import Lone
     from web.patterns.street import Street
-    from web.patterns.void import Void
     from web.patterns.within import Within
-    return [Within(), Court(), Street(), Lone(), Void()]
+    return [Within(), Court(), Street(), Lone()]

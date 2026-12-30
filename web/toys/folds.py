@@ -80,7 +80,7 @@ class Folds(Toy):
         return best and best[4:]
 
     def shut(self, g, c) -> bool:
-        ends = self.at(g).get(c)
+        ends = g.level.toys["folds"].get(c) if "toys" in g.level.__dict__ and "folds" in g.level.toys else None      # asked for every tile of every walk
         return bool(ends) and not (ends[0] in g.lit or ends[1] in g.lit)
 
     def solid(self, g):
