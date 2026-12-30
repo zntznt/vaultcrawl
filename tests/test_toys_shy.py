@@ -36,6 +36,13 @@ def told(g):
     return (SHY.show(g, EVERY) or {}).get("goes", [])
 
 
+def test_the_page_can_ask_about_one_hurt_in_a_turn_that_never_ended(field):
+    g, a, _ = field(you=0)
+    SHY.blown(g, {(a.x, a.y): (2, 1 << FIRE)})
+    assert a.burnt[FIRE] == 1 and not hasattr(a, "fears")
+    assert SHY.show(g, EVERY)["worn"][0][1:] == [[], {"fire": 1}]
+
+
 def test_the_scrap_is_there_after_the_second_wound_and_not_before(field):
     g, a, (x, y) = field(you=0)
     burn(g, a, n=1)
