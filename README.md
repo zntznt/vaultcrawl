@@ -1,10 +1,45 @@
-# vaultcrawl
+# Vaultcrawl
 
-<!-- Status: Current | Last updated: 2026-07-23 -->
+A game that grows out of a folder of notes. Every note is a room, and the links between them make the land.
+You are a small book that got up and walks.
 
-Generate a traditional roguelike world from a folder of markdown notes (an Obsidian
-vault, or any `.md` directory). A personal knowledge graph *is* a world model — notes
-are rooms, links are corridors, your most-linked obsession is the final boss.
+**[Play it in your browser](https://zntznt.com/vaultcrawl/play/)**, in an invented notebook about an island. Nothing to
+install. The first visit downloads about 8 MB, and your run stays in that browser.
+
+[![Vaultcrawl. You, a little book with a lantern, beside a room cut out of squared paper, with the words of its note on the floor.](docs/pic/card.png)](https://zntznt.com/vaultcrawl/)
+
+It is turn-based, played on tiles, and made of cut paper.
+
+- **The land comes from the links.** Notes linked one after another make a road, many round one a town, each to all a maze.
+  Notes that nobody linked stand alone on a plain.
+- **Fights are sums on the floor.** All that lies on a square adds up, and is multiplied by how many elements are in it.
+  There are six: fire, water, charge, ice, acid and light.
+- **You come in four parts**, and what you do in a turn decides which of them is hit.
+- **Eighteen kinds of creature**, after the alebrijes of Mexico, each with an attack of its own. Not every dark room has to be
+  won by fighting.
+- **Ten people** go about their own business, whether you look or not.
+
+## Play it on your own notes
+
+You need Python 3.10 or newer, and nothing else. Any folder of `.md` files will do, an Obsidian vault for one.
+
+```bash
+git clone https://github.com/zntznt/vaultcrawl
+cd vaultcrawl
+python3 -m vaultcrawl.bake sample_vault -o my-world.json
+python3 -m web.serve my-world.json --vault sample_vault
+```
+
+That plays the sample notes that come with it. Put the path of your own folder in both places instead.
+There is a terminal version too: `python3 -m runtime.play my-world.json`.
+
+Your notes stay on your computer: the game sends nothing anywhere, and its page opens only on that computer.
+`my-world.json` holds pieces of your own wording, so keep it as private as the notes. A note tagged `#private` is left
+out; [Privacy & honest limits](#privacy--honest-limits) says how far that goes.
+
+---
+
+## How it is made
 
 The whole design rests on one separation:
 
@@ -17,17 +52,10 @@ Everything except the LLM step is deterministic: the same vault content always b
 the same world. The LLM runs once, offline, at bake time, and its output is frozen into
 the manifest — so the game runtime never needs a model.
 
----
+## The baked world
 
-## Quickstart (no dependencies, no API key)
-
-```bash
-cd vaultcrawl
-python -m vaultcrawl.bake sample_vault -o examples/world.json
-```
-
-The default generator is a deterministic offline stub, so this runs on a stock Python
-3.10+ with nothing installed. Output:
+The `bake` command above writes the world to a JSON file. The default generator is a deterministic offline stub, so this runs on a stock
+Python 3.10+ with nothing installed. For `sample_vault` it says:
 
 ```
   The Philosophy Archives  (seed ccee0b8af9afe4f7)
@@ -44,8 +72,6 @@ The default generator is a deterministic offline stub, so this runs on a stock P
     - The Patient Meridian  (observatory, floors 4-18)
     - The Fevered Engine-Yard  (foundry, floors 12-26)
 ```
-
-Point it at your own vault: `python -m vaultcrawl.bake /path/to/vault -o world.json`.
 
 ---
 
