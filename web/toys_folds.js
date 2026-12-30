@@ -7,10 +7,11 @@
 // every country writes on its own paper: [the sheet, its ink, its ruling, how it is ruled]
 const SHEETS = {
   archive: ["#5a4632", "#a88a5a", "#dcc596", "#f3e6c0", "#fffaea", "#4a3426", "#c0604a", "margin"], garden: ["#34452a", "#7c9460", "#bfd09a", "#e2ebc4", "#fafdec", "#2c5a34", "#8cb070", "lines"],
-  crypt: ["#3a3440", "#857c8c", "#bdb4ba", "#e2dbd8", "#f8f4ee", "#241c2c", "#141018", "border"], foundry: ["#122a4a", "#24507c", "#3a76a8", "#5c9cca", "#a4d2ee", "#e8f6ff", "#86bce0", "grid"],
+  catacomb: ["#3a3440", "#857c8c", "#bdb4ba", "#e2dbd8", "#f8f4ee", "#241c2c", "#141018", "border"], foundry: ["#122a4a", "#24507c", "#3a76a8", "#5c9cca", "#a4d2ee", "#e8f6ff", "#86bce0", "grid"],
   observatory: ["#3e345a", "#82749e", "#bcaed0", "#e0d8ec", "#fbf6ff", "#46327a", "#a48cc8", "grid"], spire: ["#3c566e", "#84a4ba", "#bcd4e0", "#e2f0f4", "#ffffff", "#2a4a70", "#c84a50", "post"],
   wastes: ["#5a3c2a", "#a88868", "#d2bc9c", "#ece0c8", "#fffaf0", "#3a1e12", "#8a3a24", "lines"], marsh: ["#3a4030", "#7e8660", "#b4b688", "#d8d8ae", "#f4f2d4", "#2e3a3a", "#5e7a70", "staves"] };
-const [a0, a1, a2, a3, a4, a5, a6, RULED] = SHEETS[HERE.biome] || SHEETS.archive, P = R(a0, a1, a2, a3, a4), INK = rgb(a5), RULE = rgb(a6), DK = rgb("#120d18"), TAPE = R("#5c1420", "#a82e34", "#e06a58");
+let P, INK, RULE, RULED;
+const DK = rgb("#120d18"), TAPE = R("#5c1420", "#a82e34", "#e06a58");
 const DAY = R("#7a3a14", "#c8762c", "#f6b85a", "#ffe2a0", "#fff6d8"), NIGHT = R("#05060f", "#0b1022", "#141c3a", "#22305a", "#3a4c80");
 // the sheet as it was written, laid flat: u across it, 0 to 27, v along it. `b` is how much light falls on this bit
 const page = (u, v, b, x, y) => { let c = ramp(P, b + (hash(u >> 1, v >> 1, 41) - .5) * .05, x, y); const q = v & 7, l = v >> 3;
@@ -20,7 +21,7 @@ const page = (u, v, b, x, y) => { let c = ramp(P, b + (hash(u >> 1, v >> 1, 41) 
   if (u >= from && u <= to && word && (q === 3 || q === 4 && hash(u, l, 9) > .45 || q === 2 && hash(u, l, 11) > .72)) c = c.map((k, i) => lerp(k, INK[i], q === 3 ? .85 : .6)); return c; };
 const pleat = v => { const q = v & 15; return q < 8 ? .9 - q * .02 : .56 + (q - 8) * .015; };                                       // one to the light, one away from it
 const ridge = v => (v & 15) === 0 ? 1 : (v & 15) === 8 ? -1 : 0;
-MORE.sprites.push(make => {
+MORE.sprites.push(make => { const own = SHEETS[S.regions[S.land]?.biome] || SHEETS.archive; P = R(...own.slice(0, 5)); INK = rgb(own[5]); RULE = rgb(own[6]); RULED = own[7];
   // what stands: `n` pleats of `w`, from x0 on, `h` high, each with a slanting top and foot
   const stand = (g, x0, n, w, y0, h, seed, dim = 0) => { for (let i = 0; i < n * w; i++) { const k = i / w | 0, t = i % w / w, up = k & 1, s = Math.round((up ? t : 1 - t) * Math.min(4, w * .55)), x = x0 + i;
     for (let y = 0; y < h; y++) g.p(x, y0 + s + y, page((i * 28 / (n * w) | 0), y + seed, (up ? .5 : .88) - dim - (y > h - 5 ? .12 : 0) + (i % w === 0 ? (up ? -.2 : .12) : 0), x, y), .1); g.p(x, y0 + s, P[4], .25); g.p(x, y0 + s + h - 1, P[1]); } };
