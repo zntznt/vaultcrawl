@@ -180,7 +180,8 @@ def test_the_page_never_offers_what_does_not_work(tmp_path, monkeypatch, seed):
             assert g.turn == turn + 1
             i = next((i for i, f in enumerate(g.fx) if f["t"] == "boom"), len(g.fx))
             hits = {f["b"]: f["n"] for f in g.fx[i:] if f["t"] == "hit" and not f["a"] and "link" in f}   # a blast is nobody's blow
-            assert sum(n for b, n in hits.items() if b in foes) == would["hurt"]
+            sure, tied = (sum(n for b, n in got if b in foes) for got in (hits.items(), [(f["b"], f["n"]) for f in g.fx[i:] if f["t"] == "fate"]))
+            assert sure <= would["hurt"] <= sure + tied        # who shares a fate may have lost some of it before its own turn came
             assert (me in hits) == bool(would["me"]) or g.boons["figure"]
             took[name] += 1
         elif st["can"]:

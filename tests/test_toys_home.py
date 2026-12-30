@@ -39,10 +39,12 @@ def test_what_the_same_tile_does_to_you_and_to_it(held, lies, you, it):
     assert was - a.hp == it
 
 
-def test_a_blow_is_a_blow_and_a_burden_is_enough(held):
+def test_a_blow_is_a_blow_and_who_is_at_home_nowhere(held):
     g, a = held
     assert g.takes(a, g.might(), "blow") == g.might()
     a.burden = "plate"
+    assert at_home(a) is None
+    a.burden, a.kind = "", "scribe"                # beaten with its own words, so they have to hurt it
     assert at_home(a) is None
 
 

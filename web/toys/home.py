@@ -6,7 +6,7 @@
 So what a tile does to it is still all the power there times the kinds in it, only counted its way. The arithmetic for you does not change, and a blow
 is a blow. What undoes what: fire and water, acid and light, as on the ground; fire melts ice; and ice shuts water, and so the charge in it, away.
 
-One with a burden has a rule of its own already and is at home nowhere. The rule is `homely`, and `Relit.takes` asks it first, so every number the page
+One with a burden has a rule of its own already and is at home nowhere; nor is a Scribe, which is beaten with its own words. The rule is `homely`, and `Relit.takes` asks it first, so every number the page
 promises has it in it.
 """
 from __future__ import annotations
@@ -26,7 +26,7 @@ def at_home(a):
     """In which colour, or None."""
     from web.toys.heavy import burden
     e = getattr(a, "home", None)
-    return None if e is None or burden(a) else e
+    return None if e is None or getattr(a, "kind", "") == "scribe" or burden(a) else e
 
 
 def homely(a, n):
