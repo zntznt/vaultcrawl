@@ -37,7 +37,9 @@ let shed = 0; const spark = { smoulder: (x, y) => bit({ x: x + (shed++ % 2 ? 9 :
 let due = 0;
 MORE.toys.body = (d, light) => { if (d !== last) { last = d; figure(d); }
   const page = d.page; if (page?.at) { const w = page.who && find(page.id), [x, y] = w ? at(w) : px2(page.at); spr("bdleaf", x, y + (w ? 2 : 8), { m: 6, z: w ? 40 : 0 }); if (!w) { brackets(x, y, page.on > 1 ? [1.2, 1, .6] : [.5, .46, .4], .8); light(x, y, 12, page.on > 1 ? 110 : 40, [1, .92, .7], page.on > 1 ? .5 : .2); if (page.on > 1) tagline("x2", x, y + 6, 26, [1.2, 1.05, .7]); } }
-  if (!st.alive || calm || time < due) return; due = time + .45; const ill = d.parts.filter(p => p.ill).map(p => p.ill[0]); if (ill.length) spark[ill[shed++ % ill.length]]?.(...image(...at(me))); };
+  if (!st.alive || calm || time < due) return; due = time + .45;
+  const here = st.rests.filter(i => st.vis.includes(i)); if (here.length) { const i = here[Math.random() * here.length | 0], [x, y] = px2([i % CW, i / CW | 0]); bit({ x, y: y + 6, h: 4, vh: 16, g: -6, life: 1.4, c: [1.1, .95, .6], k: 1.2 }); }      // where there is rest left, it rises off the floor
+  const ill = d.parts.filter(p => p.ill).map(p => p.ill[0]); if (ill.length) spark[ill[shed++ % ill.length]]?.(...image(...at(me))); };
 MORE.acts.body = f => { const [x, y] = at(me);
   if (f.what === "ill") { later(.5, () => announce(`${f.name}${f.bad > 1 ? `, ${["", "", "serious", "grave"][f.bad]}` : ""}`, f.say)); hoop(x, y, 8, 46, .6, rgb(HUE[mine()?.parts.find(p => p.k === f.part)?.ill?.[0]] || "#ff8a5a"), { n: 50 }); return; }
   if (f.what === "blink") { const [a, b] = px2(f.at), [X, Y] = px2(f.to), dx = nigh(X - a, LX), dy = nigh(Y - b, LY); for (let i = 0; i < 12; i++) bit({ x: a + dx * i / 12, y: b + dy * i / 12, h: 14, vh: 10, g: 20, life: .3 + i * .03, c: [1.5, 1.4, .6], k: 1.8 }); hoop(X, Y + 4, 30, 6, .3, [1.4, 1.3, .5], { n: 34 }); return; }
@@ -46,7 +48,8 @@ MORE.acts.body = f => { const [x, y] = at(me);
 // ---- said
 MORE.tips.push((cx, cy) => { const p = mine()?.page; if (!p?.at || p.at[0] !== cx || p.at[1] !== cy) return null; return p.who ? null : [`the page of ${p.name}`, `Within ${p.near} squares of it that power counts double, and further off it sleeps. A creature that is nearer to it than to you goes for it, and has it if its attack lands there. Step onto it to have it back.`]; });
 MORE.of.push(w => mine()?.page?.who && w.id === mine().page.id ? ` It has your page of ${mine().page.name}: fell it, and the page falls.` : "");
-LESSONS.push(["flesh", s => s.toys.body?.parts.some(p => p.has < p.most), "Where a blow finds you", "Your life is in your head, arms, torso and legs. A step puts your legs at risk, your hands your arms, an art your head, and standing still your torso. What comes to nothing is injured."],
+LESSONS.push(["rest", s => s.can.some(c => c[3].startsWith("Rest in the light")), "Rest runs out", "A lit room has only so much rest in it, and it does not come back. Where there is some left, sparks rise off the floor. The next room you light has its own."],
+  ["flesh", s => s.toys.body?.parts.some(p => p.has < p.most), "Where a blow finds you", "Your life is in your head, arms, torso and legs. A step puts your legs at risk, your hands your arms, an art your head, and standing still your torso. What comes to nothing is injured."],
   ["ill", s => s.toys.body?.parts.some(p => p.ill), "You are injured", "That part holds less life until it is well, and coming to nothing again makes it worse. Every injury takes something and lets you do something new. Point at its name to read how it ends."]);
 MORE.help.push(() => ["", "Your body", "Four parts: a blow finds your legs when you step, your arms when you use your hands, your head when you use an art, and your torso when you stand still. A part that comes to nothing is injured: light, then serious, then grave."], () => ["q", "What an injury lets you do", "Blink two squares when your legs stutter, or choose which power sleeps while its page is loose."]);
 }

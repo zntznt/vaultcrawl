@@ -114,6 +114,25 @@ class Body(Toy):
         for q in gone if g.player.hp > 0 else ():
             self._harm(g, f, q)
 
+    def yields(self, g) -> tuple:
+        """What gives way when you are thrown out: (part, how much life that is). Never your last."""
+        has = self.of(g)["has"]
+        part = next((q for q in ("legs", "torso", "arms", "head") if has[q]), "legs")
+        return part, min(has[part], g.cap(), max(0, g.player.hp - 1))
+
+    def lame(self, g, by):
+        """You are thrown out, and something in you does not come through it. A copy of you may take your place."""
+        from web.relight import tag
+        if g.standins:
+            g.standins -= 1
+            return g._pop("figure")
+        f, (part, n) = self.of(g), self.yields(g)
+        f["has"][part] -= n
+        g.player.hp -= n
+        g.fx += [dict(t="hit", a=0, b=tag(g.player), at=[g.player.x, g.player.y], n=n, link=0, by=by.name, how="throw", what=0), dict(t="body", what="hit", part=part)]
+        g.log(f"{by.name} hits you for {n}.", ambient=True)
+        self._harm(g, f, part)
+
     def _harm(self, g, f, part):
         had = f["ill"].get(part)
         if had:
@@ -326,7 +345,7 @@ class Body(Toy):
                         others=[[k, BOONS[k][0]] for k, n in g.boons.items() if n > 0 and k not in ONCE and k != page["kind"]] if page["at"] is None and not g.marks else [])
         full = shares(f["whole"])
         return dict(parts=[dict(k=q, has=f["has"][q], most=self.holds(f, q), whole=full[q], ill=(i := f["ill"].get(q)) and [i["what"], *INJURIES[i["what"]], i["bad"], WORDS[i["bad"]], max(0, ROOMS - g.relit + i["lit"]) if i["bad"] == 1 else 0]) for q in PARTS],
-                    whole=f["whole"], page=kept, blink=f["blink"], ways=[[k, [*c], ahead.get(c, (0,))[0] and g.born(ahead[c][0]), g.haven(c)] for k, c in self.blinks(g).items()])
+                    whole=f["whole"], page=kept, blink=f["blink"], ways=[[k, [*c], g.felt(ahead.get(c, (0,))[0]), g.haven(c)] for k, c in self.blinks(g).items()])
 
 
 TOYS = (Body,)

@@ -243,7 +243,7 @@ def test_every_power_does_what_it_says_to_the_ground(play):
     reset("sword")
     most = p.max_hp                                # what it does to you may leave you with less of that
     g._wound(None, 999)
-    assert p.hp == 20 - most // 3              # no single blast is the end of you
+    assert p.hp == 20 - most // 4              # no single blast is the end of you
     reset("rack")
     g.spare = 1
     add(g.marks, (x + 1, y), FIRE, 4, 3)

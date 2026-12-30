@@ -36,8 +36,7 @@ class Scale(Burden):
         for o in (g.player, *g.actors):
             n = 0 if o is a or o.hp < 1 or not self.near(g, a, o) else now.get((o.x, o.y), (0,))[0]
             if n and o is g.player:
-                n = 0 if g.standins else g.born(n)
-                n = min(o.hp, n and max(1, n - g.boons["mech"]))
+                n = min(o.hp, g.felt(n))
             elif n:
                 n = g.feels(o, n)
             if n := n + lost.get(id(o), 0):

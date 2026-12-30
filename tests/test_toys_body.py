@@ -84,7 +84,7 @@ def test_too_much_for_one_part_goes_on(game):
     g.at, g.deed = (g.player.x, g.player.y), "arms"
     g._wound(None, 9)
     f = BODY.of(g)
-    assert f["has"]["arms"] == 0 and f["has"]["torso"] == 9 and f["ill"]["arms"]["bad"] == 1 and g.player.hp == HP - 9
+    assert f["has"]["arms"] == 0 and f["has"]["torso"] == 11 and f["ill"]["arms"]["bad"] == 1 and g.player.hp == HP - 7      # and one wound takes a quarter of you at most
     g.wait(allow_heal=False)
     g.deed = "arms"
     g._wound(None, 2)                              # it has not come back since, so it is not hurt again

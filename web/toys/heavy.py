@@ -5,7 +5,7 @@ You see a sign by the room from outside, and that is a hint. The rule itself you
 Whoever lights such a room gets what is in it twice.
 
 And it does not go on for ever. Every attack on you after which it is no worse off than it ever was in this fight counts: it rests less, it strikes wider, and after ENOUGH
-of them it throws you out of its room, for THROW. Hurt it more than you had so far and the count begins again; walk out of its reach and it is forgotten. All of it is said beforehand.
+of them it throws you out of its room. That never kills you, but a part of you is injured by it: your legs, or if nothing is left in them, the next. Hurt it more than you had so far and the count begins again; walk out of its reach and it is forgotten. All of it is said beforehand.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from web.heavy import BURDENS
 from web.toys import Toy
 
 LEAST = 3                             # how hard such a one is at the very least
-ENOUGH, THROW = 6, 10                 # after how many attacks that found it no worse off it throws you out, and what that costs you
+ENOUGH = 6                            # after how many attacks that found it no worse off it throws you out
 
 
 def burden(a):
@@ -147,11 +147,10 @@ class Heavy(Toy):
 
     def throw(self, g, a):
         """It has had enough of you. You lie before its room, and it is back in its bed, whole."""
+        from web.relight import BODY
         p, door, name = g.player, self.at(g).get("doors", {}).get(a.source), a.name.split(" of ")[0]
         g.fx.append(dict(t="heavy", what="out", at=[p.x, p.y], say=f"{name} throws you out. Nothing you did to it has held: get something ready, or leave it be."))
-        g._wound(a, THROW, how="throw")
-        if not g.alive:
-            return
+        BODY.lame(g, a)
         if door and g.holders.get(a.source) is a and (a.x, a.y) in (room := set(g._room(a.source))):
             far = g._reach(tuple(door))
             to = min((c for c in far if g.level.walkable(*c) and c not in room and c not in g.marks and c not in g.steps and c not in g._gates and g.actor_at(*c) is None), key=lambda c: (far[c], c), default=None)
@@ -178,8 +177,10 @@ class Heavy(Toy):
     def warn(g, n) -> str:
         if n < 2:
             return ""
-        left = ENOUGH - n
-        return f"{n} attacks, and it is no worse off." + (f" {'One more' if left == 1 else f'{left} more'} and it throws you out, for {g.born(THROW)}." if left < 4 else " It strikes wider and rests less.")
+        from web.relight import BODY
+        left, (part, life) = ENOUGH - n, BODY.yields(g)
+        cost = "your Stand-in is gone" if g.standins else f"your {part} give{'s' * (part[-1] != 's')} way, for {life}"
+        return f"{n} attacks, and it is no worse off." + (f" {'One more' if left == 1 else f'{left} more'} and it throws you out: {cost}." if left < 4 else " It strikes wider and rests less.")
 
     def show(self, g, known):
         from web.relight import tag           # it is what loads this file

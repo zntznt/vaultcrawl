@@ -117,7 +117,7 @@ class Fates(Toy):
             return None
         due = lambda a: now.get((a.x, a.y), (0,))[0]
         end, yours, out = after(g, [(a, g.takes(a, due(a))) for a in sorted(up(g), key=lambda a: (a.x, a.y)) if due(a)]), self.yours(g), []
-        me = max(1, n - g.boons["mech"]) if (n := g.born(due(p))) and not g.standins else 0
+        me = g.felt(due(p))
         for n in sorted({m for _, m in who}):
             on, each = n == lost(p) and bool(yours), alike(who, n)
             seen = [a for a in each if (a.x, a.y) in known]

@@ -72,6 +72,8 @@ ARTS = {"Phase": (6, 0, "change places with a foe; the marks stay where they are
         "Recall": (4, 5, "every mark near you slides one step, whichever way you point"),
         "Echo": (99, 8, "the last blast is laid again, where it was")}
 MEND = 4                              # what a lit room gives back at once
+REST, BREATH = 12, 3                  # how much rest there is in a lit room, once and for all, and how much of it you get in a turn
+CAP = 4                               # one wound takes at most this part of the life you would have unhurt
 SPARKS = 3                            # what the arts below run on: slip a blow on foot, or land a reaction, to earn one
 ROOM = 6                              # how far a warden's own figures spread
 STEAM = 3                             # turns a cloud hides you
@@ -182,7 +184,7 @@ class Relit(Game):
         self.boons, self.beaten, self.lit, self.last_boon = Counter(), set(), set(), None
         self.region_rooms, self.opened_by, self.taken = {}, {}, Counter()     # which way each lit room opened, and how much of a room's power you have had already
         self.relit = self.spare = self.standins = self.run = self.blows = self.blasts = self.loops = 0
-        self.stepped = False
+        self.stepped, self.rested = False, Counter()      # and how much rest you have had from each light
         self.heading, self.law, self.sown, self.damp, self.held, self.fumes = None, PLAIN, [], None, None, []
         self.marks, self.steam, self.signed, self.sparks, self.ground, self.went, self.behind = {}, {}, {}, 2, None, {}, []
         self.yours, self.strays, self.lain, self.cause = set(), set(), {}, True       # which unsigned marks you brought about, which blasts nobody can blame on you
@@ -780,7 +782,7 @@ class Relit(Game):
             more.update(felt=there, gain=there - self.feels(foe, due(c)))
         if ahead and not survivable(to, ahead[1:], lambda t: self.level.walkable(*t) and t not in full):
             return None
-        return dict(kind="pull", foe=foe, to=me, me=self.born(due(to)) if due(to) else 0, **more)
+        return dict(kind="pull", foe=foe, to=me, me=self.felt(due(to)), **more)
 
     def _haul(self, would, dx, dy):
         """You step, and it comes. That is no clean dodge, so it earns no spark."""
@@ -1119,7 +1121,7 @@ class Relit(Game):
 
     def takes(self, a, n, how="blast", wait=0) -> int:
         """How much of a wound this one would feel: in what is left of this turn, or `wait` turns after it."""
-        n = min(n, a.max_hp // 3) if a.allegiance == "companion" else n      # yours bears no more at once than you do
+        n = min(n, a.max_hp // CAP) if a.allegiance == "companion" else n      # yours bears no more at once than you do
         n = t.takes(self, a, n, how, wait) if (t := self.trade(a)) and n > 0 else n
         for toy in TOYS:
             n = toy.felt(self, a, n, how, wait)
@@ -1179,9 +1181,17 @@ class Relit(Game):
         """The tile this one is after: yours, unless something else has its eye."""
         return next((c for t in sorted(TOYS, key=lambda t: t.name != "hunters") if (c := t.aims(self, a))), (self.player.x, self.player.y))      # whom it hates comes first
 
+    def cap(self) -> int:
+        """The most that one wound takes. It goes by what you would have unhurt: being hurt is no shelter."""
+        return max(1, BODY.of(self)["whole"] // CAP)
+
+    def felt(self, n) -> int:
+        """And what of it reaches you, past the powers that stand in the way."""
+        return max(1, n - self.boons["mech"]) if n and (n := self.born(n)) and not self.standins else 0
+
     def born(self, n) -> int:
         """How much of a wound of `n` you would feel."""
-        n = min(n, self.player.max_hp // 3)        # three mistakes, not one
+        n = min(n, self.cap())
         for t in TOYS:
             n = t.bears(self, n)
         return n
@@ -1657,8 +1667,7 @@ class Relit(Game):
         bare = () if lent is None else tiles.keys() - shut(lent)
         if not tiles:
             return None
-        k = len(a.score)                           # a whole attack landing on one tile is worth about one blow and a half
-        marks, power = dict(self.marks), max(2, -(-a.atk * 2 // (k * k + k)))
+        marks, power = dict(self.marks), max(2, -(-a.atk * 3 // 5))      # 3, 4, 5, 6, 8 for the five dangers, however many beats it has
         if self.boons["lectern"] and self.creature_look(a)[0] in self.beaten:
             power = max(1, power - self.boons["lectern"])
         for c, late in tiles.items():
@@ -1901,6 +1910,8 @@ class Relit(Game):
             return self._wound(att, att.atk, how="blow")
         if att.allegiance == "monster":
             return self._ping(dfn, att.atk, att)
+        if dfn.allegiance == "monster":            # one of yours, or a beast. The old rules know nothing of what it has lost so far
+            return self._ping(dfn, att.atk, att)
         return super().attack(att, dfn)
 
     def _blow(self, foe):
@@ -2022,6 +2033,21 @@ class Relit(Game):
         b = burden(att) or burden(getattr(att, "lord", None))
         where = self.lands.get(self.land, {}).get("name", "the hall")
         return f"Here lies you, slain by {name[0].lower() + name[1:] if name[:4] == 'The ' else name} in {where}, with {self.relit} room{'s' * (self.relit != 1)} lit." + (f"\n{b.word}: {b.rule}" if b else "")
+
+    def resting(self) -> str:
+        """Whose light you stand in: the note of a lit room, or the whole place where all of it is lit. Nothing in the dark."""
+        c = (self.player.x, self.player.y)
+        if c not in self._town_tiles:
+            return ""
+        return next((n for n in getattr(self.level, "room_of", {}) if n in self.lit and c in self._room(n)), f"land:{self.land}")
+
+    def rests(self) -> set:
+        """The squares where there is rest left to be had."""
+        rooms = [(n, set(self._room(n))) for n in getattr(self.level, "room_of", {}) if n in self.lit]
+        gone = set().union(*(r for n, r in rooms if self.rested[n] >= REST))
+        if self.rested[f"land:{self.land}"] >= REST:
+            return set().union(*(r for _, r in rooms)) & self._town_tiles - gone
+        return self._town_tiles - gone
 
     def _mend(self, n):
         p = self.player
@@ -2375,8 +2401,12 @@ class Relit(Game):
         p = self.player
         calm = not any(getattr(a, "awake", False) and gap((a.x, a.y), (p.x, p.y)) <= LEASH for a in self.actors)
         self.stepped, self.run = False, 0
-        if calm and allow_heal and (p.x, p.y) in self._town_tiles:
-            self._mend(3)                          # lit rooms are where you get your breath back
+        if calm and allow_heal and p.hp < p.max_hp and (room := self.resting()):      # lit rooms are where you get your breath back, as long as there is some
+            if n := min(BREATH, REST - self.rested[room], p.max_hp - p.hp):
+                self.rested[room] += n
+                self._mend(n)
+            else:
+                self.log("There is no more rest in this light.")
         super().wait(allow_heal=False)
 
     def encounter_resolve(self, *a, **k):

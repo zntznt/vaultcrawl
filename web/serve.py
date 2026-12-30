@@ -32,7 +32,7 @@ from web.figures import CLOCK, SMALL, WIDE, plan
 from web.marks import ELEMENTS
 from web.ground import disc
 from web.places import PLACES, RIGS
-from web.relight import ARTS, BODY, BOONS, BUILD, LAND, ROLE, Relit, boon_line, gap, tag
+from web.relight import ARTS, BODY, BOONS, BREATH, BUILD, LAND, REST, ROLE, Relit, boon_line, gap, tag
 from web.toys import TOYS
 from web.toys.beings import NAMES
 from web.toys.heavy import told, untold
@@ -351,7 +351,7 @@ class Session:
             self.due.update({tag(by[c]): n for c in gone if c in by})
         out = dict(
             realm=self.realm_id(), turn=g.turn, region=g.region_name, room=g.room_at(p.x, p.y),
-            me=dict(id=tag(p), x=p.x, y=p.y, hp=max(0, p.hp), max=p.max_hp, atk=p.atk, defense=p.defense, feels=g.born(ahead[0].get((p.x, p.y), (0,))[0]) if ahead else 0),
+            me=dict(id=tag(p), x=p.x, y=p.y, hp=max(0, p.hp), max=p.max_hp, atk=p.atk, defense=p.defense, feels=g.felt(n := ahead[0].get((p.x, p.y), (0,))[0] if ahead else 0), stand=bool(g.standins and g.born(n))),
             vis=self.flat(vis), actors=[self.actor(a) for a in g.actors if (a.x, a.y) in vis],
             things=self.things(known), toys={t.name: v for t in TOYS if (v := t.show(g, known)) is not None},
             props=[[*c, sorted(g.system("reactions").props.get(c, set()) | ({"wet"} if c in pools else set()))]
@@ -359,7 +359,7 @@ class Session:
             rigs=[[*c, kind, cool] for c, (kind, cool) in g.rigs.items() if c in known], push=self.push(), run=self.run(), behind=[] if BODY.deaf(g) else [[*at, max(1, n), g._title(a.source)] for a, n, at, _ in g.behind],
             place=[g.country(), PLACES.get(g.country(), ("",))[0]],
             weather="still air" if g.indoors else g.system("weather").weather, waypoint=wp,
-            hush=self.flat({*g._town_tiles, *g._weather_suppressed}),
+            hush=self.flat({*g._town_tiles, *g._weather_suppressed}), rests=self.flat(g.rests() & known) if g._on_surface() else [],
             ways=list(g.system("effects").collected), worn=g.system("effects").worn,
             sigils=[self.sigil(s) for s in sig.slots], slots=sig.max_slots(g),
             matter=salv.inventory(g).total(), stairs=g.on_stairs(),
@@ -614,8 +614,8 @@ class Session:
             more = [o for t in TOYS for o in t.can(g)]
             walk = [] if near_ or any(q[1] == "goto" for q in out) else sorted((o for o in more if o[1] == "goto"), key=lambda o: not o[4])[:1]      # G goes to one place: the best
             out += [o for o in more if o[1] != "goto" or o in walk]
-            if p.hp < p.max_hp and g._on_surface() and me in g._town_tiles:
-                out.append(["Space", "wait", None, "Rest in the light: 3 life a turn", p.hp * 2 < p.max_hp])
+            if p.hp < p.max_hp and g._on_surface() and (room := g.resting()) and (left := REST - g.rested[room]):
+                out.append(["Space", "wait", None, f"Rest in the light: {min(BREATH, left)} life a turn, {left} left here", p.hp * 2 < p.max_hp])
             if near_:
                 out += [["g", "goto", list(near_[0]), near_[2], False]] * (me not in g._graves)      # on a grave this key reads it
             if self.forgeable():

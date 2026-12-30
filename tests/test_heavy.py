@@ -77,7 +77,7 @@ def test_it_does_not_go_on_for_ever(play):  # noqa: F811
     """Attack after attack without a dent: it says so, strikes wider, and throws you out. A new wound begins the count again, and leaving ends it."""
     from tests.test_relight import arena
     from web.heavy import Burden
-    from web.toys.heavy import ENOUGH, THROW
+    from web.toys.heavy import ENOUGH
     g, a, at = arena(play)
     a.burden, a.low, BURDENS["none"] = "none", a.hp, Burden()
     try:
@@ -101,7 +101,7 @@ def test_it_does_not_go_on_for_ever(play):  # noqa: F811
         assert a.stir == 2
         a.stir = ENOUGH - 1
         HEAVY.over(g, a)
-        assert g.player.hp == 30 - THROW and not a.awake and a.hp == a.max_hp and a.stir == 0
+        assert g.player.hp == 24 and g.flesh["ill"]["legs"]["bad"] == 1 and not a.awake and a.hp == a.max_hp and a.stir == 0
     finally:
         del BURDENS["none"]
 
