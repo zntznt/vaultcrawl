@@ -186,8 +186,10 @@ class Hunters(Toy):
         s["n"] = len(g.fx)
         for note, a in list(at.get("held", {}).items()):
             if g.holders.get(note) is not a or a.allegiance != "monster":      # won over this very turn: before anybody is sent
+                if a.allegiance == "monster" and getattr(a, "bears", None) and a in g.actors:      # put out of its bed (web/toys/way_bed.py), but not felled yet
+                    continue
                 del at["held"][note]
-                if g.opened_by.get(note):          # it let go of its room (web/toys/ways.py): nobody was felled, and nobody won over
+                if g.opened_by.get(note) and not getattr(a, "bears", None) and a.allegiance != "companion":          # it let go of its room (web/toys/ways.py): nobody was felled, and nobody won over
                     continue
                 if a.allegiance != "monster":
                     self._good(g, self.house(a))

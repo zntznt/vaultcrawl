@@ -328,7 +328,7 @@ class Session:
                     calls=self.game._title(a.called.source) if getattr(a, "calling", 0) else "", called=a.called.source if getattr(a, "calling", 0) else "",
                     bound=tag(a.bound) if getattr(a, "bound", None) else 0, title=self.game._title(a.source), chain=getattr(a, "chain", 0),
                     lent=ELEMENTS[e] if getattr(a, "bound", None) and (e := self.game.lent(a, a.score[0][1])) is not None else "",      # two of one single colour have nothing to lend
-                    mind=self.game.sense.says(self.game, a),
+                    mind=self.game.sense.says(self.game, a), bed=self.game.bed.card(self.game, a) if a.allegiance == "monster" else "",
                     **(dict(says=t.says(self.game, a), trade=t.show(self.game, a)) if (t := self.game.trade(a)) and getattr(a, "awake", False) else {}))
 
     def state(self) -> dict:

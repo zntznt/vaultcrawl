@@ -75,5 +75,50 @@ def test_no_house_takes_a_room_that_was_let_go_of_for_a_fall(held, how):
     before = dict(hunters.mind(g)["hurts"])
     ways.give_up(g, note, how)
     g.wait()
-    assert note not in hunters.at(g)["held"] and {k: v for k, v in hunters.mind(g)["hurts"].items() if v} == {k: v for k, v in before.items() if v}
+    assert (note in hunters.at(g)["held"]) == (how == "bed") and {k: v for k, v in hunters.mind(g)["hurts"].items() if v} == {k: v for k, v in before.items() if v}
     assert not hunters.mind(g)["owes"]
+
+
+# ---------------------------------------------------------------- one way and another
+def test_whoever_was_put_out_of_its_bed_is_a_fall_once_it_is_felled(held):
+    _, g, note, a = held
+    hunters = next(t for t in TOYS if t.name == "hunters")
+    house = hunters.house(a)
+    assert house
+    g.wait()
+    before = hunters.mind(g)["hurts"][house]
+    next(t for t in TOYS if t.name == "bed").lights(g, note, a)
+    g.wait()
+    assert hunters.mind(g)["hurts"][house] == before
+    g.player.x, g.player.y = next(c for c in sorted(g._reach((a.x, a.y))) if g.actor_at(*c) is None)
+    g.kill(a)
+    g.actors = [o for o in g.actors if o is not a]
+    g.wait()
+    assert hunters.mind(g)["hurts"][house] == before + 1
+
+
+def test_a_robbed_keeper_leaves_its_bed_empty_and_takes_nothing_with_it(play, monkeypatch):  # noqa: F811
+    """Two ways in a row: its power, and then its room while it looks for whoever has it. There is one power in a room, and you have it."""
+    from web.toys.way_bed import STAY
+    from web.toys.way_gift import LEAD
+    g = play().game
+    gift, bed = (next(t for t in TOYS if t.name == n) for n in ("way_gift", "bed"))
+    steps = lambda n, b: min((d for c, d in g._reach(b).items() if max(abs(c[0] - gift.stands(g)[n]["at"][0]), abs(c[1] - gift.stands(g)[n]["at"][1])) < 2), default=0)
+    note, a, here = next((n, a, tuple(b)) for b, (n, a) in sorted(bed.beds(g).items()) if n in gift.stands(g) and g.subject(n) != "groceries" and steps(n, b) > 5)
+    a.awake, a.guarded = False, True
+    at = gift.stands(g)[note]["at"]
+    g.player.x, g.player.y = next(c for c in sorted(g._room(note)) if g.actor_at(*c) is None and g._sees(c, at) and max(abs(c[0] - at[0]), abs(c[1] - at[1])) < 2)
+    monkeypatch.setattr(type(g.sense), "senses", lambda *_: "")
+    gift.do(g, note)
+    assert sum(g.boons.values()) == 1 and note not in g.lit
+    far = g._reach(here)
+    g.player.x, g.player.y = max((c for c in far if c not in g._room(note) and c not in g.steps and c not in g._gates and g.actor_at(*c) is None and far[c] < 14), key=lambda c: (far[c], c))      # out, and round the corner
+    for _ in range(LEAD + 12):              # it finds it gone, and walks to where it stood
+        if g._reach(here).get((a.x, a.y), 0) > STAY + 1:
+            break
+        g.wait()
+    assert a.awake and (a.x, a.y) != here and g.alive
+    g.player.x, g.player.y = here
+    for _ in range(STAY + 1):
+        g.wait()
+    assert note in g.lit and g.opened_by[note] == "bed" and sum(g.boons.values()) == 1 and not g._full(note, a)
