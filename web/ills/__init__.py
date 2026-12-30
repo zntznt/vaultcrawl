@@ -56,6 +56,10 @@ class Ill:
         """The squares you see from `at`, given those you would. What creatures see is not asked here."""
         return seen
 
+    def aims(self, g, c, can: bool) -> bool:
+        """May you throw at this square, in reach, given that you may or may not by its lying open to you?"""
+        return can
+
     def offers(self, g, fight: bool) -> list:
         """What you can do now that you could not before: [argument, words, is it pressing]. The argument is a list of strings, sent back to `do`."""
         return []

@@ -649,7 +649,7 @@ class Relit(Game):
     def flung(self, dx, dy) -> dict | None:
         """The best throw that way. A crystal you carry comes down where it does most, and with none in hand a piece of matter
         hits anything in sight: a creature, a body, a crystal or a machine."""
-        me, best, held = (self.player.x, self.player.y), None, self.held
+        me, best, held, ails = (self.player.x, self.player.y), None, self.held, BODY.has(self)
         if held is None and self.system("salvage").inventory(self).total() < 1:
             return None
         foes, loads = {(a.x, a.y): a for a in self.actors if self.hostile(self.player, a)}, self.loads
@@ -659,7 +659,12 @@ class Relit(Game):
             at = {*foes, *((me[0] + dx * k, me[1] + dy * k) for k in range(1, THROW - 1))}
         for c in sorted(at, key=lambda c: (gap(c, me), c)):
             i, j = c[0] - me[0], c[1] - me[1]
-            if not 0 < gap(c, me) <= THROW or octant(i, j) != (dx, dy) or not self._sees(me, c):
+            if not 0 < gap(c, me) <= THROW or octant(i, j) != (dx, dy):
+                continue
+            can = self._sees(me, c)
+            for ill in ails:
+                can = ill.aims(self, c, can)
+            if not can:
                 continue
             if held is not None:
                 if not self.level.walkable(*c):
