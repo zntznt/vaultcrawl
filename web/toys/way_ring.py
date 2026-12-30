@@ -1,6 +1,6 @@
 """A surrounded keeper lets go, and a lit room tells who holds the dark ones it links to.
 
-    the ring     the dark rooms of this land that a note links to, two at least, the way the roads are drawn. Once every one of them was lit by felling or winning, its keeper has
+    the ring     the dark rooms of this land that a note links to, three at least, the way the roads are drawn. Once every one of them was lit by felling or winning, its keeper has
                  nothing left to hold on to, and goes. But only one that slept through all of it: who was ever up, or was robbed, knows why it stays. Its room gives light and its lamp (`WAYS` in web/relight.py), and what was in it is lost.
     what counts  a room that opened in any other way, this one too, never counts. So nothing runs on by itself, and every other way of opening a room costs you the rings it is part of.
     the news     whichever way a room was lit, you know who holds the dark rooms it links to: `Signs.learn`, as if somebody had told you. A keeper that lets go has more to tell:
@@ -14,7 +14,7 @@ from web.toys import Toy
 from web.toys.heavy import burden, know
 from web.toys.ways import ajar, by_hand, give_up
 
-LEAST = 2                             # a note with fewer roads than this holds on to something else
+LEAST = 3                             # a note with fewer roads than this holds on to something else
 
 
 def some(names, most=3) -> str:
