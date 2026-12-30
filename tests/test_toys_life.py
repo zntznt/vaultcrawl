@@ -143,6 +143,7 @@ def test_a_chain_by_itself(start):
     c = next(c for c in sorted(w.mine()) if w.gap(c, w.me) == 5 and w.field(c).get(f["at"], 99) <= 4 and w.bare(c))
     g.system("decay").corpses[c] = 40
     g.level.bodies[c] = ACID
+    s["lone"] = -99                                # where you cannot see it, it would be sent past you as somebody new
     for _ in range(12):
         g.pass_turn()
     assert c not in g.system("decay").corpses and g.system("structures").crystals.get(c) == 0 and g.level.bodies[c] == ACID

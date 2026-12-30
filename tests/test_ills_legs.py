@@ -351,6 +351,7 @@ def test_the_page_says_what_every_step_costs(play, key, seed):  # noqa: F811
         if "legs" not in BODY.of(g)["ill"]:
             give(g, key).its(g)["n"] = TENTH - 2
         g.player.hp = g.player.max_hp
+        BODY.of(g)["on"].clear()                    # what an element on you asks is not theirs
         st = s.state()
         if not g.alive or g.won:
             break
