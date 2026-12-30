@@ -47,6 +47,10 @@ class Ill:
     def turns(self, g):
         """The end of every turn, however bad it is and before `settled`: to count something down."""
 
+    def holds(self, g, n) -> int:
+        """How many sparks you can hold."""
+        return n
+
     def clings(self, g, what) -> int:
         """Which of these elements (as bits) the ground can leave on you. Asked beforehand as well, so it changes nothing."""
         return what
