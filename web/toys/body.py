@@ -131,7 +131,7 @@ class Body(Toy):
     def price(self, g, does) -> int:
         """What it costs you to do this now. You are told beforehand."""
         on = (g.__dict__.get("flesh") or {}).get("on", {})
-        return PRICE * any(ASKS.get(e) == does for e in on) if g.player.hp > PRICE and (does != "step" or g.run) else 0
+        return PRICE * any(ASKS.get(e) == does for e in on) if does and g.player.hp > PRICE and (does != "step" or g.run) else 0
 
     def pays(self, g):
         """At once, before anything goes off."""

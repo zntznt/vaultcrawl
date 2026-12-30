@@ -164,3 +164,9 @@ def test_every_key_still_does_what_it_says_with_all_six_on_you(play):  # noqa: F
             path.append((g.player.x, g.player.y, g.turn - turn))
         paths.append(path)
     assert paths[0] == paths[1]
+
+
+def test_light_alone_never_says_it_costs_a_life(game):  # noqa: F811
+    s, g = game
+    on(g, LIGHT)
+    assert [o[4] for o in s.state()["toys"]["body"]["on"]] == [0]
