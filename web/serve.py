@@ -488,7 +488,7 @@ class Session:
         want, room = {}, len(s("sigils").slots) < s("sigils").max_slots(g)
         for cells, words in ((s("loci").loci if not g.marks else (), "Go and listen at the strange place"), (s("machines").terminals, "Read the terminal"),
                              (s("caches").caches, "Open the chest"), (s("sigils").ground if room else (), "Pick up the sigil"),
-                             (s("machines").fabricators if room else (), f"Go to the workbench: it forges a sigil for {g.costs(FORGE)} matter, and lines a part of you with a crystal you hold"),
+                             (s("machines").fabricators if room and not BODY.benches(g) else (), f"Go to the workbench: it forges a sigil for {g.costs(FORGE)} matter, and lines a part of you with a crystal you hold"),
                              ([c for c, text in g._graves.items() if untold(g, text)], "Walk to the grave: it knows something you do not"),
                              (s("sacrifice").shrines, "Go to the shrine: trade something away for good")):
             for c in cells:
