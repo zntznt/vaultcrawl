@@ -133,7 +133,7 @@ class Turn:
         """{tile: (how far to you, the next tile on the way)} from everywhere, over thresholds and past whoever is asleep. Found once a turn, and only if somebody asks."""
         if self._ways is None:
             g, back = self.g, {}
-            for p, to in sorted(g.steps.items()):
+            for p, to in sorted(s for s in g.steps.items() if g.level.walkable(*s[0])):
                 back.setdefault(to, []).extend((p[0] + i, p[1] + j) for i, j in ORTH)
             far, q = {self.me: (0, self.me)}, deque([self.me])
             while q and len(far) < 5000:
@@ -151,7 +151,7 @@ class Turn:
         if out:
             return self.dash(f, out, 1, 30)
         room = next((r for n in self.g.holders for r in [self.g._room(n)] if f["at"] in r), ())
-        out = next((c for p, to in sorted(self.g.steps.items()) if to not in self.s["dark"] and any((p[0] + i, p[1] + j) in room for i, j in ORTH) for c in [self.spot(to, 3, bare=False)] if c), None)
+        out = next((c for p, to in sorted(self.g.sills.items()) if to not in self.s["dark"] and any((p[0] + i, p[1] + j) in room for i, j in ORTH) for c in [self.spot(to, 3, bare=False)] if c), None)
         if out:
             self.put(f, out)
         return bool(out)

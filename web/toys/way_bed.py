@@ -78,7 +78,7 @@ class Bed(Toy):
 
     def comes_home(self, g, a):
         """By the door, in as many turns as it is steps away. The page counts them on the inside of it."""
-        inside = next((to for to in g.steps.values() if to in g._room(a.source)), None)
+        inside = next((to for to in g.sills.values() if to in g._room(a.source)), None)
         far = g._reach(spot(a)).get(inside) if inside else None
         if far and not any(b[0] is a for b in g.behind):
             a.of = g._realm
@@ -89,7 +89,7 @@ class Bed(Toy):
         for b in g.behind:
             a, _, at, _ = b
             if a in g.actors and a.awake and self.shut_out(g, a, at):
-                front = next(p for p, to in g.steps.items() if to == tuple(at))
+                front = next(p for p, to in g.sills.items() if to == tuple(at))
                 wits(a).update(pin=next((c for i, j in ORTH for c in [(front[0] + i, front[1] + j)] if g.level.walkable(*c)), spot(a)), since=0, look=0, lost=False)
                 b[3] = spot(a)
 

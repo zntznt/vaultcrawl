@@ -100,7 +100,7 @@ class Post(Person):
         g, far, out = w.g, far or way(w, f["at"]), []
         for n, a in sorted(g.holders.items()):
             if a.allegiance == "monster" and not getattr(a, "awake", True) and (a.x, a.y) in (room := set(g._room(n))):
-                beside = {(x + i, y + j) for x, y in [*room, *(s for s, to in g.steps.items() if to in room)] for i, j in ORTH}
+                beside = {(x + i, y + j) for x, y in [*room, *(s for s, to in g.sills.items() if to in room)] for i, j in ORTH}
                 out += [(far[c], n, c) for c in beside if c in far and w.gap(c, w.me) <= 16]
         return sorted(out)
 

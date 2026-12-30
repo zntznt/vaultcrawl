@@ -13,6 +13,7 @@ from runtime.arch.carve import _ensure_connected
 from runtime.arch.interiors import CATALOGUE
 from runtime.arch.model import Center
 from runtime.dungeon import Level
+from web.patterns import all_of
 
 ORTH = ((1, 0), (-1, 0), (0, 1), (0, -1))
 ROAD = "░"
@@ -29,6 +30,7 @@ class Ground:
         self.rng, self.open, self.wall, self.paved, self.rooms, self.exits = rng, set(), set(), set(), {}, []
         # houses: where each front stands, where stepping through a door puts you, and the rooms that are nowhere near them
         self.fronts, self.steps, self.apart, self.below = {}, {}, [], None
+        self.near = {}                             # {note: those of this world it links to}
         self.loop = None                           # how far you walk before you are back, if the world has no edge
 
     def house(self, note, at) -> tuple:
@@ -58,6 +60,24 @@ class Ground:
         self.steps[self.fronts[note]], self.steps[mat] = (mat[0], mat[1] - 1), (self.fronts[note][0], self.fronts[note][1] + 1)
         self.apart.append((room | {mat}, mat))
         return room
+
+    def rock(self, c) -> bool:
+        """Is there nothing here yet, in the world or inside its houses?"""
+        return c not in self.open and c not in self.wall and not any(c in room for room, _ in self.apart)
+
+    def reshape(self, note, add=(), cut=()):
+        """Make a room larger, smaller or otherwise: its own tiles, wherever they are. Its middle and its mat are left standing."""
+        room, mid = self.rooms[note]
+        new = room | set(add) - self.wall
+        for i, (cells, mat) in enumerate(self.apart):
+            if cells & room:
+                self.apart[i] = (cells | new) - (set(cut) - {mid, mat, (mat[0], mat[1] - 1)}), mat
+                new = self.apart[i][0] - {mat}
+                break
+        else:
+            new -= set(cut) - {mid}
+            self.open = (self.open - set(cut)) | new
+        self.rooms[note] = new, mid
 
     def insides(self, size):
         """Set down every room that has a front, well below the world and out of sight of each other."""
@@ -143,17 +163,32 @@ def road(g: Ground, notes, size, ways):
     g.roads(line[3], steps)
 
 
+def neighbours(notes, spots, near) -> list:
+    """The same notes in another order, one for each spot, so that those which link lie close: swapped two by two for as long as that shortens the way."""
+    out, far = list(notes), lambda a, b: math.dist(spots[a], spots[b])
+    where = {n: i for i, n in enumerate(out)}
+    cost = lambda n, i, but: sum(far(i, where[m]) for m in near.get(n, ()) if m in where and m != but)
+    for _ in range(12):
+        was = list(out)
+        for i in range(len(out)):
+            for j in range(i + 1, len(out)):
+                a, b = out[i], out[j]
+                if cost(a, j, b) + cost(b, i, a) < cost(a, i, b) + cost(b, j, a) - 1e-6:
+                    out[i], out[j], where[a], where[b] = b, a, j, i
+        if out == was:
+            break
+    return out
+
+
 def town(g: Ground, notes, size, ways):
     *notes, heart = notes
     g.clear(heart, (0, 0), 5)
-    steps, r, left = [], 0, list(notes)
-    while left:
+    spots, r = [], 0
+    while len(spots) < len(notes):
         r = r + 9 if r else 12
-        ring = left[:int(math.tau * r / 11)]
-        left, turn = left[len(ring):], g.rng.random() * math.tau
-        for k, n in enumerate(ring):
-            a = turn + math.tau * k / len(ring)
-            steps.append(g.house(n, (round(math.cos(a) * r * 1.15), round(math.sin(a) * r * .9) + 1)))
+        ring, turn = min(int(math.tau * r / 11), len(notes) - len(spots)), g.rng.random() * math.tau
+        spots += [(round(math.cos(a) * r * 1.15), round(math.sin(a) * r * .9) + 1) for k in range(ring) for a in [turn + math.tau * k / ring]]
+    steps = [g.house(n, at) for n, at in zip(neighbours(notes, spots, g.near), spots)]
     land = max(r, 9) + 8
     g.open |= g.ragged(disc((0, 0), land, .9))
     turn = math.pi / 2
@@ -197,7 +232,7 @@ def maze(g: Ground, notes, size, ways):
     spots = [order.pop(g.rng.randrange(len(order) // 2, len(order))) for _ in range(ways)]
     g.rng.shuffle(order)
     box = {}
-    for c, n in [(grid[0], None), (end, heart), *zip(spots, [None] * ways), *zip(order, some)]:
+    for c, n in [(grid[0], None), (end, heart), *zip(spots, [None] * ways), *zip(order, neighbours(some, order, g.near))]:
         w, h = size(n) if n is not None else (5, 5)
         x, y = c[0] * 14 + g.rng.randint(-1, 1), c[1] * 11 + g.rng.randint(-1, 1)
         room = {(i, j) for i in range(x - w // 2, x - w // 2 + w) for j in range(y - h // 2, y - h // 2 + h)}
@@ -263,6 +298,7 @@ def lay(world: dict, nodes: dict, seed) -> tuple:
     """(level, rooms, exits): exits[0] is the way home, the rest are for `world["to"]` in order."""
     rng = random.Random(f"{seed}:lay:{world['id']}")
     g, notes, heart = Ground(rng), [n for n in world["notes"] if n != world["sourceNoteId"]], world["sourceNoteId"]
+    g.near = {n: sorted({*nodes[n].get("neighbors", ())} & {*world["notes"]} - {n}) for n in world["notes"]}
     by = sorted(n.get("pagerank", 0) for n in nodes.values())
     rank = lambda n: by.index(nodes[n].get("pagerank", 0)) / len(by)
     size = lambda n: (7 + round(3 * rank(n)) + rng.randint(0, 1), 6 + round(2 * rank(n)))
@@ -271,6 +307,8 @@ def lay(world: dict, nodes: dict, seed) -> tuple:
     if g.fronts and len(g.exits) > 1 + (rng.random() < .5):              # one door out is in the back of somebody's house
         room, _ = g.apart[rng.randrange(len(g.apart))]
         g.exits[-1] = min(room, key=lambda c: (c[1], c[0]))
+    for p in all_of():
+        p.lay(g, world, nodes, random.Random(f"{seed}:{p.name}:{world['id']}"))
     x, y = g.exits[0]
     start = min((c for c in g.open - g.wall if c not in g.exits), key=lambda c: (abs(math.dist(c, (x, y)) - 1), -c[1], c))
     return settle(g, start, nodes, g.exits, f"{seed}:{world['id']}")

@@ -153,6 +153,13 @@ from web.toys.corners import TOYS as CORNERS  # noqa: E402
 from web.toys.errands import TOYS as ERRANDS  # noqa: E402
 from web.toys.fates import TOYS as FATES  # noqa: E402
 from web.toys.feet import TOYS as FEET  # noqa: E402
+from web.toys.folds import TOYS as FOLDS  # noqa: E402
+from web.toys.within import TOYS as WITHIN  # noqa: E402
+from web.toys.age import TOYS as AGE  # noqa: E402
+from web.toys.court import TOYS as COURT  # noqa: E402
+from web.toys.street import TOYS as STREET  # noqa: E402
+from web.toys.lone import TOYS as LONE  # noqa: E402
+from web.toys.void import TOYS as VOID  # noqa: E402
 from web.toys.growth import TOYS as GROWTH  # noqa: E402
 from web.toys.hands import TOYS as HAND  # noqa: E402
 from web.toys.heavy import TOYS as HEAVY  # noqa: E402
@@ -172,4 +179,4 @@ from web.toys.way_gift import TOYS as GIFT  # noqa: E402
 from web.toys.way_ring import TOYS as RING  # noqa: E402
 from web.toys.way_word import TOYS as WORD  # noqa: E402
 
-TOYS = [t() for t in (*COUNTRY, *LOCKS, *GROWTH, *LIFE, *BEINGS, *SIGILS, *ALLIES, *HUNTERS, *BREWS, *GROUND, *HAND, *LINES, *FEET, *CORNERS, *FATES, *HOMES, *LINING, *PIECES, *HEAVY, *SIGNS, *PUZZLE, *ERRANDS, *WORD, *SENSES, *GIFT, *WAY_BED, *RING, *FLESH)]
+TOYS = [t() for t in (*FOLDS, *WITHIN, *AGE, *COURT, *STREET, *LONE, *VOID, *COUNTRY, *LOCKS, *GROWTH, *LIFE, *BEINGS, *SIGILS, *ALLIES, *HUNTERS, *BREWS, *GROUND, *HAND, *LINES, *FEET, *CORNERS, *FATES, *HOMES, *LINING, *PIECES, *HEAVY, *SIGNS, *PUZZLE, *ERRANDS, *WORD, *SENSES, *GIFT, *WAY_BED, *RING, *FLESH)]

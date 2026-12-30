@@ -42,7 +42,7 @@ class Court(Burden):
     def _mat(g, room):
         """Where whoever comes in stands first: inside the threshold of a house, or on the square by which one walks in."""
         from web.toys.heavy import Heavy           # it is what loads this file
-        return next((to for _, to in sorted(g.steps.items()) if to in room), None) or Heavy.door(g, room)
+        return next((to for _, to in sorted(g.sills.items()) if to in room), None) or Heavy.door(g, room)
 
     def arm(self, g, a):
         a.guarded, a.court = True, getattr(a, "court", [])      # these are the only ones it has
@@ -220,7 +220,7 @@ class Court(Burden):
 
     def outside(self, g, a):
         c, room = g.level.toys["heavy"]["doors"][a.source], set(g._room(a.source))
-        to = min([p for p, t in g.steps.items() if t in room] or room, key=lambda r: (self._far(g, c, r), r))
+        to = min([p for p, t in g.sills.items() if t in room] or room, key=lambda r: (self._far(g, c, r), r))
         return dict(to=[(d > 0) - (d < 0) for d in g.off(c, to)])
 
     def shows(self, g, a):

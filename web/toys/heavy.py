@@ -82,7 +82,7 @@ class Heavy(Toy):
     @staticmethod
     def door(g, room):
         """The tile outside where one stands before going in: before the threshold, or the first one on the walk from where you came in."""
-        way = [p for p, to in sorted(g.steps.items()) if to in room]
+        way = [p for p, to in sorted(g.sills.items()) if to in room]
         if way:
             near = [(way[0][0] + i, way[0][1] + j) for i, j in ((0, 1), (1, 0), (-1, 0), (0, -1))]
             return next((c for c in near if g.level.walkable(*c) and c not in g.steps and c not in room), None)

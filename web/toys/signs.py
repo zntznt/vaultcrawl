@@ -54,7 +54,7 @@ class Signs(Toy):
     def ways_in(g, room, dark, far) -> list:
         """Where one stands before going in, from every side there is. The first is the one where a burden has its sign (`Heavy.door`), and no two are close to each other unless there is a wall between them."""
         first = Heavy.door(g, room)
-        near = [(p[0] + i, p[1] + j) for p in (sorted(p for p, to in g.steps.items() if to in room) or room) for i, j in ORTH]
+        near = [(p[0] + i, p[1] + j) for p in (sorted(p for p, to in g.sills.items() if to in room) or room) for i, j in ORTH]
         out = [first] if first else []
         for c in sorted({c for c in near if c in far and c not in dark and c not in g.steps and c not in g._gates}, key=lambda c: (far[c], c)):
             if len(out) < MOST and all(max(map(abs, g.off(c, o))) > APART or not g._sees(c, o) for o in out):

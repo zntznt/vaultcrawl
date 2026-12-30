@@ -444,7 +444,7 @@ class Relit(Game):
         for note, a in self.holders.items():       # called by the note's name, not its file's
             a.name = re.sub(r"'[^']*'$", lambda _: nodes.get(note, {}).get("title", note).strip("_ "), a.name)
         for note, a in self.holders.items():       # it waits well inside, not on the doormat
-            mat = next((to for to in self.steps.values() if to in self._room(note)), None)
+            mat = next((to for to in self.sills.values() if to in self._room(note)), None)
             if mat and gap((a.x, a.y), mat) < 3:
                 far = self._reach(mat)
                 a.x, a.y = max((c for c in self._room(note) if c in far), key=lambda c: (min(far[c], 7), c))
@@ -1103,6 +1103,12 @@ class Relit(Game):
     def steps(self) -> dict:
         """The doors of houses, and the rim of a plain: {threshold: where crossing it puts you}."""
         return getattr(self.level, "steps", {})
+
+    @property
+    def sills(self) -> dict:
+        """Of those, the ones that are not a fold in a wall (web/toys/folds.py): the way in that everybody knows."""
+        folds = getattr(self.level, "toys", {}).get("folds", ())
+        return {p: to for p, to in self.steps.items() if p not in folds}
 
     def route(self, goal, avoid=()):
         """The first step of the shortest walk to `goal`, through houses' doors if need be; None if there is none.
