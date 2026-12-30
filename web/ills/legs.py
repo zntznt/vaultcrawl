@@ -84,7 +84,7 @@ class Crumbling(Ill):
 class Frozen(Ill):
     key, part, name, by = "frozen", "legs", "Frozen to the Spot", (WATER, ICE)
     takes = "The first step of a run costs 1 life, while anybody is after you."
-    gives = "Stand still, and nothing pushes, washes, draws or throws you. Who runs into you runs into a wall."
+    gives = "Stand still, and nothing pushes, washes, draws or throws you. Whoever tries is open for 2 turns."
     ends = "fire on you: stand where some has just gone off"
 
     def price(self, g, does):

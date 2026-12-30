@@ -83,10 +83,17 @@ class Feet(Toy):
                 continue
             w, a.foot = self._goes(g, a, a.foot), ()        # once to an attack
             if w and w["stop"]:
+                a.short = w["stop"] == "wall" and w["at"] == (g.player.x, g.player.y)      # it has run into you, and you stood
                 g._send((a.x, a.y), w["way"], w["n"])
             elif w:
                 g.fx.append(dict(t="ran", b=tag(a), at=[a.x, a.y], to=[*w["to"]]))
                 a.x, a.y = w["to"]
+
+    def over(self, g, a):
+        """Whoever has run into you stands open as long as whoever else has tried to move you, and could not."""
+        from web.relight import SHORT
+        if getattr(a, "short", False):
+            a.open, a.short = max(a.open, SHORT), False
 
     # ---------------------------------------------------------------- what is coming
     @contextmanager

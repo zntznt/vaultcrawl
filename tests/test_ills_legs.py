@@ -317,6 +317,8 @@ def test_who_runs_into_you_runs_into_a_wall_and_the_page_has_said_for_how_much(f
         if said:
             (_, *to, n), = said
             assert [a.x, a.y] == to and hp - a.hp == n > 0 and a.slammed
+            g.wait()
+            assert a.open == SHORT
             met += 1
         else:
             quiet += 1
