@@ -107,6 +107,27 @@ class Ill:
         """Does rest give you anything back?"""
         return True
 
+    # ---- your legs
+    tracks = True                         # does every step behind you count, so that the page may draw them as it does for anybody?
+
+    def did(self, g, does):
+        """You have just done this ("strike", "step" and so on) and paid for it. Nothing has gone off yet, and `g.at` is where you stood. The one place to count anything."""
+
+    def stride(self, g, way, n) -> int:
+        """How much a step this way adds to your run. `way` is None if nobody knows which way it will be."""
+        return n
+
+    def struck(self, g, run):
+        """You have just struck, with this much of a run behind it."""
+
+    def firm(self, g) -> bool:
+        """Is there nothing that moves you while you stand still?"""
+        return False
+
+    def ash(self, g) -> set:
+        """The squares on which no nose follows you, and a creature marks with half its power."""
+        return set()
+
     def offers(self, g, fight: bool) -> list:
         """What you can do now that you could not before: [argument, words, is it pressing]. The argument is a list of strings, sent back to `do`."""
         return []

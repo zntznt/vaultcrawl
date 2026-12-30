@@ -133,7 +133,7 @@ def test_the_page_says_the_price_of_everything_it_offers(play, seed):  # noqa: F
         if not g.alive or g.won:
             break
         costs = {e for e, _, _, _, now in st["toys"]["body"]["on"] if now}
-        steps = [("move", k, "ice" in costs) for k, (i, j) in DIRS.items() if g.level.walkable(c := g.player.x + i, d := g.player.y + j) and g.actor_at(c, d) is None and (c, d) not in g.rigs and not any((c, d) in t.solid(g) for t in _toys())]
+        steps = [("move", k, "ice" in costs or st["toys"]["body"]["step"] > 0) for k, (i, j) in DIRS.items() if g.level.walkable(c := g.player.x + i, d := g.player.y + j) and g.actor_at(c, d) is None and (c, d) not in g.rigs and not any((c, d) in t.solid(g) for t in _toys())]
         all_ = [(o[1], o[2], BIT in o[3]) for o in st["can"] if o[1] not in ("explore", "goto", "down", "up", "talk", "forge", "grave")]
         all_ += [(v, o[0], BIT in o[1]) for v, k in (("shove", "shoves"), ("toss", "throws"), ("build", "builds")) for o in st[k]] + [("wait", None, "fire" in costs)] + steps
         do, arg, says = dice.choice(all_)

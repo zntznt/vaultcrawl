@@ -48,6 +48,7 @@ BLOW = (0, 4, 6, 8, 10, 13, 15)
 LEASH = 9                             # as far as a keeper that knows where you are comes after you. When it wakes, and when it loses you: web/toys/senses.py
 BEHIND = 3                            # whoever is after you when you go through a door comes out of it as many turns later as it was steps behind, and never sooner than this
 LAMPS = 4                             # rooms that open a region's way down; wardens that open the last
+SHORT = 2                             # turns whoever tries to move you is open, when nothing can move you
 SNAP = 3                              # turns the one left standing is open, when what it was bound to falls
 CHAIN = 2                             # how many more of its power the last to fall can give, one for each tie snapped in the same fight
 KNOT, LEAD = 8, 3                     # rooms lit before anything may tie a knot, ground you cannot walk out of, and the turns you get
@@ -399,6 +400,7 @@ class Relit(Game):
         self._comes(after)
         self._haunt()
         self._arrive()
+        self.at = (self.player.x, self.player.y)      # and it is here that your next turn begins
         self._legislate()
         return True
 
@@ -590,6 +592,7 @@ class Relit(Game):
         me, loads = (self.player.x, self.player.y), {c: e for c, e in self.loads.items() if c != own}
         stand, todo, lit, seeds, froze = {id(a): (a.x, a.y) for a in self.actors}, [(at, element)], [], [], set()
         foes = [a for a in self.actors if a.allegiance == "monster"]
+        ride = ride and not any(i.firm(self) for i in BODY.has(self))      # what you set off yourself, you set off standing still
         for c, e in todo:                          # it grows as charge finds more
             tiles = self.spread(c, e)
             lit.append((c, e))
@@ -890,6 +893,8 @@ class Relit(Game):
         at, me, far, who = c, (self.player.x, self.player.y), 0, self.actor_at(*c)
         while far < n or at in slick and far:      # on ice it goes on until something stops it
             t = self.lap((at[0] + way[0], at[1] + way[1]))
+            if t == me and who is not None and self.hostile(self.player, who) and self.firm():      # as good as a wall
+                return dict(to=at, far=far, stop="wall", at=t)
             if t == me or t in self.steps or t in self._gates:
                 break
             if (other := self.actor_at(*t)) is not None and other is not who:
@@ -908,6 +913,24 @@ class Relit(Game):
         (Only straight ones: that came about in one fight of eight, look/mech/run_vary.py.)"""
         still = foe.is_boss or getattr(foe, "kind", "") == "warden" or getattr(foe, "braced", False)
         return min(self.run, FLY) if self.run > 1 and not still else 0
+
+    def paced(self, way=None) -> int:
+        """The run you will have behind you after a step this way."""
+        n = 1
+        for i in BODY.has(self):
+            n = i.stride(self, way, n)
+        return self.run + n
+
+    def firm(self) -> bool:
+        """You have not moved this turn, and nothing else can move you."""
+        return self.at in (None, (self.player.x, self.player.y)) and any(i.firm(self) for i in BODY.has(self))
+
+    def stops(self, a, say) -> bool:
+        """This one has tried to move you, and could not: it stands open. That was its turn."""
+        a.open = max(a.open, SHORT)
+        self.fx.append(dict(t="body", what="firm", at=[self.player.x, self.player.y], b=tag(a), say=say))
+        self.log(say)
+        return True
 
     def flies(self, foe) -> dict | None:
         """What the run behind your next blow would add to it: `flight`, and the harm where it ends."""
@@ -1120,6 +1143,7 @@ class Relit(Game):
         self._comes(after)
         self.show("door", inside=self.indoors)
         self._arrive()
+        self.at = (p.x, p.y)                       # it is here that your next turn begins
 
     def _arm(self, a, danger, boss=False):
         a.danger = danger = min(danger, len(LIFE) - 1)
@@ -1667,9 +1691,9 @@ class Relit(Game):
         for (x, y), e in sorted(self.loads.items()):
             if gap((x, y), (a.x, a.y)) > 1 or not 1 < gap((x, y), me) <= SLIDE or not self._sees((x, y), me):
                 continue
-            marks, tiles = dict(self.marks), [t for t in (me, *beside(me)) if self.level.walkable(*t)]
+            marks, tiles, soft, power = dict(self.marks), [t for t in (me, *beside(me)) if self.level.walkable(*t)], BODY.ash(self), min(self.force(), a.atk)
             for t in tiles:
-                add(marks, t, e, min(self.force(), a.atk), 2)
+                add(marks, t, e, -(-power // 2) if t in soft else power, 2)
             if self.fair(marks):
                 self.marks = marks
                 self.signed.update(dict.fromkeys(tiles, a))
@@ -1715,11 +1739,12 @@ class Relit(Game):
         bare = () if lent is None else tiles.keys() - shut(lent)
         if not tiles:
             return None
+        soft = BODY.ash(self)
         marks, power = dict(self.marks), max(2, -(-a.atk * 3 // 5))      # 3, 4, 5, 6, 8 for the five dangers, however many beats it has
         if self.boons["lectern"] and self.creature_look(a)[0] in self.beaten:
             power = max(1, power - self.boons["lectern"])
         for c, late in tiles.items():
-            add(marks, c, element, power, fuse + late)
+            add(marks, c, element, -(-power // 2) if c in soft else power, fuse + late)
             if c in bare:
                 add(marks, c, lent, 1, fuse + late)
         self.inked = tiles
@@ -2001,6 +2026,8 @@ class Relit(Game):
                     pile(marks, at, marks.pop(c))
             self.sown.append(("wartable", drag))
         sent, way = self.runs(foe), octant(*self.off(me, at))
+        for i in BODY.has(self):
+            i.struck(self, self.run)
         foe.coated, self.stepped, self.run = True, False, 0
         self._rouse(foe)
         foe.hp -= (d := self.takes(foe, d, "blow"))
@@ -2364,7 +2391,7 @@ class Relit(Game):
             self.fx.append(dict(t="ride", how="ice", path=[[*was], [*to], [*end]], me=True, to=[*end]))
         out = super().try_move(dx, dy)
         if (self.player.x, self.player.y) != was:
-            self.run = 1 if BODY.ails(self, "stutter") else self.run + 1
+            self.run = 1 if BODY.ails(self, "stutter") else self.paced((dx, dy))
             self.heading, self.stepped = (dx, dy), True
             if self.alive and (self.player.x, self.player.y) in self.ways:
                 self._go(self._gates[self.player.x, self.player.y])

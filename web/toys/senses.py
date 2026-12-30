@@ -54,6 +54,11 @@ def eyed(g):
     return g._eyes if g._open is None else g._open
 
 
+def ash(g) -> set:
+    from web.relight import BODY
+    return BODY.ash(g)
+
+
 def spot(a) -> tuple:
     return a.x, a.y
 
@@ -122,10 +127,15 @@ class Senses(Toy):
             return "sight"
         return "smell" if way(a) == "smell" and d <= r[SMELL] // (2 * part) and not self.masked(g) else ""
 
+    @staticmethod
+    def way(g, was) -> tuple | None:
+        """Which way you came from that square."""
+        return was and tuple((d > 0) - (d < 0) for d in g.off(was, spot(g.player)))
+
     def steps(self, g) -> int:
         """How loud you were this turn, on your own feet."""
         field = None if ails(g, "hushed") or self.hidden(g) else g.system("senses")
-        return min(RUN, g.run + 1) if field and not g.phased and any(v == FOOTSTEP and left > 1 and (x, y) == (g.player.x, g.player.y) for x, y, v, left in field.sounds) else 0
+        return min(RUN, max(1, g.paced(self.way(g, g.at)))) if field and not g.phased and any(v == FOOTSTEP and left > 1 and (x, y) == (g.player.x, g.player.y) for x, y, v, left in field.sounds) else 0
 
     @staticmethod
     def carry(g, c, r) -> dict:
@@ -179,7 +189,7 @@ class Senses(Toy):
             s = field.scent.get(c)
             if s and s[1] == own and s[0] > max(base, bn, 0 if ink else FRESH - r) and g.level.walkable(*c):
                 best, bn = c, s[0]
-        return best if best and (ink or best not in g.wet()) else None
+        return best if best and (ink or best not in g.wet()) and best not in ash(g) else None
 
     @staticmethod
     def hidden(g) -> bool:
@@ -313,7 +323,7 @@ class Senses(Toy):
         was = at.get("me", me)
         if me == was or me[0] < 0 or w["lost"] or w["blank"]:
             return w["pin"]
-        loud = 0 if self.hidden(g) else ears(a, min(RUN, g.run + 1))
+        loud = 0 if self.hidden(g) else ears(a, min(RUN, max(1, g.paced(self.way(g, was)))))
         if self.would(g, a) or loud and self.far(g, spot(a), me) <= loud and spot(a) in self.carry(g, me, loud):
             return None
         return w["pin"] or was
@@ -393,7 +403,7 @@ class Senses(Toy):
         from web.relight import tag
         me = g.player.x, g.player.y
         return dict(pins=[[tag(a), *w["pin"], int(spot(a) in g._eyes)] for a in g.actors if self.minds(g, a) and a.awake and (w := wits(a))["pin"] is not None and not w["lost"]
-                          and (w["pin"] in known and self.far(g, me, w["pin"]) < 20)], loud=min(RUN, g.run + 1), masked=max(0, g.__dict__.get("masked", 0) - g.turn))
+                          and (w["pin"] in known and self.far(g, me, w["pin"]) < 20)], loud=min(RUN, g.paced()), masked=max(0, g.__dict__.get("masked", 0) - g.turn))
 
 
 TOYS = (Senses,)

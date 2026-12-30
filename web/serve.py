@@ -707,7 +707,7 @@ class Session:
         g, p = self.game, self.game.player
         near = (a for i, j in DIRS.values() if (a := g.actor_at(p.x + i, p.y + j)) is not None and g.hostile(p, a) and hasattr(a, "awake"))
         fly = [[tag(a), [a.x, a.y], [*w["to"]], [*w["at"]], w["stop"]] for a in near if (w := g.flies(a))]
-        return [g.run, [[*c] for c in [*g.trail][-min(g.run, 4) - 1:]] if g.run else [], fly]
+        return [g.run, [[*c] for c in [*g.trail][-min(g.run, 4) - 1:]] if g.run and all(i.tracks for i in BODY.has(g)) else [], fly]
 
     def throws(self) -> list:
         """What a piece of matter would hit from here, the most harmful first: [way, words, harm, worth doing now, where it hits]."""
@@ -760,6 +760,10 @@ class Session:
                 c = p.x + DIRS[arg][0], p.y + DIRS[arg][1]
                 a = g.actor_at(*c)
                 return "strike" if a is not None and g.hostile(p, a) else "" if c in g.rigs or any(c in t.solid(g) for t in TOYS) else "step"
+            if verb in ("explore", "goto"):        # a walk begins with a step, unless what it goes to stands beside you
+                to = arg if verb == "goto" else (self.onward() or [arg])[0] if BODY.price(g, "step") else None
+                a = to and gap(to, (p.x, p.y)) == 1 and g.actor_at(*to)
+                return "strike" if a and g.hostile(p, a) else "step"
             if verb == "act":
                 return "take" if (p.x, p.y) in {*g.system("flora").plants, *g.system("structures").crystals} else ""
             if verb == "use":
