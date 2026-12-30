@@ -25,6 +25,16 @@ def short(a) -> str:
     return a.name.split(" of ")[0]
 
 
+def stapled(a) -> list:
+    """What it has put on that would tear off again."""
+    return [p for p in getattr(a, "pieces", ()) if p["how"] == "staple"]
+
+
+def sews(pieces):
+    for p in pieces:
+        p["how"] = "sew"
+
+
 class Tailor(Person):
     name = "tailor"
     likes = {"scarf": 2, "post": 1, "chart": -1}
@@ -51,8 +61,8 @@ class Tailor(Person):
             out.append((1 - m["you"], "you", w.me, lambda: g._mend(CLOSES)))
         for a in g.actors:
             ours = a.allegiance == "companion"
-            if 0 < a.hp < a.max_hp and not getattr(a, "down", 0) and (ours or getattr(a, "awake", False) and a.allegiance == "monster" and m["you"] < 2 and m[a.faction] > -1):
-                out.append((1 if ours else 2 if m["you"] >= 0 else -1, short(a), (a.x, a.y), lambda a=a: setattr(a, "hp", min(a.max_hp, a.hp + CLOSES))))
+            if 0 < a.hp and (a.hp < a.max_hp or stapled(a)) and not getattr(a, "down", 0) and (ours or getattr(a, "awake", False) and a.allegiance == "monster" and m["you"] < 2 and m[a.faction] > -1):
+                out.append((1 if ours else 2 if m["you"] >= 0 else -1, short(a), (a.x, a.y), lambda a=a: (setattr(a, "hp", min(a.max_hp, a.hp + CLOSES)), sews(stapled(a)))))
         return sorted(((n, w.gap(f["at"], at), who, at, do) for n, who, at, do in out if w.gap(f["at"], at) <= r or n < 0 and who != "you"), key=lambda o: o[:4])
 
     def mends(self, w, f, r=8) -> bool:
@@ -248,6 +258,7 @@ class Tailor(Person):
     # ---------------------------------------------------------------- you
     def offers(self, w, f, fight):
         from web.relight import BODY              # it is what loads this file
+        from web.toys.pieces import called, yours
         g, out, n, p = w.g, [], self.reel(f), w.g.player
         short_of, m = min(CLOSES, p.max_hp - p.hp), mind(g, "tailor")["you"]
 
@@ -268,6 +279,8 @@ class Tailor(Person):
         if n and (part := BODY.curable(g, "loose")) and (page := g.flesh["page"]) and page["at"] is None:
             out.append((8, f"Have the tailor sew your loose page back in: {BODY._called(page)}, for 1 of his {n} threads",
                         lambda: spend("sewn", w.me, lambda: BODY.heal(g, part, "He pulled the thread tight, and bit it off."))))
+        if n and (loose := [p for p in yours(g).values() if p["how"] != "sew"]):
+            out.append((6, f"Have the tailor sew on your {called(loose[0])}, for 1 of his {n} threads", lambda: spend("sewn", w.me, lambda: sews(loose[:1]))))
         for i in BODY.has(g) if n else ():
             if (part := BODY.curable(g, i.key)) and (does := i.thread(g)):
                 out.append((8, f"Have the tailor {does}, for 1 of his {n} threads", lambda part=part: spend("sewn", w.me, lambda: BODY.heal(g, part, "He pulled the thread tight, and bit it off."))))

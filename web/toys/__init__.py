@@ -131,6 +131,9 @@ class Toy:
     def hurt(self, g, a, n, how):
         """This creature has just lost `n` life, by a "blow" of yours or by anything else ("blast"). It may be down; it has not been taken away yet."""
 
+    def fell(self, g, a):
+        """This creature is done for, and will not get up. It still stands where it was."""
+
     def tells(self, g, wounds: list) -> str:
         """What else to say, on the page, of something that deals these wounds one after the other: [(creature, how much it feels), ...]."""
         return ""
@@ -159,6 +162,7 @@ from web.toys.life import TOYS as LIFE  # noqa: E402
 from web.toys.lines import TOYS as LINES  # noqa: E402
 from web.toys.lining import TOYS as LINING  # noqa: E402
 from web.toys.locks import TOYS as LOCKS  # noqa: E402
+from web.toys.pieces import TOYS as PIECES  # noqa: E402
 from web.toys.puzzles import TOYS as PUZZLE  # noqa: E402
 from web.toys.senses import TOYS as SENSES  # noqa: E402
 from web.toys.sigils import TOYS as SIGILS  # noqa: E402
@@ -168,4 +172,4 @@ from web.toys.way_gift import TOYS as GIFT  # noqa: E402
 from web.toys.way_ring import TOYS as RING  # noqa: E402
 from web.toys.way_word import TOYS as WORD  # noqa: E402
 
-TOYS = [t() for t in (*COUNTRY, *LOCKS, *GROWTH, *LIFE, *BEINGS, *SIGILS, *ALLIES, *HUNTERS, *BREWS, *GROUND, *HAND, *LINES, *FEET, *CORNERS, *FATES, *HOMES, *LINING, *HEAVY, *SIGNS, *PUZZLE, *ERRANDS, *WORD, *SENSES, *GIFT, *WAY_BED, *RING, *FLESH)]
+TOYS = [t() for t in (*COUNTRY, *LOCKS, *GROWTH, *LIFE, *BEINGS, *SIGILS, *ALLIES, *HUNTERS, *BREWS, *GROUND, *HAND, *LINES, *FEET, *CORNERS, *FATES, *HOMES, *LINING, *PIECES, *HEAVY, *SIGNS, *PUZZLE, *ERRANDS, *WORD, *SENSES, *GIFT, *WAY_BED, *RING, *FLESH)]

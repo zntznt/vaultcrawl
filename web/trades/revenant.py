@@ -123,8 +123,11 @@ class Revenant(Trade):
             for o, x, y in was:
                 o.x, o.y = x, y
             to = [(a, (a.x, a.y))]
+        from web.relight import PIECES             # it is what loads this file
+        lay = a.lies or next((x, y) for o, x, y in was if o is a)
         self._stand(g, a)
         a.hp = self._half(a)
+        PIECES.rises(g, a, lay)
         stood = {id(o): [x, y] for o, x, y in was}
         g.fx.append(dict(t="rises", b=a._tag, who=[[*stood[id(o)], *c] for o, c in to]))
         g.log(f"{a.name} gets up.")

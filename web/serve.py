@@ -32,7 +32,7 @@ from web.figures import CLOCK, SMALL, WIDE, plan
 from web.marks import ELEMENTS
 from web.ground import disc
 from web.places import PLACES, RIGS
-from web.relight import ARTS, BODY, BOONS, BREATH, BUILD, LAND, REST, ROLE, Relit, boon_line, gap, tag
+from web.relight import ARTS, BODY, BOONS, BREATH, BUILD, LAND, PIECES, REST, ROLE, Relit, boon_line, gap, tag
 from web.toys import TOYS
 from web.toys.beings import NAMES
 from web.toys.body import SOUND
@@ -119,7 +119,7 @@ class Stage(Relit):
             return ""
         name, free, w = a.name.split(" of ")[0], getattr(a, "open", 0) > 0 or not getattr(a, "awake", True), self.flies(a)
         return (f"{verb} {name}: {does}" if does else f"{verb} {name} for {d}" + (", enough to fell it" if d >= a.hp else ", it is open" if free else "") + self.off_it_goes(w)
-                + self.more((a, d), *((b, self.feels(b, w["hurt"])) for b in ([a, w.get("other")] if w and w["hurt"] and not w["body"] else ()) if b))) + self.left_there(a)
+                + self.more((a, d), *((b, self.feels(b, w["hurt"])) for b in ([a, w.get("other")] if w and w["hurt"] and not w["body"] else ()) if b))) + PIECES.told(self, a) + self.left_there(a)
 
     def left_there(self, a) -> str:
         """What comes of the body, if your next blow fells it."""

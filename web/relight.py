@@ -41,6 +41,7 @@ from web.worlds import HALL
 SENSE = next(t for t in TOYS if isinstance(t, Senses))      # what each keeper knows of you
 BED = next(t for t in TOYS if t.name == "bed")               # where each of them sleeps
 BODY = next(t for t in TOYS if t.name == "body")             # what you are made of
+PIECES = next(t for t in TOYS if t.name == "pieces")         # what the fallen leave, and who has it on
 
 HP, ATK = 30, 4                       # the player, before any room is lit
 #        danger: 0  1  2   3   4   5   6
@@ -1258,7 +1259,7 @@ class Relit(Game):
         n = min(n, self.cap())
         for t in TOYS:
             n = t.bears(self, n)
-        n = lined(self, n, what, part)
+        n = PIECES.keeps(self, lined(self, n, what, part), part)
         for i in BODY.has(self) if n else ():
             n = i.feels(self, n, what)
         return n
@@ -2047,8 +2048,18 @@ class Relit(Game):
             t.missed(self, foe)
         for toy in TOYS if d else ():
             toy.hurt(self, foe, d, "blow")
+        more = PIECES.sweeps(self, foe)            # a blade on your arms finds whoever stands on either side
         if foe.hp <= 0 and foe in self.actors:
             self._fell(foe)
+        for o in more:
+            self._rouse(o)
+            n = self.takes(o, self.might(), "blow")
+            self.fx.append(dict(t="hit", a=tag(self.player), b=tag(o), at=[o.x, o.y], n=n))
+            o.hp -= n
+            for toy in TOYS if n else ():
+                toy.hurt(self, o, n, "blow")
+            if o.hp <= 0 and o in self.actors:
+                self._fell(o)
         if d and sent:
             self._send(at, way, sent)
 
@@ -2068,6 +2079,8 @@ class Relit(Game):
         if foe.allegiance != "monster":            # one of yours, or nobody's: no room, no power, nobody's victory
             return self.kill(foe, "struck down", killer=by)
         self.kills += 1
+        for toy in TOYS:
+            toy.fell(self, foe)
         self.beaten.add(self.creature_look(foe)[0])
         for s in self.systems:
             s.on_enemy_killed(self, foe)
@@ -2093,6 +2106,8 @@ class Relit(Game):
         ails, part, came = BODY.has(self), BODY.part(self), n
         n = n and self.born(n, part)
         if came and (not n or self.standins < 1) and all(t.bears(self, 1) for t in TOYS):
+            if lined(self, came, what, part):
+                PIECES.found(self, came, what, part)
             wears(self, came, what, part)
         if came and not n:
             for i in ails:

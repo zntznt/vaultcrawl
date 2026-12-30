@@ -90,7 +90,7 @@ const EYE = {
   comb(g, x, y, z, m, shut) { g.sheet([[x - 3, y - 4], [x + 3, y - 5], [x + 5, y], [x + 1, y + 4], [x - 4, y + 2]], z, Z.ink, { e: 0, t: (a, b) => Math.floor(a / 2) + Math.floor(b / 2) & 1 && !shut ? [m || Z.red, 4] : 2 }); } };
 const st3 = (t, q) => ({ w: S1(t * TA), v: C1(t * TA), up: q === "w", hit: q === "h", zz: q === "z", go: q === "m", open: q === "o", j: q === "w" ? S1(t * TA * 2) : 0 });
 // each creature lives in its own file, kinds/NAME.js. FIT: tuck shifts it sideways so its weight stands on the middle of its square, wide and tall scale it about its feet
-const NAHUI = {}, FIT = {}, STATES = { i: 12, m: 8, w: 8, h: 5, o: 6, z: 4 };
+const PIECE = {}, NAHUI = {}, FIT = {}, STATES = { i: 12, m: 8, w: 8, h: 5, o: 6, z: 4 };
 const nahui = (n, t, q, k) => { const F = FIT[n]; return cutout(NW, NH, g => g.at(32 + F.tuck, 60, 0, g => g.at(-32, -60, 0, g => NAHUI[n](g, t, q, q === "w" ? { ...k, lit: t } : k)), { sx: F.wide, sy: F.tall })); };
 // the card it stands on: four folded corners, exactly the size of its square, in the colour of its element
 const stand4 = k => cutout(32, 32, g => { for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x = a * 32, y = b * 32, p = a ? -1 : 1, r = b ? -1 : 1; g.sheet([[x, y], [x + p * 11, y], [x, y + r * 11]], 1, k.G, { t: a + b === 0 ? 4 : a + b === 1 ? 3 : 2 }); g.sheet([[x + p * 3, y + r * 3], [x + p * 7, y + r * 3], [x + p * 3, y + r * 7]], 2, k.A, { t: 3, e: 0 }); } });
@@ -155,6 +155,7 @@ const CUT = [...bd([3, 3], [16, -13], [-3, -31], 14), ...bd([-3, -31], [2, -13],
 const blade = (g, [x, y, a, f], z, k, dim, rise) => g.at(x, y, a, g => { g.sheet(CUT, z, Z.cream, { rise, t: (u, v) => { const q = (v + 31) / 34, s = 1 - q, edge = s * s * -3 + 2 * s * q * 16 + q * q * 3; return edge - u < 2.6 ? [k.C, dim ? 2 : 3] : dim ? 3 : 4; } }); g.sheet(rg(0, 1, 3.2, 8), z + .5, k.L, { t: dim ? 2 : 4 }); }, { sx: f });
 // a mantis' eye: a cut stone, and a dark spot that seems to look at you from wherever you stand. After dark the whole eye goes dark
 const facet = (g, x, y, d, z, spot, r, dark) => { const P = [[-3, -4], [1, -5], [5, -2], [4, 3], [0, 5], [-4, 2]]; P.forEach((p, i) => { const n = P[(i + 1) % 6]; g.sheet([[x, y], [x + p[0] * d, y + p[1]], [x + n[0] * d, y + n[1]]], z, dark ? Z.night : Z.rose, { t: dark ? 2 + (i & 1) : [5, 3, 2, 1, 2, 4][d > 0 ? i : (6 - i) % 6], e: 0 }); }); if (!dark) g.sheet(rg(x + spot[0], y + spot[1], r, 8), z + .2, Z.ink, { t: 0, e: 0 }); };
+PIECE.blade = (g, k) => blade(g, [31, 45, .5, 1], 4, k, 0);
 const bud = (g, x, y, z, k, o) => { if (o < .3) return g.sheet([[x - 2, y], [x, y - 3], [x + 2, y], [x, y + 2]], z, k.L, { t: 4, e: 0 }); const r = 1.5 + o * 1.3; for (let i = 0; i < 5; i++) { const a = i / 5 * TA - 1.57; g.sheet(rg(x + C1(a) * r * .75, y + S1(a) * r * .75, r * .62, 6), z, Z.rose, { t: i < 1 || i > 3 ? 4 : 3, e: 0 }); } g.sheet([x - 1, y - 1, 2, 2], z + .3, Z.cream, { t: 5, e: 0 }); };
 NAHUI.blades = function (g, t, q, k) { const { w, v, j, up, hit, zz, open, go: walk } = st3(t, q), bell = (c, d) => Math.max(0, 1 - Math.abs(t - c) / d);
     let p = hit ? t < .15 ? POSE.h : t < .35 ? POSE.k : go(POSE.k, POSE.i, [.15, .86, .95][Math.min(2, Math.round(t * 5) - 2)]) : go(POSE[up ? "w" : open ? "o" : zz ? "z" : "i"], POSE.i, 0), twig = 0, spot = [1, 0], lift = [0, 0]; const near = p.near, far = p.far; if (hit && t > .35 && t < .5) near[0] -= 6;
@@ -1000,6 +1001,7 @@ const leaf = (g, t, k) => { const b = Math.round(S1(t * TA) * 1.4), A = [13, 58]
   g.sheet([...top, ...low], 4, k.G, { t: skin(k, 32, 46, (x, y) => y < at(x) ? 4 : 2) }); str(g, rib, [3, 2], 4.4, k.L, { flat: 1, t: 5, e: 0 }); for (const x of [23, 31, 39]) str(g, [[x, at(x)], [x + 4, at(x) + 6]], 2, 4.3, k.L, { flat: 1, t: 4, e: 0 });
   g.sheet([[X - 7, Y + 2], [X - 3, Y - 3], [X + 3, Y - 4], [X + 8, Y - 1], [X + 4, Y + 3], [X - 2, Y + 4]], 4.6, k.C, { t: 2, e: 0 }); if (t > .7) { g.sheet([[X - 5, Y + 1], [X, Y - 2], [X + 6, Y - 1], [X + 1, Y + 3]], 4.7, Z.cream, { t: 4, e: 0 }); g.sheet([X - 1, Y - 2, 3, 5], 4.8, Z.ink, { t: 0, e: 0 }); } else str(g, bd([X - 6, Y + 1], [X + 1, Y + 4], [X + 7, Y - 1], 6), 2.2, 4.7, Z.ink, { flat: 1, t: 1, e: 0 });
   str(g, [...bd([16, 57], [6, 61], [8, 50], 6), [10, 47.5], [13, 48.5]], [3.4, 2.4], 3, k.C, { flat: 1, t: 4 }); };
+PIECE.wings = (g, k, shut) => { for (const d of [-1, 1]) half(g, d, shut ? V.shut : V.open, k, { z: 4, y: 30, face: shut }); };
 NAHUI.veil = function (g, t, q, k) { const { w, v, up, hit, zz, go, open, j } = st3(t, q); if (zz) return leaf(g, t, k); const f = Math.round(t * STATES[q]); let p, r, o = { z: 4 }, h = {}, y = 30, a = 0, s = 1;
   if (up) { p = mid(V.cross, V.snap, .06 + .1 * j); y = 31; o = { z: 4, run: t, wide: .9 }; s = .8; h = { long: .3, wind: 1.2, lid: 0, head: [0, -7], bow: [4, -2], sway: j * .5 }; }
   else if (hit) { p = [V.snap, mid(V.snap, V.cross, .4), mid(V.snap, V.open, .6), V.down, V.open][f]; o = { z: 4, wide: f < 2 ? 1.5 : 1 }; h = f < 2 ? { long: .7, wind: .15, lid: 0, nod: -.3, head: [0, -10] } : { lid: .2, nod: .1, sway: [0, 0, 2, -1, 0][f] }; }
@@ -1084,5 +1086,5 @@ GREAT.archive = (g, t, q, k) => { const f = Math.floor(t * BSTATES[q] + .01), j 
   if (f < 11) bird(g, h[0] + 4, h[1] + 2 - (f === 10 ? 2 : 0), 7.7, 0, f > 1 ? 1 : -1); else if (f === 15) bird(g, 24, 42, 9, 2, 1); else bird(g, f === 11 ? 23 : 25, f === 11 ? 36 : 34, 7.6, f === 11 ? 2 : 1, 1, f === 13 ? .45 : 0);
   head(g, { x: 47, y: f > 9 && f < 14 ? 53 : 54, lid: f < 10 ? .5 : f < 13 ? .17 : f < 15 ? .34 : .67, look: f > 9 && f < 15 ? -1 : 1, ear: f === 10 ? -.4 : f === 11 ? .2 : 0 }, k); };
 GREAT.archive.trim = "kraft plum"; }
-return { kinds: Object.keys(NAHUI), states: STATES, frame: nahui, skin: skinOf, card: stand4, boss: { kinds: Object.keys(GREAT), states: BSTATES, frame: great, skin: (shape, el, n) => greatSkin(shape, el, GREAT[n].trim) } };
+return { kinds: Object.keys(NAHUI), states: STATES, frame: nahui, skin: skinOf, card: stand4, piece: (k, el, size, turn, shut) => cutout(NW, NH, g => g.at(32, 32, turn, g => g.at(-32, -32, 0, g => PIECE[k](g, skinOf(k === "wings" ? "cross" : "scythe", el, k === "wings" ? "veil" : "blades"), shut)), { sx: size, sy: size })), boss: { kinds: Object.keys(GREAT), states: BSTATES, frame: great, skin: (shape, el, n) => greatSkin(shape, el, GREAT[n].trim) } };
 })();
