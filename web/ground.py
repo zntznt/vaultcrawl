@@ -31,6 +31,7 @@ class Ground:
         # houses: where each front stands, where stepping through a door puts you, and the rooms that are nowhere near them
         self.fronts, self.steps, self.apart, self.below = {}, {}, [], None
         self.near = {}                             # {note: those of this world it links to}
+        self.courts, self.halves = {}, {}          # rooms that lie in two worlds: where the corner of each is, and {tile: the other country} for their other halves
         self.loop = None                           # how far you walk before you are back, if the world has no edge
 
     def house(self, note, at) -> tuple:
@@ -297,16 +298,17 @@ def hall(doors: list, rng) -> tuple:
 def lay(world: dict, nodes: dict, seed) -> tuple:
     """(level, rooms, exits): exits[0] is the way home, the rest are for `world["to"]` in order."""
     rng = random.Random(f"{seed}:lay:{world['id']}")
-    g, notes, heart = Ground(rng), [n for n in world["notes"] if n != world["sourceNoteId"]], world["sourceNoteId"]
+    g, notes, heart = Ground(rng), [n for n in world["notes"] if n != world["sourceNoteId"] and n not in world.get("court", ())], world["sourceNoteId"]
     g.near = {n: sorted({*nodes[n].get("neighbors", ())} & {*world["notes"]} - {n}) for n in world["notes"]}
     by = sorted(n.get("pagerank", 0) for n in nodes.values())
     rank = lambda n: by.index(nodes[n].get("pagerank", 0)) / len(by)
     size = lambda n: (7 + round(3 * rank(n)) + rng.randint(0, 1), 6 + round(2 * rank(n)))
     dict(road=road, town=town, maze=maze, plain=plain)[world["form"]](g, [*notes, heart], size, len(world["to"]))
     g.insides(size)
-    if g.fronts and len(g.exits) > 1 + (rng.random() < .5):              # one door out is in the back of somebody's house
+    free = [k for k, to in enumerate(world["to"], 1) if all(c["to"] != to for c in world.get("court", {}).values())]
+    if g.fronts and free and len(g.exits) > 1 + (rng.random() < .5):   # one door out is in the back of somebody's house, unless it has a court to stand in
         room, _ = g.apart[rng.randrange(len(g.apart))]
-        g.exits[-1] = min(room, key=lambda c: (c[1], c[0]))
+        g.exits[free[-1]] = min(room, key=lambda c: (c[1], c[0]))
     for p in all_of():
         p.lay(g, world, nodes, random.Random(f"{seed}:{p.name}:{world['id']}"))
     x, y = g.exits[0]
@@ -342,7 +344,7 @@ def settle(g: Ground, start, nodes, spots, seed="") -> tuple:
                    role=v.get("role", "cluster"), pos=to(at), footprint={to(c) for c in cells})
         rng, c.motifs = random.Random(f"{seed}:interior:{n}"), []
         for name, words, make in CATALOGUE:
-            if name != "sanctum" and (put := make(c, tiles, w, h, rng)) is not None:    # a fight needs the floor a sanctum walls off
+            if name != "sanctum" and n not in g.courts and (put := make(c, tiles, w, h, rng)) is not None:    # a fight needs the floor a sanctum walls off
                 c.motifs.append((name, words, list(put)))
         rooms.append(c)
     spots = [to(s) for s in spots]
@@ -359,6 +361,7 @@ def settle(g: Ground, start, nodes, spots, seed="") -> tuple:
     built = {to(c) for c in g.wall}.union(*(c.footprint for c in rooms))
     level.steps, level.fronts, level.below = steps, {n: to(c) for n, c in g.fronts.items()}, h if g.below is None else g.below - y0
     level.loop = g.loop
+    level.courts, level.halves = {n: to(c) for n, c in g.courts.items()}, {to(c): b for c, b in g.halves.items()}
     level.low = {(x + i, y - j) for x, y in level.fronts.values() for i in range(-2, 3) for j in range(3)}
     level.wild = {(x, y) for y in range(level.below) for x in range(w) if tiles[y][x] == "#" and (x, y) not in built}    # nobody built this: it is where the world stops
     return level, rooms, spots

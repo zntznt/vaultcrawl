@@ -21,6 +21,8 @@ PLACES = {
     "wastes": ("Your shoves throw a creature two tiles here.", "bellows", "ladle"),
     "archive": ("Leaving a tile just in time earns two sparks here.", "press", "puffball"),
 }
+# and which part of the law it bends, where it does (`Law` in web/marks.py)
+RULES = {"foundry": "fire", "spire": "cold", "garden": "splash", "observatory": "kinds"}
 #        what you do to it, what it does
 RIGS = {
     "ladle": ("Tip the ladle", "it pours fire four tiles ahead"),
