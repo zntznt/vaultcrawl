@@ -61,6 +61,18 @@ class Floor(set):
         self.ice, self.grass = ice or {}, grass
 
 
+class Harm(int):
+    """What a tile does, and what it is made of: `per`, the power of one kind on it, and `mask`, which kinds. A plain number to whoever does not
+    ask, and something more of the same after adding to it."""
+    def __new__(cls, n, per=0, mask=0):
+        self = super().__new__(cls, n)
+        self.per, self.mask = per, mask
+        return self
+
+    def __add__(self, n):
+        return Harm(int(self) + int(n), self.per, self.mask)
+
+
 def pair(e: int) -> int:
     """The element that undoes this one, or -1."""
     return {FIRE: WATER, WATER: FIRE, ACID: LIGHT, LIGHT: ACID}.get(e, -1)
@@ -240,11 +252,13 @@ def step(marks: dict, wet: set, law: Law = PLAIN) -> tuple[dict, set, dict]:
             if any(again):
                 left[t] = (again, 1, 100 if twice else max(99, had))
         kinds = sum(has) + (t in burnt and t in dry)      # dry grass counts as wet ground does: one thing more on the tile
-        out[t] = (sum(v) * (kinds + law.kinds * (kinds > 2)), sum(1 << i for i, h in enumerate(has) if h), link.get(t, 1), steam)
+        mask = sum(1 << i for i, h in enumerate(has) if h)
+        out[t] = (Harm(sum(v) * (kinds + law.kinds * (kinds > 2)), sum(v), mask), mask, link.get(t, 1), steam)
     for ends in law.sewn:                          # what goes off at one end goes off at the other as well
         both = [out.get(t, (0, 0, 1, False)) for t in ends]
         if hit := sum(o[0] for o in both):
-            out.update({t: (hit, both[0][1] | both[1][1], *o[2:]) for t, o in zip(ends, both)})
+            hit, mask = Harm(hit, sum(o[0].per for o in both if o[0]), both[0][1] | both[1][1]), both[0][1] | both[1][1]
+            out.update({t: (hit, mask, *o[2:]) for t, o in zip(ends, both)})
     for t, power in walks.items():
         add(left, t, FIRE, power, 1)
     for t in after & frost.keys():                 # water that comes onto ice, or freezes, lies under it

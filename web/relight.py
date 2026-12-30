@@ -32,6 +32,7 @@ from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, ORTH, WATER, PLA
 from web.places import COOL, KIND, PLACES, blown, printed, reach, spare
 from web.toys import TOYS, Toy
 from web.toys.body import EMBER
+from web.toys.home import SETTLED, homely
 from web.toys.senses import Senses
 from web.trades import TRADES
 from web.worlds import HALL
@@ -1110,7 +1111,7 @@ class Relit(Game):
         a.score, a.kinds = [*zip((a.shape, *then), kinds)][:beats], kinds
         a.quality, a.name = 0, re.sub(r"\b(Uncommon|Rare|Epic|Legendary) ", "", a.name)
         a._special_actions = []
-        a.kind = self.creature_look(a)[0]
+        a.kind, a.home = self.creature_look(a)[0], kinds[0] if danger >= SETTLED else None
         if t := self.trade(a):
             t.arm(self, a)
         for toy in TOYS:
@@ -1122,6 +1123,7 @@ class Relit(Game):
 
     def takes(self, a, n, how="blast", wait=0) -> int:
         """How much of a wound this one would feel: in what is left of this turn, or `wait` turns after it."""
+        n = homely(a, n) if how == "blast" else n
         n = min(n, a.max_hp // CAP) if a.allegiance == "companion" else n      # yours bears no more at once than you do
         n = t.takes(self, a, n, how, wait) if (t := self.trade(a)) and n > 0 else n
         for toy in TOYS:

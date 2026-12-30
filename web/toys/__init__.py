@@ -145,6 +145,7 @@ from web.toys.feet import TOYS as FEET  # noqa: E402
 from web.toys.growth import TOYS as GROWTH  # noqa: E402
 from web.toys.hands import TOYS as HAND  # noqa: E402
 from web.toys.heavy import TOYS as HEAVY  # noqa: E402
+from web.toys.home import TOYS as HOMES  # noqa: E402
 from web.toys.hunters import TOYS as HUNTERS  # noqa: E402
 from web.toys.life import TOYS as LIFE  # noqa: E402
 from web.toys.lines import TOYS as LINES  # noqa: E402
@@ -158,4 +159,4 @@ from web.toys.way_gift import TOYS as GIFT  # noqa: E402
 from web.toys.way_ring import TOYS as RING  # noqa: E402
 from web.toys.way_word import TOYS as WORD  # noqa: E402
 
-TOYS = [t() for t in (*COUNTRY, *LOCKS, *GROWTH, *LIFE, *BEINGS, *SIGILS, *ALLIES, *HUNTERS, *BREWS, *GROUND, *HAND, *LINES, *FEET, *CORNERS, *FATES, *HEAVY, *SIGNS, *PUZZLE, *ERRANDS, *WORD, *SENSES, *GIFT, *WAY_BED, *RING, *FLESH)]
+TOYS = [t() for t in (*COUNTRY, *LOCKS, *GROWTH, *LIFE, *BEINGS, *SIGILS, *ALLIES, *HUNTERS, *BREWS, *GROUND, *HAND, *LINES, *FEET, *CORNERS, *FATES, *HOMES, *HEAVY, *SIGNS, *PUZZLE, *ERRANDS, *WORD, *SENSES, *GIFT, *WAY_BED, *RING, *FLESH)]
