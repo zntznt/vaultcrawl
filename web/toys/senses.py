@@ -308,7 +308,7 @@ class Senses(Toy):
         was = at.get("me", me)
         if me == was or me[0] < 0 or w["lost"] or w["blank"]:
             return w["pin"]
-        loud = ears(a, min(RUN, g.run + 1))
+        loud = 0 if self.hidden(g) else ears(a, min(RUN, g.run + 1))
         if self.would(g, a) or loud and self.far(g, spot(a), me) <= loud and spot(a) in self.carry(g, me, loud):
             return None
         return w["pin"] or was
