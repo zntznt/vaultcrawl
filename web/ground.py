@@ -14,6 +14,7 @@ from runtime.arch.interiors import CATALOGUE
 from runtime.arch.model import Center
 from runtime.dungeon import Level
 from web.patterns import all_of
+from web.patterns.street import STRIP, seam
 
 ORTH = ((1, 0), (-1, 0), (0, 1), (0, -1))
 ROAD = "░"
@@ -32,6 +33,8 @@ class Ground:
         self.fronts, self.steps, self.apart, self.below = {}, {}, [], None
         self.near = {}                             # {note: those of this world it links to}
         self.courts, self.halves = {}, {}          # rooms that lie in two worlds: where the corner of each is, and {tile: the other country} for their other halves
+        self.kept = {}                             # what a pattern wants to find again on the level, by name: a set or list of tiles, or a list of those
+        self.hall = None                           # a maze: where there is room for its gallery (web/patterns/street.py)
         self.loop = None                           # how far you walk before you are back, if the world has no edge
 
     def house(self, note, at) -> tuple:
@@ -232,23 +235,32 @@ def maze(g: Ground, notes, size, ways):
     end = order.pop()
     spots = [order.pop(g.rng.randrange(len(order) // 2, len(order))) for _ in range(ways)]
     g.rng.shuffle(order)
-    box = {}
+    k, last = seam(grid, link)                     # between two rows, or two columns, there is room left for the gallery
+    box, room_at = {}, {}
     for c, n in [(grid[0], None), (end, heart), *zip(spots, [None] * ways), *zip(order, neighbours(some, order, g.near))]:
         w, h = size(n) if n is not None else (5, 5)
-        x, y = c[0] * 14 + g.rng.randint(-1, 1), c[1] * 11 + g.rng.randint(-1, 1)
+        x, y = c[0] * 14 + g.rng.randint(-1, 1) + STRIP * (not k and c[0] > last), c[1] * 11 + g.rng.randint(-1, 1) + STRIP * (k and c[1] > last)
         room = {(i, j) for i in range(x - w // 2, x - w // 2 + w) for j in range(y - h // 2, y - h // 2 + h)}
-        box[c] = (x, y)
+        box[c], room_at[c] = (x, y), room
         g.open |= room
         if n is not None:
             g.rooms[n] = (room, (x, y))
+    by, doors = {last: [], last + 1: []}, []
+    for c in grid:
+        by.get(c[k], []).append(c)
     for a, b in sorted(link):
         (x0, y0), (x1, y1) = box[a], box[b]
+        if (a[k], b[k]) == (last, last + 1):
+            doors.append((box[a][1 - k] + box[b][1 - k]) // 2)
         if a[1] == b[1]:
             v = (y0 + y1) // 2
             g.open |= {(x, v + k) for x in range(x0, x1 + 1) for k in (0, 1)}
         else:
             v = (x0 + x1) // 2
             g.open |= {(v + k, y) for y in range(y0, y1 + 1) for k in (0, 1)}
+    both = sorted(by[last] + by[last + 1], key=lambda c: (box[c][1 - k], c))
+    mid = (max(t[k] for c in by[last] for t in room_at[c]) + min(t[k] for c in by[last + 1] for t in room_at[c])) // 2
+    g.hall = k, mid, box[both[0]][1 - k], box[both[-1]][1 - k], doors, [(box[c][1 - k], box[c][k]) for c in (both[0], both[-1])]
     for c in (grid[0], *spots):
         g.exits.append(box[c])
 
@@ -362,6 +374,7 @@ def settle(g: Ground, start, nodes, spots, seed="") -> tuple:
     level.steps, level.fronts, level.below = steps, {n: to(c) for n, c in g.fronts.items()}, h if g.below is None else g.below - y0
     level.loop = g.loop
     level.courts, level.halves = {n: to(c) for n, c in g.courts.items()}, {to(c): b for c, b in g.halves.items()}
+    level.kept = {k: type(v)(to(c) if isinstance(c[0], int) else [to(t) for t in c] for c in v) for k, v in g.kept.items()}
     level.low = {(x + i, y - j) for x, y in level.fronts.values() for i in range(-2, 3) for j in range(3)}
     level.wild = {(x, y) for y in range(level.below) for x in range(w) if tiles[y][x] == "#" and (x, y) not in built}    # nobody built this: it is where the world stops
     return level, rooms, spots

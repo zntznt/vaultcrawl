@@ -839,6 +839,7 @@ def soul(w, f):
 
 
 from web.toys.nerves import NERVE, pressed, spared  # noqa: E402
+from web.toys.street import duck, stands  # noqa: E402
 
 GO = {k: v for k, v in globals().items() if k in {*sum(NATIVE.values(), ()), "birds", "camel"}} | dict.fromkeys(SOULS, soul)
 
@@ -1085,6 +1086,8 @@ class Life(Toy):
         """One or two of them, out in the open, not far from where you come in."""
         n, start = sorted(g.lands).index(g.land), g.level.player_start
         wide = [c for c in pool if all((c[0] + i, c[1] + j) in s["floor"] for i, j in ROUND) and not any(max(abs(c[0] - d[0]), abs(c[1] - d[1])) < 6 for d in list(g._gates))]
+        about = stands(g)
+        wide = [c for c in wide if c in about] or wide      # where the ways meet, if there is such a place
         used = []
         for k in range(1 + (len(g.room_notes) > 3)):
             close = sorted(wide or pool, key=lambda c: (abs(max(abs(c[0] - start[0]), abs(c[1] - start[1])) - (9 + 12 * k)), c))[:12]
@@ -1242,6 +1245,8 @@ class Life(Toy):
             if (who := PEOPLE.get(f["k"])) and who.danger(w, f, foes):
                 continue
             if f["k"] in NERVE and NERVE[f["k"]](w, f, foes):
+                continue
+            if who and duck(w, f, foes):
                 continue
             if not pressed(w, f, foes):        # none of its business: it goes on with what it was at
                 if f["k"] not in PEOPLE or not any(w.gap(c, f["at"]) <= FAR for c in (*g.marks, *((a.x, a.y) for a in foes))):
