@@ -246,13 +246,17 @@ class Flicker(Ill):
         who = sorted((a for a in g.actors if a.allegiance == "monster" and getattr(a, "awake", False) and g.hostile(g.player, a) and g.sense.minds(g, a) and g.knows(a)), key=lambda a: (far(g, me(g), (a.x, a.y)), a.x, a.y))
         return dict(n=int(n) if g.born(n) else 0, who=who, way=clear(g, ahead)) if g.sparks > 0 and (n and g.born(n) or who) else None
 
-    def offers(self, g, fight):
+    def _says(self, g):
+        """(what vanishing now does, is it worth doing), or None."""
         if (w := self.would(g)) is None:
-            return []
+            return None
         said = [f"the {w['n']} under you goes through you"] if w["n"] else []
         if who := w["who"]:
             said.append(short(who[0]) + (" loses you" if len(who) < 2 else f" and {len(who) - 1} more lose you"))
-        return [[["vanish"], f"Vanish for a turn, for a spark: {', and '.join(said)}" + ("" if w["way"] else ". It leaves you no way out"), bool(w["n"] and w["way"])]]
+        return ", and ".join(said) + ("" if w["way"] else ". It leaves you no way out"), bool(w["n"] and w["way"])
+
+    def offers(self, g, fight):
+        return [[["vanish"], f"Vanish for a turn, for a spark: {w[0]}", w[1]]] if (w := self._says(g)) else []
 
     def do(self, g, arg):
         g._arrive()
@@ -266,7 +270,7 @@ class Flicker(Ill):
 
     def show(self, g, known):
         its = self.its(g)
-        return dict(gone=its.get("gone", 0), left=max(0, EARN - g.earned + its["had"]), can=self.would(g) is not None)
+        return dict(gone=its.get("gone", 0), left=max(0, EARN - g.earned + its["had"]), ways=[[["vanish"], [*me(g)], *w]] if (w := self._says(g)) else [])
 
 
 def _toys():

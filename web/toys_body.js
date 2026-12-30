@@ -30,7 +30,7 @@ const pick = () => { const { page } = mine(); point(`${page.name} sleeps. Let an
 // all that Q can do now, one after the other when it is pressed again. An injury that reaches further has `hand` in MORE.ills, and sends `ways`
 const uses = () => { const d = mine(); return [d.ways.length && blink, ...Object.entries(d.ills).map(([k, o]) => o.ways?.length && (() => MORE.reach(MORE.ills[k].hand, d.parts.find(p => p.ill?.[0] === k).ill[1], o.ways, arg => send("use", ["body", [k, ...arg]])))), d.page?.held && d.page.others.length && pick].filter(f => f); };
 let nth = 0, asked = -1;
-HANDS.splice(HANDS.length - 1, 0, { id: "body", key: "Q", name: "Body", tip: "What an injury lets you do: blink two squares when your legs stutter, spit ink where you want wet ground, or choose which of your powers sleeps while its page is loose.", no: "There is nothing for it to do from here.",
+HANDS.splice(HANDS.length - 1, 0, { id: "body", key: "Q", name: "Body", tip: "What an injury lets you do: blink two squares when your legs stutter, spit ink where you want wet ground, vanish for a turn when you flicker, or choose which of your powers sleeps while its page is loose.", no: "There is nothing for it to do from here.",
   on: () => mine() && uses().length, hot: () => Object.values(mine()?.ills || {}).some(o => o.ways?.some(w => w[3])),
   go() { const d = mine(), all = uses(); run = null; nth = asked === st.turn ? nth + 1 : 0; asked = st.turn; if (all.length) return all[nth % all.length]();
     refuse("body", d.blink ? `You can blink again in ${some(d.blink, "turn")}.` : Object.entries(d.ills).map(([k, o]) => MORE.ills[k]?.no?.(o)).find(t => t) || "Your body does nothing out of the ordinary."); } });
