@@ -98,7 +98,7 @@ class Ink(Ill):
         return dict(at=c, hits=hits, saves=due(was, here) > 0 and not due(now, here), out=any(gone.get(c, (0, 0, 0, 0))[3] for gone in now))
 
     def ways(self, g) -> list:
-        """[square, words, is it worth doing right now, how good], the best first. The same all through one look at the page."""
+        """[square, what it does, is it worth doing right now, how good], the best first. The same all through one look at the page."""
         if g.still is not None and "ink" in g.still:
             return g.still["ink"]
         out, was, here = [], g.ahead(), me(g)
@@ -109,24 +109,27 @@ class Ink(Ill):
                 continue
             sure = [h for h in w["hits"] if not h[0]]
             good = sum(-h[2] for h in sure) + sum(-h[2] for h in w["hits"]) / 4 + 8 * w["saves"] + w["out"]
-            out.append((c, self._words(g, w, here), bool(w["saves"] or any(h[1] == 0 for h in sure)), good))
+            out.append((c, self._words(w), bool(w["saves"] or any(h[1] == 0 for h in sure)), good))
         out.sort(key=lambda w: (-w[3], far(g, here, w[0]), w[0][1], w[0][0]))
         if g.still is not None:
             g.still["ink"] = out
         return out
 
     @staticmethod
-    def _words(g, w, here) -> str:
+    def _words(w) -> str:
         said = ["what is coming under you goes up in steam"] if w["saves"] else []
         for unsure, k, n, *_, a in w["hits"][:2]:
             said.append(f"{short(a)} takes {-n} {WHEN[k] if k < 2 else f'in {k + 1} turns'}" + " if it stays" * unsure)
         if not said:
-            said = ["the fire there goes up in steam" if w["out"] else "wet ground"]
-        where = "at your feet" if w["at"] == here else f"under {short(a)}" if (a := g.actor_at(*w["at"])) is not None else f"{far(g, here, w['at'])} off"
-        return f"Spit ink {where}: {', and '.join(said)}. Costs you {SPIT} life"
+            said = ["fire goes up in steam there" if w["out"] else "wet ground"]
+        return ", and ".join(said)
 
     def offers(self, g, fight):
-        return [[["spit", *map(str, c)], words, True] for c, words, hot, _ in self.ways(g)[:1] if hot]
+        for c, words, hot, _ in self.ways(g)[:1]:
+            if hot:
+                where = "at your feet" if c == me(g) else f"under {short(a)}" if (a := g.actor_at(*c)) is not None else f"{far(g, me(g), c)} off"
+                return [[["spit", *map(str, c)], f"Spit ink {where}: {words}. Costs you {SPIT} life", True]]
+        return []
 
     def do(self, g, arg):
         c = (int(arg[1]), int(arg[2])) if len(arg) == 3 and arg[0] == "spit" and all(v.isascii() and v.isdigit() and len(v) < 6 for v in arg[1:]) else None
@@ -144,7 +147,7 @@ class Ink(Ill):
         its = self.its(g)
         its["blots"] = [*its.get("blots", ()), [g.land, g.current_z, *c]][-BLOTS:]
         g.deed = "torso"
-        g.fx += [dict(t="body", what="price", part=part, e="", n=SPIT), dict(t="body", what="spit", at=[*me(g)], to=[*c])]
+        g.fx += [dict(t="body", what="price", part=part, e="", n=SPIT), dict(t="spat", at=[*me(g)], to=[*c])]
         g.log(f"You spit ink. That cost you {SPIT}.")
         g.pass_turn()
 
@@ -157,7 +160,7 @@ class Ink(Ill):
         field, mine = g.system("senses"), id(g.player)
         trail = [[*c, s[0]] for c, s in sorted(field.scent.items()) if s[1] == mine and c in known and c != me(g)] if field and not g.sense.masked(g) else []
         return dict(trail=trail, blots=[b[2:] for b in self.its(g).get("blots", ()) if b[:2] == [g.land, g.current_z] and tuple(b[2:]) in known],
-                    ways=[[*c, words, hot] for c, words, hot, _ in self.ways(g)], can=bool(self._from(g)))
+                    ways=[[["spit", *map(str, c)], [*c], words, hot] for c, words, hot, _ in self.ways(g)], can=bool(self._from(g)))
 
 
 class Soaked(Ill):
@@ -179,7 +182,7 @@ class Soaked(Ill):
         from web.toys import TOYS
         if not n and what >> FIRE & 1 and all(t.bears(g, 1) for t in TOYS):      # not if you hung over it, under the umbrella
             self.its(g)["dry"] = next(i["bad"] for i in g.flesh["ill"].values() if i["what"] == self.key) < 3
-            g.fx.append(dict(t="body", what="dried", at=[*me(g)]))
+            g.fx.append(dict(t="dried", at=[*me(g)]))
 
     def settled(self, g):
         return "The fire dried you." if self.its(g).get("dry") else ""
@@ -258,7 +261,7 @@ class Flicker(Ill):
         g.sparks -= 1
         self.its(g)["gone"] = 2
         g.phased, g.deed = True, "torso"
-        g.fx.append(dict(t="body", what="vanish", at=[*me(g)]))
+        g.fx.append(dict(t="vanished", at=[*me(g)]))
         g.pass_turn()
 
     def show(self, g, known):
