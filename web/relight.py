@@ -169,6 +169,7 @@ class Round(System):
 class Relit(Game):
     fx: list = []
     shown, at, phased, hauling, _eyes = (), None, False, False, frozenset()
+    _open = None                      # from where you can be seen, if that is not what you see (web/ills/)
     deed, deed_rig = "", False        # what you used this turn, if it was not your feet: "head" or "arms". And was it a machine
     slid = None                       # the way you went over ice this turn, if you did
     struck_way = None                 # the way of your last blow, until a trade has read it
@@ -211,7 +212,8 @@ class Relit(Game):
         fog = lambda g, c: c in g.steam and max(map(abs, g.off((g.player.x, g.player.y), c))) > 1      # steam hides what is in it and behind it. Out of your own you can look
         know._occludes = lambda g, x, y: (c := g.lap((x, y))) not in getattr(g.level, "low", ()) and blind(g, *c) or fog(g, c)
         look = know._visible                       # and a plain goes on past where it repeats
-        know._visible = lambda g, x, y, r: {c for c in map(g.lap, look(g, x, y, r)) if not fog(g, c)}
+        know._whole = lambda g, x, y, r: {c for c in map(g.lap, look(g, x, y, r)) if not fog(g, c)}
+        know._visible = lambda g, x, y, r: BODY.sees(g, know._whole(g, x, y, r), (x, y))      # an injury may show you less
         for own in (sky, self.system("reactions")):  # the world holds its breath while anything is marked, so that
             if own is not None:                      # what the marks say will happen is what happens
                 own.on_player_act = lambda g, go=own.on_player_act: None if self.marks else go(g)
@@ -647,7 +649,7 @@ class Relit(Game):
     def flung(self, dx, dy) -> dict | None:
         """The best throw that way. A crystal you carry comes down where it does most, and with none in hand a piece of matter
         hits anything in sight: a creature, a body, a crystal or a machine."""
-        me, best, held = (self.player.x, self.player.y), None, self.held
+        me, best, held, ails = (self.player.x, self.player.y), None, self.held, BODY.has(self)
         if held is None and self.system("salvage").inventory(self).total() < 1:
             return None
         foes, loads = {(a.x, a.y): a for a in self.actors if self.hostile(self.player, a)}, self.loads
@@ -657,7 +659,12 @@ class Relit(Game):
             at = {*foes, *((me[0] + dx * k, me[1] + dy * k) for k in range(1, THROW - 1))}
         for c in sorted(at, key=lambda c: (gap(c, me), c)):
             i, j = c[0] - me[0], c[1] - me[1]
-            if not 0 < gap(c, me) <= THROW or octant(i, j) != (dx, dy) or not self._sees(me, c):
+            if not 0 < gap(c, me) <= THROW or octant(i, j) != (dx, dy):
+                continue
+            can = self._sees(me, c)
+            for ill in ails:
+                can = ill.aims(self, c, can)
+            if not can:
                 continue
             if held is not None:
                 if not self.level.walkable(*c):
@@ -1209,8 +1216,9 @@ class Relit(Game):
         return SENSE.knows(self, a)
 
     def _look(self):
-        """What you can see from here. No creature sees you from anywhere else."""
+        """What you can see from here. No creature sees you from anywhere else, but for what an injury keeps from you."""
         know = self.system("knowledge")
+        self._open = know._whole(self, self.player.x, self.player.y, know._sight(self)) if BODY.has(self) else None
         self._eyes = know._visible(self, self.player.x, self.player.y, know._sight(self))
 
     def _sees(self, a, b) -> bool:
@@ -2418,7 +2426,7 @@ class Relit(Game):
         self.stepped, self.run = False, 0
         if calm and allow_heal and p.hp < p.max_hp and (room := self.resting()):      # lit rooms are where you get your breath back, as long as there is some
             if n := min(BREATH, REST - self.rested[room], p.max_hp - p.hp):
-                self.rested[room] += n
+                self.rested[room] += BODY.rest(self, n)
                 self._mend(n)
             else:
                 self.log("There is no more rest in this light.")

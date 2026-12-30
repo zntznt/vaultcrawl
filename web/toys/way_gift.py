@@ -59,7 +59,7 @@ class Gift(Toy):
             return [set() for _ in louds]
         part = 4 if any(getattr(o, "awake", False) and g.holders.get(o.source) is o for o in g.actors) else 2
         r, hear = WAKES // (part // 2) + shines(g), sense.minds(g, a)
-        far, eyes, out = sense.carry(g, bed, r), g._eyes, [set() for _ in louds]
+        far, was, out = sense.carry(g, bed, r), g._open, [set() for _ in louds]
         try:
             for i in range(-r, r + 1):
                 for j in range(-r, r + 1):
@@ -69,13 +69,13 @@ class Gift(Toy):
                     with g.as_if([], c):
                         if not self.eyed(g, c, bed):
                             continue
-                        g._eyes = {bed}
+                        g._open = {bed}
                         sure = sense.senses(g, a, part)
                     for loud, z in zip(louds, out):
                         if sure or hear and 0 < far.get(c, 99) <= ears(a, loud, part):
                             z.add(c)
         finally:
-            g._eyes = eyes
+            g._open = was
         return out
 
     # ---------------------------------------------------------------- where the things stand

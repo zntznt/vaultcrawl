@@ -10,6 +10,9 @@ as its moves and played back.
 from __future__ import annotations
 
 
+UNSEEN = 64                           # what the elements of a mark are when nobody is told: none of the six
+
+
 class Ill:
     key = part = name = takes = gives = ends = ""       # `ends` completes "It ends with ..."
     by = ()                               # the elements that bring it
@@ -43,6 +46,30 @@ class Ill:
 
     def felt(self, g, n, what):
         """That wound has come, and this is what was left of it."""
+
+    def told(self, g, m) -> list:
+        """A mark as the page is told of it: [x, y, turns, damage, elements as bits, link, steam]. Show less of it and never something else: turns 0 is "not told when",
+        elements `UNSEEN` is "not told which"."""
+        return m
+
+    def sees(self, g, seen: set, at) -> set:
+        """The squares you see from `at`, given those you would. What creatures see is not asked here."""
+        return seen
+
+    def aims(self, g, c, can: bool) -> bool:
+        """May you throw at this square, in reach, given that you may or may not by its lying open to you?"""
+        return can
+
+    def entered(self, g, c):
+        """You have just stepped onto this square. The turn is already spent."""
+
+    def rest(self, g, n) -> int:
+        """How much of the rest in a light this much life takes out of it."""
+        return n
+
+    def clings(self, g, e) -> bool:
+        """Does this element, lying where you end a turn, stick to you?"""
+        return True
 
     def offers(self, g, fight: bool) -> list:
         """What you can do now that you could not before: [argument, words, is it pressing]. The argument is a list of strings, sent back to `do`."""

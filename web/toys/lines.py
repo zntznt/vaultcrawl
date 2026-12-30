@@ -198,11 +198,12 @@ class Lines(Toy):
 
     def show(self, g, known):
         """Only the colours of whoever is awake: [what closes it, colour, squares], where an attack has a hole for it, and who pulls next."""
+        from web.relight import BODY
         foes = [a for a in g.actors if getattr(a, "awake", False) and hasattr(a, "score") and g.hostile(g.player, a) and (a.x, a.y) in g._eyes]
         use, loads = {e for a in foes for _, e in a.score}, g.loads
         lines = [[[*c], loads[c], [[*t] for t in self._line(g, c) if t in known]] for c in sorted(loads) if loads[c] in use and c in known]
         holes = sorted({(*t, e) for _, e, line in lines for x, y in line for t in [(x, y)]
-                        if not g.marks.get(t, ((0,) * 6,))[0][e] and any(g.marks.get((x + i, y + j), ((0,) * 6,))[0][e] for i, j in ORTH)})
+                        if BODY.whole(g, t)[1] and not g.marks.get(t, ((0,) * 6,))[0][e] and any(g.marks.get((x + i, y + j), ((0,) * 6,))[0][e] for i, j in ORTH)})
         return dict(lines=lines, holes=[[*h] for h in holes], tug=[[a.x, a.y, *c] for a, c in self._next(g) if a in foes and c in known]) if lines else None
 
 

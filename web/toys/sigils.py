@@ -221,6 +221,7 @@ class Sigils(Toy):
         return [["g", "goto", list(at), f"Fetch the {base_ability(self.at(g)[at])} you set down", False]] if at else []
 
     def show(self, g, known):
+        from web.relight import BODY
         stands = []
         for c, s in self.at(g).items():
             if c in known:
@@ -228,7 +229,7 @@ class Sigils(Toy):
                 stands.append(dict(at=list(c), kind=st.kind, left=st.left, near=[list(t) for t in sorted(st.near)],
                                    swap=bool(st.kind == "Phase" and self.across(g, c, st.near)),
                                    lured=[a._tag for a in g.actors if hasattr(a, "_tag") and g.prey(a) == c]))
-        flat = lambda ahead: list({c: [*c, n, *v] for n, gone in reversed([*enumerate(ahead, 1)]) for c, v in gone.items() if g.level.walkable(*c)}.values())
+        flat = lambda ahead: BODY.told(g, list({c: [*c, n, *v] for n, gone in reversed([*enumerate(ahead, 1)]) for c, v in gone.items() if g.level.walkable(*c)}.values()))
         ways = [[kind, k, list(w["at"]), say, good > 0, bool(w["me"]), flat(w["ahead"])] for kind, k, w, say, good in self.offers(g)] if self.carried(g) else []
         flow = [[*c, *to] for c, m in g.marks.items() if stands and (to := sent(c, m, g.law)[0]) != c]      # what is carried off this turn, and where to
         return dict(stands=stands, ways=ways, flow=flow, rule=RULE) if stands or ways else None

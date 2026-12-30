@@ -31,7 +31,7 @@ What kind of harm brought a part to nothing says which injury it gets. The four 
 """
 from __future__ import annotations
 
-from web.ills import ILLS
+from web.ills import ILLS, UNSEEN
 from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, WATER, pair
 from web.toys import Toy
 
@@ -164,9 +164,9 @@ class Body(Toy):
         from web.toys import TOYS
         from web.toys.beings import UP
         over = UP if next(t for t in TOYS if t.name == "beings").on(g, "drift") else 63
-        on, lies = {e: n - 1 for e, n in f["on"].items() if n > 1}, self.fresh(g)
+        on, lies, ails = {e: n - 1 for e, n in f["on"].items() if n > 1}, self.fresh(g), self.has(g)
         for e in range(6) if me in lies and me not in g._town_tiles else ():
-            if lies[me][0] & over & 1 << e:
+            if lies[me][0] & over & 1 << e and all(i.clings(g, e) for i in ails):
                 if pair(e) in on:
                     del on[pair(e)]
                 else:
@@ -188,6 +188,27 @@ class Body(Toy):
         """The injuries of web/ills/ you have, in the order of the parts."""
         ill = (g.__dict__.get("flesh") or {}).get("ill", {})
         return [ILLS[ill[q]["what"]] for q in PARTS if q in ill and ill[q]["what"] in ILLS]
+
+    def sees(self, g, seen, at) -> set:
+        for i in self.has(g):
+            seen = i.sees(g, seen, at)
+        return seen
+
+    def rest(self, g, n) -> int:
+        for i in self.has(g):
+            n = i.rest(g, n)
+        return n
+
+    def told(self, g, marks) -> list:
+        """These marks as the page is told of them. Where something is left out, their order does not tell it either."""
+        for i in self.has(g):
+            marks = sorted((i.told(g, m) for m in marks), key=lambda m: (m[1], m[0]))
+        return marks
+
+    def whole(self, g, c) -> tuple:
+        """Is it said of a mark on this square when it goes off, and of what it is made? Whatever else would give it away asks here."""
+        m = self.told(g, [[*c, 1, 1, 1, 0, False]])[0]
+        return bool(m[2]), m[4] != UNSEEN
 
     def wounds(self, g, n, what=0):
         """You lose `n` life, by these elements. `Relit._wound` has seen to everything that makes it less."""
@@ -293,6 +314,8 @@ class Body(Toy):
             g.flesh["page"].update(at=None, land=None)
             g.fx.append(dict(t="body", what="page", at=[*c], say="You have your page back."))
             self._works(g, g.flesh["page"], 0)
+        for i in self.has(g):
+            i.entered(g, c)
 
     def aims(self, g, a):
         """A page on the floor is something to have: whoever is nearer to it than to you goes for that."""

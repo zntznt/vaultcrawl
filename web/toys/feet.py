@@ -232,9 +232,9 @@ class Feet(Toy):
         return [best[1]] if best else []
 
     def show(self, g, known):
-        from web.relight import tag
+        from web.relight import BODY, tag
         out = [dict(b=tag(w["who"]), at=[*w["was"]], to=[*w["to"]], into=[*w["at"]], stop=w["stop"], turns=w["turns"], way=[*w["way"]], sure=w["sure"], line=w["who"].blow in LINE, foe=w["who"].allegiance == "monster")
-               for w in self.coming(g) if w["was"] in known and w["to"] in known]
+               for w in self.coming(g) if w["was"] in known and w["to"] in known and BODY.whole(g, w["was"])[0] and BODY.whole(g, w["to"])[0]]
         return out or None
 
 

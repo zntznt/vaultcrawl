@@ -348,7 +348,7 @@ class Session:
         self.due = {}                               # when the next mark of each foe goes off
         for n, gone in reversed(list(enumerate(ahead, 1))):
             by = g.whose(n)
-            self.due.update({tag(by[c]): n for c in gone if c in by})
+            self.due.update({tag(by[c]): 0 for c in gone if c in by} | {tag(by[c]): n for c in gone if c in by and BODY.whole(g, c)[0]})
         out = dict(
             realm=self.realm_id(), turn=g.turn, region=g.region_name, room=g.room_at(p.x, p.y),
             me=dict(id=tag(p), x=p.x, y=p.y, hp=max(0, p.hp), max=p.max_hp, atk=p.atk, defense=p.defense, feels=g.felt(n := ahead[0].get((p.x, p.y), (0,))[0] if ahead else 0), stand=bool(g.standins and g.born(n))),
@@ -368,7 +368,7 @@ class Session:
             lamps=self.lamps(), score=g.relit,
             boons=[[k, n, BOONS[k][0], boon_line(k, n)] for k, n in g.boons.items()],
             marks=self.marks(ahead), kinds=g.law.kinds, steam=[[*c, n] for c, n in g.steam.items()], sparks=g.sparks, most=g.most(),
-            arts=self.arts(), can=self.can(ahead), shoves=self.shoves(), throws=self.throws(), builds=self.builds(), goal=self.goal(), safe=self.safe(ahead), knot=self.knot(), held="" if g.held is None else ELEMENTS[g.held], spare=g.spare, alive=g.alive, won=g.won, fx=g.fx)
+            arts=self.arts(), can=self.can(ahead), shoves=self.shoves(), throws=self.throws(), builds=self.builds(), goal=self.goal(), safe=self.safe(ahead), knot=self.knot(), held="" if g.held is None else ELEMENTS[g.held], spare=g.spare, alive=g.alive, won=g.won, fx=self.laid(g.fx))
         out["noise"] = self.carries(out)
         self.prices(out)
         if self.end and not g.alive:
@@ -397,7 +397,14 @@ class Session:
             for c, g in gone.items():
                 if self.game.level.walkable(*c):
                     out.setdefault(c, [*c, n, *g])
-        return list(out.values())
+        return BODY.told(self.game, list(out.values()))
+
+    def laid(self, fx) -> list:
+        """What has happened. The laying of a mark gives away as much as the mark does, so where that is not told whole, nor is this."""
+        if not BODY.has(self.game):
+            return fx
+        near = [f if f["t"] != "lay" else dict(f, tiles=[t for t in f["tiles"] if all(BODY.whole(self.game, t[:2]))]) for f in fx]
+        return [f for f in near if f["t"] != "lay" or f["tiles"]]
 
     def arts(self) -> list:
         """Everything you can do to the marks, or will: who has learned what, what pays, and what each would do now."""
@@ -616,7 +623,7 @@ class Session:
             walk = [] if near_ or any(q[1] == "goto" for q in out) else sorted((o for o in more if o[1] == "goto"), key=lambda o: not o[4])[:1]      # G goes to one place: the best
             out += [o for o in more if o[1] != "goto" or o in walk]
             if p.hp < p.max_hp and g._on_surface() and (room := g.resting()) and (left := REST - g.rested[room]):
-                out.append(["Space", "wait", None, f"Rest in the light: {min(BREATH, left)} life a turn, {left} left here", p.hp * 2 < p.max_hp])
+                out.append(["Space", "wait", None, f"Rest in the light: {min(BREATH, left)} life a turn, {f'{left} left here' if BODY.rest(g, 1) else 'and none of it is used up'}", p.hp * 2 < p.max_hp])
             if near_:
                 out += [["g", "goto", list(near_[0]), near_[2], False]] * (me not in g._graves)      # on a grave this key reads it
             if self.forgeable():

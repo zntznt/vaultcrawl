@@ -41,9 +41,9 @@ class Home(Toy):
 
     def show(self, g, known):
         """[who, its colour, what undoes it, what is about to go off under it, what of that it will feel]"""
-        from web.relight import tag
+        from web.relight import BODY, tag
         now = (g.ahead() or [{}])[0]
-        out = [[tag(a), ELEMENTS[e], ELEMENTS[foil(e)], int(n := now.get((a.x, a.y), (0,))[0]), int(g.takes(a, n))]
+        out = [[tag(a), ELEMENTS[e], ELEMENTS[foil(e)], int(n := now.get((a.x, a.y), (0,))[0] if all(BODY.whole(g, (a.x, a.y))) else 0), int(g.takes(a, n))]
                for a in g.actors if a.allegiance == "monster" and (a.x, a.y) in known and (e := at_home(a)) is not None]
         return dict(list=out) if out else None
 

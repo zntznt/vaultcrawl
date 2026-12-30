@@ -112,17 +112,18 @@ class Fates(Toy):
     def show(self, g, known):
         """Who is joined to whom, by what they have lost, and what all of them lose this turn if nobody moves: [lost, who, does it
         go for your wounds, how much each of them loses, and does it go for each other's]. What a creature runs into is not in it."""
+        from web.relight import BODY
         p, who, now = g.player, [(a, lost(a)) for a in up(g)], (g.ahead() or [{}])[0]
         if not g.alive or not who:
             return None
         due = lambda a: now.get((a.x, a.y), (0,))[0]
         end, yours, out = after(g, [(a, g.takes(a, due(a))) for a in sorted(up(g), key=lambda a: (a.x, a.y)) if due(a)]), self.yours(g), []
-        me = g.felt(due(p))
+        me, tell = g.felt(due(p)), all(BODY.whole(g, (a.x, a.y))[0] for a in up(g) if due(a))      # all of them, or not a word: a part of the sum would be a wrong one
         for n in sorted({m for _, m in who}):
             on, each = n == lost(p) and bool(yours), alike(who, n)
             seen = [a for a in each if (a.x, a.y) in known]
             if seen and len(seen) + on > 1:
-                out.append([n, [tag(a) for a in seen], on, [min(next(m for o, m in end if o is a) - n + me * on, a.hp) for a in seen], len(each) > 1])
+                out.append([n, [tag(a) for a in seen], on, [min(next(m for o, m in end if o is a) - n + me * on, a.hp) * tell for a in seen], len(each) > 1])
         return dict(on=out) if out else None
 
 
