@@ -281,7 +281,7 @@ def test_one_of_yours_steps_as_well(field):
 def test_what_is_offered_works_and_the_foot_tells_the_truth(play):  # noqa: F811
     """Whole rooms, moved about in at random among what the page offers and what is safe: whoever has a foot lands there."""
     kept = broken = offered = led = astray = loud = 0
-    for seed in range(12):
+    for seed in range(30):                         # in twelve rooms you steer it a dozen times, and one chance more or less decides
         s = play()
         g, rng = s.game, random.Random(seed)
         hold = [g.holders[k] for k in sorted(g.holders)]

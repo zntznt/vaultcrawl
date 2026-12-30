@@ -167,11 +167,11 @@ def test_another_way_pay_with_your_own(play):  # noqa: F811
     g = play().game
     a, _ = even(g, "beast", other=False)
     a.temper = ""
-    for _ in range(3):
+    for _ in range(4):                             # one wound takes seven of your thirty at most
         a._staggered = 9
         add(g.marks, (g.player.x, g.player.y), CHARGE, 9, 1)
         g.wait(False)
-    assert g.alive and a not in g.actors and g.player.hp == 4 + MEND      # the last of the three is felt less, for by then you can lose less at once. And a lit room gives a little back
+    assert g.alive and a not in g.actors and g.player.hp == 30 - 4 * 7 + MEND      # and a lit room gives a little back
 
 
 def test_you_can_leave(play):  # noqa: F811

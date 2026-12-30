@@ -61,7 +61,7 @@ def test_a_blow_is_told_as_a_blow_and_what_you_struck_first(scene, monkeypatch):
     monkeypatch.setattr(g, "_others_act", lambda: g.attack(a, p))
     s.reply({})
     end = last(s, "move", "l")["end"]
-    assert end["did"].startswith("You struck the Golem for ") and end["came"] == [f"The Golem hit you for {p.max_hp // 3}."]
+    assert end["did"].startswith("You struck the Golem for ") and end["came"] == [f"The Golem hit you for {g.cap()}."]
 
 
 def test_one_key_that_walks_a_long_way_is_told_by_its_last_step(scene):
@@ -91,7 +91,7 @@ def test_what_was_offered_is_told_in_the_words_it_was_offered_in(scene):
 
 def test_every_wound_is_told_when_a_spare_candle_was_not_enough(scene):
     s, g, p, a = scene
-    g.spare = 1
+    g.spare, p.max_hp, p._base_max_hp = 1, 48, 48        # so much life that one wound can take twelve of it
     add(g.marks, (p.x, p.y), FIRE, 16, 1)
     g.signed[p.x, p.y] = a
     g._come_round = lambda: g.marks or g.alive and g._wound(a, 12, how="blow")
