@@ -173,6 +173,36 @@ def test_burnt_twice_and_then_the_plate(field):
     assert a.hp == hp - g.force() and g.player.hp == 999 and a.open
 
 
+def test_on_any_ground_what_the_key_says_is_what_it_loses(field):
+    """Random ground, a body or a creature to shove, a plate, somebody in the middle of an attack. Whoever is said to stay is hurt for that much."""
+    import random
+    seen = 0
+    for seed in range(60):
+        g, a, (x, y) = field(you=1)
+        rng = random.Random(seed)
+        play_page(g)
+        spots = [(x + i, y + j) for i in range(7) for j in range(-2, 3) if (i, j) not in ((1, 0), (2, 0))]
+        for c in rng.sample(spots, 5):
+            g.level.tiles[c[1]][c[0]] = "#"
+        free = [c for c in spots if g.level.walkable(*c)]
+        lie(g, (x + 2, y), rng.randrange(6))
+        a.x, a.y = rng.choice([c for c in free if gap(c, (g.player.x, g.player.y)) > 1])
+        plate(g, *rng.sample([c for c in free if c[0] > x + 2 and c != (a.x, a.y)], 2), e=rng.randrange(6))
+        winding(g, a, (g.player.x, g.player.y), turns=5)
+        for _, verb, k, words, hot in PLATES.strike(g):
+            n, hp = int(words.split("plate: ")[1].split()[0]), a.hp
+            d = {"l": (1, 0), "h": (-1, 0), "j": (0, 1), "k": (0, -1), "y": (-1, -1), "u": (1, -1), "b": (-1, 1), "n": (1, 1)}[k]
+            if not hot or verb == "shove" and g.heft(*d).get("gain"):      # what the body does as it bursts is another number
+                continue
+            seen += 1
+            g.shove(*d) if verb == "shove" else g.try_move(*d)
+            for _ in range(2):
+                assert a.hp == hp or not a.wind, (seed, words)
+                g.wait(False)
+            assert a.hp <= hp - n, (seed, words)
+    assert seen > 3
+
+
 def test_what_it_adds_to_a_burst_is_in_the_number(field):
     """A body of fire slides over a plate of light into somebody: the plate's marks lie among the fire's, and go with them."""
     g, a, (x, y) = field(you=0)

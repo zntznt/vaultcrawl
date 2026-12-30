@@ -96,8 +96,11 @@ class Plates(Toy):
     def word(self, g, c, to) -> str:
         """What the page adds to words that send something from here to there."""
         have = self.lie(g)
-        e = next((have[t] for t in self.path(g, c, to) if t in have), None) if have else None
-        return "" if e is None else f", over the plate: {ELEMENTS[e]} there in {FUSE} turns"
+        at = next((t for t in self.path(g, c, to) if t in have), None) if have else None
+        if at is None:
+            return ""
+        shut = self._unfold(g, step(g.marks, g.wet(), g.law)[0], at, have[at], (g.player.x, g.player.y)) is None
+        return ", over the plate, which waits until you have a way out" if shut else f", over the plate: {ELEMENTS[have[at]]} there in {FUSE} turns"
 
     def rests(self, g, c, element, own=None):
         return self.word(g, own or c, c)
