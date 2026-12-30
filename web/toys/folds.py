@@ -61,7 +61,7 @@ class Folds(Toy):
 
     @staticmethod
     def _spot(level, room, busy, low, have):
-        """(the tile in the wall, the one before it inside the room), or None: as little else about it as can be, and not beside another."""
+        """(the tile in the wall, the one before it inside the room), or None: as little else about it as can be, a clear line up to it, and not beside another."""
         free = lambda c: 0 < c[0] < level.w - 1 and 0 < c[1] < level.h - 1 and level.tiles[c[1]][c[0]] != "#"
         # a room without walls has a few stones about it: one of those will do
         floor = {c for c in room | {(x + i, y + j) for x, y in room for i, j in ORTH} if free(c) and c not in busy and c not in have and level.walkable(*c)}
@@ -74,8 +74,9 @@ class Folds(Toy):
                     continue
                 open_ = sum(free((p[0] + a, p[1] + b)) for a, b in ORTH) - 1
                 mid = sum(abs(p[0] - c[0]) + abs(p[1] - c[1]) for c in room) if k in (0, 3) else 0
-                best = min(best or (99,), (open_, k, mid, p, (x, y)))
-        return best and best[3:]
+                near = any(not free(c) or c in busy or not level.walkable(*c) for c in ((x - i, y - j), (x - 2 * i, y - 2 * j)))      # no room to put anybody through it
+                best = min(best or (99,), (open_, near, k, mid, p, (x, y)))
+        return best and best[4:]
 
     def shut(self, g, c) -> bool:
         ends = self.at(g).get(c)
