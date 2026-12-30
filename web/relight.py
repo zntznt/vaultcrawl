@@ -396,6 +396,7 @@ class Relit(Game):
         self._comes(after)
         self._haunt()
         self._arrive()
+        self.at = (self.player.x, self.player.y)      # and it is here that your next turn begins
         self._legislate()
         return True
 
@@ -1090,6 +1091,7 @@ class Relit(Game):
         self._comes(after)
         self.show("door", inside=self.indoors)
         self._arrive()
+        self.at = (p.x, p.y)                       # it is here that your next turn begins
 
     def _arm(self, a, danger, boss=False):
         a.danger = danger = min(danger, len(LIFE) - 1)
