@@ -43,6 +43,10 @@ class Plates(Toy):
     @staticmethod
     def path(g, c, to) -> list:
         """The squares from here to there, both of them too."""
+        from web.relight import FOLDS
+        for m, (_, way, o) in sorted(FOLDS.open(g).items()):
+            if FOLDS.by(g, c, way, to) == m:       # it went through a fold: up to the one mouth, and on from the other
+                return Plates.path(g, c, m) + Plates.path(g, o, to)
         i, j = g.off(c, to)
         n = max(abs(i), abs(j), 1)
         return [g.lap((c[0] + round(i * k / n), c[1] + round(j * k / n))) for k in range(n + 1)]
