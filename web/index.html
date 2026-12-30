@@ -75,10 +75,10 @@
 
   /* the screen keeps to what changes your next move. Everything else is where you point, and all of it while Shift is held (body.more) */
   .brief{display:none} body:not(.more) .brief{display:inline}
-  #bar{height:84px} .slot{height:78px} .slot span,.sparks span{display:none} .slot:not(.on){opacity:.28} .slot.locked{display:none} .sparks{height:78px} #boons{bottom:6px} #boons b{display:none} #stand{bottom:16px} #log{bottom:170px} #ills{bottom:122px} #wax{transform-origin:0 100%;transform:scale(.75);margin-right:-20px} #hp{font-size:20px}
+  #bar{height:84px} .slot{height:78px} .slot span,.sparks span{display:none} .slot:not(.on){opacity:.28} .slot.locked{display:none} .sparks{height:78px} #boons{bottom:6px} #boons b{display:none} #stand{bottom:16px} @media(min-width:931px){#log{bottom:170px} #ills{bottom:122px}} #wax{transform-origin:0 100%;transform:scale(.75);margin-right:-20px} #hp{font-size:20px}
   .more #bar{height:112px} .more .slot{height:104px} .more .slot span{display:block} .more .slot:not(.on){opacity:1} .more .slot.locked{display:block} .more #boons{bottom:34px} .more #boons b{display:block}
   #bar{justify-content:center;padding:0 170px} .chip,#can p{background-clip:padding-box}
-  body:not(.more) .foe:not(.new,:hover){grid-template-columns:36px 1fr;gap:0 10px;width:190px;box-sizing:border-box;justify-self:end;padding:0} body:not(.more) .foe:not(.new,:hover) :is(small,p,.how){display:none} body:not(.more) .foe:not(.new,:hover) .photo{width:36px!important;height:36px!important} body:not(.more) .foe:not(.new,:hover)::after{width:24px;height:24px;background-size:24px;left:24px;top:22px} body:not(.more) .foe:not(.new,:hover) strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body:not(.more) .foe:not(.new,:hover){grid-template-columns:36px 1fr;gap:0 10px;width:246px;box-sizing:border-box;justify-self:end;padding:0} body:not(.more) .foe:not(.new,:hover) :is(small,p,.how){display:none} body:not(.more) .foe:not(.new,:hover) .photo{width:36px!important;height:36px!important} body:not(.more) .foe:not(.new,:hover)::after{width:24px;height:24px;background-size:24px;left:24px;top:22px} body:not(.more) .foe:not(.new,:hover) strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .foe{pointer-events:auto} #foes{justify-items:end;top:28px} .foe{width:300px;box-sizing:border-box}
   .tag,.way{pointer-events:auto} body:not(.more) #goal:not(.news,:hover) :is(.tag span,.long){display:none} body:not(.more) #goal:not(.news,:hover) .houses:not(.hunted){display:none} body:not(.more) #goal.news .brief,body:not(.more) #goal:hover .brief{display:none}
   body:not(.more) #log p:nth-last-child(n+3),body:not(.more) #log p.old{display:none} .more #log p{opacity:1!important} body:not(.more) #kit{opacity:0}
@@ -108,6 +108,7 @@
     #lesson{top:0;font-size:17px;line-height:19px} #lesson::before{display:none} #lesson strong{font-size:24px;line-height:28px;margin-right:84px} #lesson p{margin:4px 0 0} #lesson button{position:absolute;right:0;top:0;padding:5px 10px} body:has(#lesson.on) #goal{opacity:0} .chip,#can p{line-height:20px;font-size:17px}}
   /* on a phone the two or three best things to do are enough: the desk has the rest. When you are asked which way, every way shows */
   @media(max-width:600px){.slot span{font-size:17px} #can:not(:has(p:not(.warn))) .chip:nth-of-type(n+3):not(.safe),body:has(#lesson.on) #can:not(:has(p:not(.warn))) .chip:nth-of-type(n+2):not(.safe,.art){display:none}}
+  @media(max-width:600px){body:not(.more):has(.foe.new) #log,body:has(#lesson.on) #ills{opacity:0}}
   @media(max-width:600px){.slot{zoom:.82} .slot span{font-size:19px}}      /* six to a row, so that the desk is two rows */
   @media(max-width:380px){.tag{font-size:17px;line-height:20px} .slot{width:57px;left:-5px} .slot span{font-size:16px}}
   @media(max-width:350px){#bar,#life{zoom:.8}}
