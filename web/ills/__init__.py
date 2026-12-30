@@ -60,6 +60,9 @@ class Ill:
         """May you throw at this square, in reach, given that you may or may not by its lying open to you?"""
         return can
 
+    def entered(self, g, c):
+        """You have just stepped onto this square. The turn is already spent."""
+
     def offers(self, g, fight: bool) -> list:
         """What you can do now that you could not before: [argument, words, is it pressing]. The argument is a list of strings, sent back to `do`."""
         return []
