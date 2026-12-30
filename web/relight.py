@@ -720,19 +720,25 @@ class Relit(Game):
         return True
 
     def take(self) -> bool:
-        """Pick up the crystal you are standing on. You carry one: what you had is left in its place."""
-        me, shards = (self.player.x, self.player.y), self.system("structures").crystals
-        if not self.dark_rules or me not in shards or me in self.system("sacrifice").shrines:
+        """Pick up the crystal you are standing on."""
+        if not self.dark_rules or not self.lift((self.player.x, self.player.y)):
             return False
-        had, self.held = self.held, FIRE if BODY.ails(self, "smoulder") else self.loads[me]
         self.deed = "take"
-        if had is None:
-            del shards[me]
-        self.level.bodies.pop(me, None)
-        if had is not None:
-            self.level.bodies[me] = had
-        self.log(f"You pick up a crystal of {ELEMENTS[self.held]}.")
         super().wait(allow_heal=False)
+        return True
+
+    def lift(self, c) -> bool:
+        """The crystal on this tile is in your hand. You carry one: what you had is left in its place."""
+        shards = self.system("structures").crystals
+        if c not in shards or c in self.system("sacrifice").shrines:
+            return False
+        had, self.held = self.held, FIRE if BODY.ails(self, "smoulder") else self.loads[c]
+        if had is None:
+            del shards[c]
+        self.level.bodies.pop(c, None)
+        if had is not None:
+            self.level.bodies[c] = had
+        self.log(f"You pick up a crystal of {ELEMENTS[self.held]}.")
         return True
 
     def heft(self, dx, dy) -> dict | None:

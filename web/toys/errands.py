@@ -134,6 +134,15 @@ class Errands(Toy):
         if e and e["at"] == c and e.get("fell"):   # it fell out of your hands: step on it, and you have it again
             self.take(g, e)
 
+    def lies(self, g, c):
+        if not (e := self.open(g)) or e["at"] != c:
+            return ""
+        a = g.holders.get(e["note"])               # it wakes if you are in its room, wherever your hand is
+        return "the parcel" + (f", and {a.name.split(' of ')[0]} wakes" if a and not a.awake and (g.player.x, g.player.y) in g._room(e["note"]) else "")
+
+    def brings(self, g, c):
+        self.take(g, self.open(g))
+
     def settled(self, g):
         led, e = getattr(g, "led", None), self.open(g)
         if led is not None and led not in g.actors:

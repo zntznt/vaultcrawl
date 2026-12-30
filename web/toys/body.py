@@ -294,6 +294,11 @@ class Body(Toy):
             g.flesh["page"].update(at=None, land=None)
             g.fx.append(dict(t="body", what="page", at=[*c], say="You have your page back."))
             self._works(g, g.flesh["page"], 0)
+        for i in self.has(g):
+            i.entered(g, c)
+
+    def lies(self, g, c):
+        return f"your page of {self._called(g.flesh['page'])}" if self.lying(g) == c else ""
 
     def aims(self, g, a):
         """A page on the floor is something to have: whoever is nearer to it than to you goes for that."""
