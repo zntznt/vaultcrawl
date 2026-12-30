@@ -278,7 +278,7 @@ class Session:
             if nid:
                 places[-1]["heart"] = nid in g.hearts
                 places[-1]["gives"] = [BOONS[places[-1]["about"]][0], boon_line(places[-1]["about"])]
-                if stand := getattr(g.level, "toys", {}).get("way_gift", {}).get("stands", {}).get(nid):
+                if stand := (at := getattr(g.level, "toys", {})).get("way_gift", {}).get("stands", {}).get(nid) or at.get("lone", {}).get("those", {}).get(nid):
                     places[-1]["stand"] = [*stand["at"]]
         here = {p["id"] for p in places}
         lands = [dict(id=r["id"], name=r["name"], element=r.get("element", "inert"), biome=r["biome"], flavor=r.get("flavor", ""), form=r.get("form", ""))
@@ -301,7 +301,7 @@ class Session:
             chests=self.stood.setdefault(self.realm_id(), self.flat(
                 [*g.system("caches").caches, *g.system("salvage").heaps])),
             links=sorted({tuple(sorted((a, b))) for a in here for b in nodes.get(a, {}).get("neighbors", [])
-                          if b in here and a != b}) if surface else [],
+                          if b in here and a != b and not {a, b} & g.lands.get(g.land, {}).get("lone", {}).keys()}) if surface else [],      # no road leads to what nobody has found
             seen=self.flat(self.game.system("knowledge").seen.get(g.floor, ())))
 
     def flat(self, cells) -> list:
@@ -419,7 +419,7 @@ class Session:
             sigils=[self.sigil(s) for s in sig.slots], slots=sig.max_slots(g),
             matter=salv.inventory(g).total(), costs=dict(build=g.costs(BUILD), forge=g.costs(FORGE)), stairs=g.on_stairs(),
             log=self.news(),
-            lit=sorted(g.lit), next=g.next_dark(), left=len(self.dark()),
+            lit=sorted(g.lit - getattr(g.level, "unfound", set())), next=g.next_dark(), left=len(self.dark()),
             lamps=self.lamps(), score=g.relit,
             boons=[[k, n, BOONS[k][0], boon_line(k, n)] for k, n in g.boons.items()],
             marks=self.marks(ahead), kinds=g.law.kinds, steam=[[*c, n] for c, n in g.steam.items()], sparks=g.sparks, most=g.most(),
@@ -531,7 +531,7 @@ class Session:
     def dark(self) -> list:
         """Every room in every world that something still holds, wardens' own rooms aside."""
         g = self.game
-        return [n for r in g.lands.values() if not r["still"] for n in r["notes"] if n not in g.lit and n not in g.hearts]
+        return [n for r in g.lands.values() if not r["still"] for n in r["notes"] if n not in g.lit and n not in g.hearts and n not in r.get("lone", ())]
 
     def unwon(self) -> set:
         """The worlds with a warden you could go and fell."""

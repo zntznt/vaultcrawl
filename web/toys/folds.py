@@ -21,11 +21,12 @@ class Folds(Toy):
         if not g._on_surface() or not g.lands.get(g.land, {}).get("notes"):
             return
         nodes, level, have = g.m["graph"]["nodes"], g.level, self.at(g)
-        here = {n: set(g._room(n)) for n in g.lands[g.land]["notes"]}
+        alone = g.lands[g.land].get("lone", ())      # those are found another way (web/patterns/lone.py), and nothing hangs on their walls
+        here = {n: set(g._room(n)) for n in g.lands[g.land]["notes"] if n not in alone}
         near = {n: set(nodes[n].get("neighbors", ())) & here.keys() - {n} for n in here}
         ties = sorted(((a, b) for a in near for b in near[a] if a < b or a not in near[b]), key=lambda t: (-len(near[t[0]] & near[t[1]]), t))
         ties, many = [t for i, t in enumerate(ties) if t not in ties[:i]], dict.fromkeys(here, 0)
-        busy, low = g._busy() | set(g.steps) | set(g.steps.values()), getattr(level, "low", set())
+        busy, low = g._busy() | set(g.steps) | set(g.steps.values()), getattr(level, "low", set()) | {(x + i, y + j) for n in alone for x, y in g._room(n) for i in range(-3, 4) for j in range(-3, 4)}
         # the links that nothing else stands in for come first, or a crowd would use up all its walls among itself
         root = {n: n for n in here}
 

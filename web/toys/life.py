@@ -1045,6 +1045,7 @@ class Life(Toy):
         s, rng, level, land = self.at(g), self.rng(g), g.level, g.country()
         floor = {(x, y) for y in range(level.h) for x in range(level.w) if level.tiles[y][x] != "#" and level.walkable(x, y)} - set(g.steps) - set(g._gates)
         floor -= {c.xy(t) for toy in TOYS if hasattr(toy, "courts") for c in toy.courts(g) for t in c.floor}      # what lies in a sealed court is its lock: they would carry it off
+        floor -= g.level.__dict__.get("nook", set())      # and what nobody has found, they have not found either
         busy = g._busy() | set(getattr(level, "spots", {}).values())
         s.update(folk=[], drops=[], camps=[], prints=[], rings=[], maps={}, floor=floor, dark=frozenset(), busy=frozenset(busy - set(g.system("structures").crystals)), held=-1, next=1,
                  run=0, still=0, hid=0, lone=0, me=(g.player.x, g.player.y), was=(g.player.x, g.player.y), n=0, due=SIGNS + rng.randint(12, 24), on="", sky="", way=1)

@@ -18,6 +18,7 @@ from collections import Counter, defaultdict
 from runtime.effects import EFFECTS
 from vaultcrawl.llm import OfflineStubLLM
 from vaultcrawl.mapping import BIOMES, _archetype_for
+from web.patterns.lone import lonely
 
 FORMS = ("road", "town", "maze", "plain")
 SIZE = 14                              # notes in a world, when a crowd has to be split
@@ -243,6 +244,7 @@ def plan(m: dict) -> dict:
         rid, title = f"w{i}", nodes[heart[i]].get("title", heart[i])
         regions.append({**r, "id": rid, "name": name, "biome": biome, "factionId": f"faction_{i}", "sourceNoteId": heart[i], "depthBand": [deep[i], deep[i]],
                         "element": SKY[biome] if h(seed, "sky", i) % 5 else r.get("element", "inert"), "world": i, "form": form[i], "deep": deep[i], "still": i in still, "notes": in_order(inside[i]),
+                        "lone": {} if i in still else lonely(s, adj, nodes, heart[i]),
                         "to": [f"w{j}" for j in to[i]]})
         f = houses.get(r.get("factionId")) or next(iter(houses.values()), {"name": "The Marginalia", "ethos": ""})
         factions.append({**f, "id": f"faction_{i}", "clusterId": i, "relations": [
@@ -256,7 +258,7 @@ def plan(m: dict) -> dict:
         b = bosses.get(heart[i]) or stub.complete_json("", "", {"x-kind": "boss"}, dict(seedKey=f"{seed}:warden{i}", biome=biome, title=title, backlinks=len(adj[heart[i]])))
         wardens.append({**b, "id": f"boss_{i}", "regionId": rid, "sourceNoteId": heart[i], "tier": min(5, deep[i]), "depth": 99 if i == last else deep[i]})
         for n in s:
-            if n != heart[i]:
+            if n != heart[i] and n not in regions[-1]["lone"]:      # nobody ever came to that one
                 v = nodes[n]
                 e = foes.get(n) or dict(archetype=_archetype_for(v.get("role"), v.get("activity", .5), len(adj[n]), n), damageType="decay", flavor="")
                 enemies.append({**e, "id": f"enemy_{n}", "tier": e.get("tier", 1), "regionId": rid, "sourceNoteId": n,
