@@ -144,7 +144,7 @@ class Stage(Relit):
         """What a burst would do, in as few words as will say it."""
         n, more = w["gain"], []
         if "seeds" not in w:
-            return "it goes off" + (f" for {n} next turn" if n else ", hurts nobody")
+            return "it goes off" + (f" for {n} next turn" + " if they stay" * w.get("wary", False) if n else ", hurts nobody")
         if len(w["lit"]) > 1:
             more.append(f"sets off {len(w['lit']) - 1} more")
         if w["froze"]:
@@ -153,7 +153,9 @@ class Stage(Relit):
             more.append(f"{'washes' if any(e == 1 for _, e in w['lit']) else 'draws'} {w['moved']} {'back' if any(e == 1 for _, e in w['lit']) else 'in'}")
         if w["me"] != (self.player.x, self.player.y):
             more.append("carries you")
-        return ELEMENTS[w["element"]] + (f" for {n} next turn" if n else "") + "".join(", " + m for m in more) + ("" if n or more else ", hurts nobody")
+        if w["shy"]:
+            more.append(" and ".join(o["who"].name.split(" of ")[0] + (" lets go and" if o["who"].wind else "") + " steps aside" for o in w["shy"]))
+        return ELEMENTS[w["element"]] + (f" for {n}" if n else "") + " next turn" * bool(n or w["shy"]) + "".join(", " + m for m in more) + ("" if n or more else ", hurts nobody")
 
     def watch(self):
         """Sigils fire and storms strike without telling anyone. Note when they do."""
@@ -398,6 +400,7 @@ class Session:
         wp = getattr(g, "_ow_waypoint", None)
         ahead, pools = g.ahead(), getattr(g.level, "pools", set())
         self.loud = {}                              # what offered here makes a noise: where, and how loud
+        self.aside = {}                             # and whom it would make step aside (web/toys/shy.py)
         self.due = {}                               # when the next mark of each foe goes off
         for n, gone in reversed(list(enumerate(ahead, 1))):
             by = g.whose(n)
@@ -422,7 +425,7 @@ class Session:
             boons=[[k, n, BOONS[k][0], boon_line(k, n)] for k, n in g.boons.items()],
             marks=self.marks(ahead), kinds=g.law.kinds, steam=[[*c, n] for c, n in g.steam.items()], sparks=g.sparks, most=g.most(),
             arts=self.arts(), can=self.can(ahead), shoves=self.shoves(), throws=self.throws(), builds=self.builds(), goal=self.goal(), safe=self.safe(ahead), knot=self.knot(), held="" if g.held is None else ELEMENTS[g.held], spare=g.spare, alive=g.alive, won=g.won, fx=self.laid(g.fx))
-        out["noise"] = self.carries(out)
+        out["noise"], out["aside"] = self.carries(out), {f"{v} {k}": w for (v, k), w in self.aside.items()}
         self.prices(out)
         if self.end and not g.alive:
             out["end"] = self.end
@@ -624,7 +627,7 @@ class Session:
             if says := g.blow(a):                  # or nothing would come of it
                 out.append([k, "move", k, says, free])
         for k, words, gain, hot, _ in self.shoves():
-            if gain > 0:
+            if gain > 0 or ("shove", k) in self.aside:
                 tip(["p " + k, "shove", k, words, hot])
         base = sum(g.feels(a, now.get((a.x, a.y), (0,))[0]) for a in g.actors if a.allegiance == "monster")
         awake = any(getattr(a, "awake", False) and g.hostile(p, a) and gap((a.x, a.y), me) <= 8 for a in g.actors)
@@ -708,8 +711,15 @@ class Session:
                 words += g.more(*((a, g.feels(a, n)) for a in (w["foe"], w.get("other")) if a))
             elif w.get("felt"):                    # it goes off under it when this turn ends
                 words += g.more((w["foe"], w["felt"]))
-            out.append([k, words, w["gain"], w["gain"] > 0 and w["kind"] != "wall" and not w.get("me"), w.get("to") or w.get("at")])
+            out.append([k, words, w["gain"], (w["gain"] > 0 or bool(w.get("shy"))) and w["kind"] != "wall" and not w.get("me"), w.get("to") or w.get("at")])
+            self.steps_off("shove", k, w)
         return sorted(out, key=lambda s: -s[2])
+
+    def steps_off(self, verb, k, w):
+        """Who will not stand still for what is offered here: [who, from, to, colour], by the deed."""
+        self.aside.pop((verb, k), None)
+        if w.get("shy"):
+            self.aside[verb, k] = [[tag(o["who"]), [*o["at"]], [*o["to"]], ELEMENTS[o["e"]]] for o in w["shy"]]
 
     def run(self) -> list:
         """The steps in a row behind you: how many, over which squares, and where your next blow would send whom: [who, from, to, into, what stops it]."""
@@ -728,8 +738,9 @@ class Session:
                 foe = w.get("foe") and w["foe"].name.split(" of ")[0]
                 words = f"Throw scrap at {foe} for {n}" + g.more((w["foe"], n)) if w["kind"] == "foe" else \
                     ("Throw your crystal" + (f" at {foe}" if foe else "") if w["kind"] == "held" else f"Throw scrap at the {w['what']}") + ": " + g.tale(w)
-                out.append([k, words, n, w["kind"] != "foe" and bool(n or w.get("froze")), w["at"]])
-        return sorted(out, key=lambda t: -t[2])
+                out.append([k, words, n, w["kind"] != "foe" and bool(n or w.get("froze") or w.get("shy")), w["at"]])
+                self.steps_off("toss", k, w)
+        return sorted(out, key=lambda t: (-t[2], ("toss", t[0]) not in self.aside))
 
     def builds(self) -> list:
         """Where you could raise a machine: [way, words, what working it from here would do to them]."""

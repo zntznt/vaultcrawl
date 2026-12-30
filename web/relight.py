@@ -41,6 +41,7 @@ from web.worlds import HALL
 SENSE = next(t for t in TOYS if isinstance(t, Senses))      # what each keeper knows of you
 BED = next(t for t in TOYS if t.name == "bed")               # where each of them sleeps
 BODY = next(t for t in TOYS if t.name == "body")             # what you are made of
+SHY = next(t for t in TOYS if t.name == "shy")               # what has burnt them, and who steps aside
 PIECES = next(t for t in TOYS if t.name == "pieces")         # what the fallen leave, and who has it on
 
 HP, ATK = 30, 4                       # the player, before any room is lit
@@ -624,14 +625,19 @@ class Relit(Game):
                 if ride and me in tiles and (to := swept(me, {*stand.values()})) != me and self._lands(to, {*stand.values()}):
                     me = to
         # what it adds to the turn after this one, once whatever would trap you is left out of it
-        left, damp, _ = step(self.marks, self.wet(), self.law)
-        laid = self._fit(left, damp, me, self._seeds(seeds), {*stand.values()})
-        was, now = ((forecast(m, damp, self.law) or [{}])[0] for m in (left, left if laid is None else laid))
+        left, damp, gone = step(self.marks, self.wet(), self.law)
+        laid, now = self._fit(left, damp, me, self._seeds(seeds), {*stand.values()}), {id(a): (a.x, a.y) for a in foes}
         mine = [a for a in foes if self.hostile(self.player, a)]
-        with self.as_if([(a, stand[id(a)]) for a in foes], me):
-            gain = sum(self.feels(a, now.get((a.x, a.y), (0,))[0], wait=1) for a in mine)
-        gain -= sum(self.feels(a, was.get((a.x, a.y), (0,))[0], wait=1) for a in mine)
-        return dict(lit=lit, seeds=seeds, stand=stand, me=me, froze=froze, gain=max(0, gain), moved=sum(stand[id(a)] != (a.x, a.y) for a in foes))
+
+        def felt(marks, stand, you, held):
+            with self.as_if([(a, stand[id(a)]) for a in foes], you):
+                shy, now = SHY.after(self, marks, damp, held)      # who has had enough of that colour will be standing somewhere else
+                with self.as_if([(w["who"], w["to"]) for w in shy]):
+                    return shy, sum(self.feels(a, now.get((a.x, a.y), (0,))[0], wait=1) for a in mine)
+        had, less = felt(left, now, None, SHY.frozen(gone, now))
+        shy, gain = felt(left if laid is None else laid, stand, me, froze | SHY.frozen(gone, stand))
+        gain, had = gain - less, {(id(w["who"]), w["to"]) for w in had}
+        return dict(shy=[w for w in shy if (id(w["who"]), w["to"]) not in had], lit=lit, seeds=seeds, stand=stand, me=me, froze=froze, gain=max(0, gain), moved=sum(stand[id(a)] != (a.x, a.y) for a in foes))
 
     def _lands(self, at, full) -> bool:
         """You are only ever carried where you come to no harm this turn, and can still walk out."""
@@ -703,11 +709,11 @@ class Relit(Game):
                 w = dict(self.goes(c, loads[c], c), kind="load", at=c, what=self.lying(c), element=loads[c])
             else:
                 n, tiles = self.force() + self._more(), reach(self.rigs[c][0], c, None, lambda t: self.level.walkable(*t))
-                w = dict(kind="rig", at=c, what=self.rigs[c][0], gain=sum(self.feels(foes[t], n) for t in tiles if t in foes))
+                w = dict(kind="rig", at=c, what=self.rigs[c][0], gain=sum(self.feels(foes[t], n) for t in tiles if t in foes), wary=any(SHY.wary(foes[t]) for t in tiles if t in foes))
             # what undoes the mark you stand on, or carries you off it, comes before any harm it could do
             under = self.marks.get(me, ((0,) * 6,))[0]
             w["saves"] = any(under) and "seeds" in w and (w["me"] != me or any(t == me and pair(e) >= 0 and under[pair(e)] for t, e, _ in w["seeds"]))
-            if best is None or (w["saves"], w["gain"]) > (best["saves"], best["gain"]):
+            if best is None or (w["saves"], w["gain"], bool(w.get("shy"))) > (best["saves"], best["gain"], bool(best.get("shy"))):
                 best = w
         return best
 
