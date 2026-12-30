@@ -155,10 +155,13 @@ class Body(Toy):
         return FURTHER * (LIGHT in (g.__dict__.get("flesh") or {}).get("on", {}))
 
     def _clings(self, g, f, me):
-        """The end of a turn: one turn less of what is on you, and then what lies where you stand."""
+        """The end of a turn: one turn less of what is on you, and then what lies where you stand. Under the umbrella only what reaches up to you."""
+        from web.toys import TOYS
+        from web.toys.beings import UP
+        over = UP if next(t for t in TOYS if t.name == "beings").on(g, "drift") else 63
         on, lies = {e: n - 1 for e, n in f["on"].items() if n > 1}, self.fresh(g)
         for e in range(6) if me in lies and me not in g._town_tiles else ():
-            if lies[me][0] >> e & 1:
+            if lies[me][0] & over & 1 << e:
                 if pair(e) in on:
                     del on[pair(e)]
                 else:

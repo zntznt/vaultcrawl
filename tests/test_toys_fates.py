@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from tests.test_relight import add, arena, lie, play  # noqa: F401
+from web.relight import BODY
 from web.marks import CHARGE, FIRE
 from web.relight import Relit
 from web.serve import DIRS, tag
@@ -101,6 +102,7 @@ def test_what_you_feel_it_loses_and_never_the_other_way(two):
     g.wait()
     assert g.player.hp == 19 and p.life() == (19, 9)
     p.b.hp = 19
+    BODY.of(g)["on"].clear()                       # nothing to pay for standing still
     add(g.marks, (g.player.x, g.player.y), FIRE, 5, 1)
     g.wait()                                       # three alike: nobody pays twice
     assert g.player.hp == 14 and p.life() == (14, 14)

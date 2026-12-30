@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from tests.test_relight import add, arena, lie, play, reader  # noqa: F401
+from web.relight import BODY
 from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, NOTHING, WATER
 from web.relight import LAND, Relit
 from web.toys import TOYS
@@ -263,6 +264,8 @@ def test_the_number_comes_true_whatever_else_is_on_the_ground(cage):
     rng, held_to = random.Random(3), 0
     for n in range(400):
         g.marks, g.steam, g.signed, g.run, g.level.ice, g.player.hp, g.fumes, g.sown = {}, {}, {}, 0, {}, 999, [], []
+        BODY.of(g)["on"].clear()                       # what an element on you asks for is said and paid elsewhere
+        BODY.fresh(g).clear()
         g.system("reactions").props.clear()
         g.system("decay").corpses.clear()
         g.player.x, g.player.y, a.x, a.y, a.open, a.hp, a.dug, a.wind, a._staggered, a.slammed = x + 2, y, x + 3, y, 9, 200, 0, None, 0, False
