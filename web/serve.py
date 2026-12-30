@@ -109,6 +109,50 @@ class Stage(Relit):
         super().kill(actor, cause, killer)
 
     def watch(self):
+    # ---------------------------------------------------------------- in words: what the page says of a deed before you do it
+    def blow(self, a, verb="Strike") -> str:
+        """What a blow of yours would do to this one now. Nothing, if nothing would come of it."""
+        does, d = t.strike(self, a) if (t := self.trade(a)) else "", self.takes(a, self.might(), "blow")
+        if does is None or not does and not d:
+            return ""
+        name, free, w = a.name.split(" of ")[0], getattr(a, "open", 0) > 0 or not getattr(a, "awake", True), self.flies(a)
+        return (f"{verb} {name}: {does}" if does else f"{verb} {name} for {d}" + (", enough to fell it" if d >= a.hp else ", it is open" if free else "") + self.off_it_goes(w)
+                + self.more((a, d), *((b, self.feels(b, w["hurt"])) for b in ([a, w.get("other")] if w and w["hurt"] and not w["body"] else ()) if b))) + self.left_there(a)
+
+    def left_there(self, a) -> str:
+        """What comes of the body, if your next blow fells it."""
+        w = self.flies(a) or dict(to=(a.x, a.y), stop="")
+        falls = self.takes(a, self.might(), "blow") >= a.hp and w["stop"] not in ("who", "load") and w["to"] not in self.loads and hasattr(a, "score")
+        return "".join(t.rests(self, w["to"], a.score[0][1]) for t in TOYS) if falls else ""
+
+    def more(self, *wounds) -> str:
+        return "".join(t.tells(self, list(wounds)) for t in TOYS)
+
+    @staticmethod
+    def off_it_goes(w) -> str:
+        """What the run behind a blow adds to it, in words: how far it flies, and what it meets."""
+        if not w:
+            return ""
+        n = f", and {'what is left' if w['body'] else 'it'} flies {w['far']}" if w["far"] else ", and it goes"
+        met = {"who": lambda: f" into {w['other'].name.split(' of ')[0]}" + ("" if w["body"] else f": {w['hurt']} to each"), "wall": lambda: " into the wall" + ("" if w["body"] else f": {w['hurt']} more"),
+               "rig": lambda: " into the machine", "load": lambda: " into what lies there: it goes off"}.get(w["stop"], str)()
+        return n + met + (f", onto the {w['due']}" if w["due"] and not w["body"] else "") if w["far"] or met else ""
+
+    def tale(self, w) -> str:
+        """What a burst would do, in as few words as will say it."""
+        n, more = w["gain"], []
+        if "seeds" not in w:
+            return "it goes off" + (f" for {n} next turn" if n else ", hurts nobody")
+        if len(w["lit"]) > 1:
+            more.append(f"sets off {len(w['lit']) - 1} more")
+        if w["froze"]:
+            more.append(f"stops {len(w['froze'])} for a turn")
+        if w["moved"]:
+            more.append(f"{'washes' if any(e == 1 for _, e in w['lit']) else 'draws'} {w['moved']} {'back' if any(e == 1 for _, e in w['lit']) else 'in'}")
+        if w["me"] != (self.player.x, self.player.y):
+            more.append("carries you")
+        return ELEMENTS[w["element"]] + (f" for {n} next turn" if n else "") + "".join(", " + m for m in more) + ("" if n or more else ", hurts nobody")
+
         """Sigils fire and storms strike without telling anyone. Note when they do."""
         sig, sky = self.system("sigils"), self.system("weather")
         spend, fray, storm = sig._consume, sig._corrode, sky._static_storm
@@ -559,12 +603,9 @@ class Session:
         near = [(k, a) for k, (i, j) in DIRS.items() for a in [g.actor_at(p.x + i, p.y + j)] if a is not None]
         foes = [(k, a) for k, a in near if g.hostile(p, a)] if self.plain else sorted(((k, a) for k, a in near if g.hostile(p, a)), key=lambda f: (getattr(f[1], "open", 0) < 1, f[1].hp))
         for k, a in foes[:8 if self.plain else 2]:
-            name, free = a.name.split(" of ")[0], getattr(a, "open", 0) > 0 or not getattr(a, "awake", True)
-            does = t.strike(g, a) if (t := g.trade(a)) else ""
-            if does is None or not does and not g.takes(a, g.might(), "blow"):      # nothing would come of it
-                continue
-            out.append([k, "move", k, f"Strike {name}: {does}" if does else f"Strike {name} for {(d := g.takes(a, g.might(), 'blow'))}" + (", enough to fell it" if d >= a.hp else ", it is open" if free else "") + self.off_it_goes(w := g.flies(a))
-                        + ("" if does else self.more((a, d), *((b, g.feels(b, w["hurt"])) for b in ([a, w.get("other")] if w and w["hurt"] and not w["body"] else ()) if b))) + self.left_there(a), free])
+            free = getattr(a, "open", 0) > 0 or not getattr(a, "awake", True)
+            if says := g.blow(a):                  # or nothing would come of it
+                out.append([k, "move", k, says, free])
         for k, words, gain, hot, _ in self.shoves():
             if gain > 0:
                 tip(["p " + k, "shove", k, words, hot])
@@ -627,25 +668,6 @@ class Session:
             return [[*o[:4], False] for o in out]
         return [out[i] for i in sorted(sorted(range(len(out)), key=lambda i: not out[i][4])[:5])]       # what presses is never cut
 
-    def left_there(self, a) -> str:
-        """What comes of the body, if your next blow fells it."""
-        g, w = self.game, self.game.flies(a) or dict(to=(a.x, a.y), stop="")
-        falls = g.takes(a, g.might(), "blow") >= a.hp and w["stop"] not in ("who", "load") and w["to"] not in g.loads and hasattr(a, "score")
-        return "".join(t.rests(g, w["to"], a.score[0][1]) for t in TOYS) if falls else ""
-
-    def more(self, *wounds) -> str:
-        return "".join(t.tells(self.game, list(wounds)) for t in TOYS)
-
-    @staticmethod
-    def off_it_goes(w) -> str:
-        """What the run behind a blow adds to it, in words: how far it flies, and what it meets."""
-        if not w:
-            return ""
-        n = f", and {'what is left' if w['body'] else 'it'} flies {w['far']}" if w["far"] else ", and it goes"
-        met = {"who": lambda: f" into {w['other'].name.split(' of ')[0]}" + ("" if w["body"] else f": {w['hurt']} to each"), "wall": lambda: " into the wall" + ("" if w["body"] else f": {w['hurt']} more"),
-               "rig": lambda: " into the machine", "load": lambda: " into what lies there: it goes off"}.get(w["stop"], str)()
-        return n + met + (f", onto the {w['due']}" if w["due"] and not w["body"] else "") if w["far"] or met else ""
-
     def shoves(self) -> list:
         """Everything a shove could do from here, the most harmful first: [way, words, harm it adds, worth doing now, where it ends]."""
         g, out = self.game, []
@@ -661,14 +683,14 @@ class Session:
                      "rig": lambda: f"Shove {name} into the {w['what']}: does {w['gain']}",
                      "pull": lambda: (f"Pull {name} onto the {w['hurt']}" if w["gain"] > 0 else f"Pull {name} along" if name else f"Pull the {g.lying(w['at'])} along")
                      + (f", but step into {w['me']}" if w["me"] else ""),
-                     "body": lambda: f"Shove the {g.lying(w['at'])} into {name}: {self.tale(w)}" if name else f"Slide the {g.lying(w['at'])} that way, {ELEMENTS[w['element']]} and all"}[w["kind"]]()
+                     "body": lambda: f"Shove the {g.lying(w['at'])} into {name}: {g.tale(w)}" if name else f"Slide the {g.lying(w['at'])} that way, {ELEMENTS[w['element']]} and all"}[w["kind"]]()
             if w["foe"] is None:
                 words += "".join(t.rests(g, w["to"], w["element"], w["at"]) for t in TOYS)
             if w["kind"] in ("wall", "pair"):
                 n = g.might() if w["kind"] == "pair" else w["gain"]
-                words += self.more(*((a, g.feels(a, n)) for a in (w["foe"], w.get("other")) if a))
+                words += g.more(*((a, g.feels(a, n)) for a in (w["foe"], w.get("other")) if a))
             elif w.get("felt"):                    # it goes off under it when this turn ends
-                words += self.more((w["foe"], w["felt"]))
+                words += g.more((w["foe"], w["felt"]))
             out.append([k, words, w["gain"], w["gain"] > 0 and w["kind"] != "wall" and not w.get("me"), w.get("to") or w.get("at")])
         return sorted(out, key=lambda s: -s[2])
 
@@ -679,21 +701,6 @@ class Session:
         fly = [[tag(a), [a.x, a.y], [*w["to"]], [*w["at"]], w["stop"]] for a in near if (w := g.flies(a))]
         return [g.run, [[*c] for c in [*g.trail][-min(g.run, 4) - 1:]] if g.run else [], fly]
 
-    def tale(self, w) -> str:
-        """What a burst would do, in as few words as will say it."""
-        n, more = w["gain"], []
-        if "seeds" not in w:
-            return "it goes off" + (f" for {n} next turn" if n else ", hurts nobody")
-        if len(w["lit"]) > 1:
-            more.append(f"sets off {len(w['lit']) - 1} more")
-        if w["froze"]:
-            more.append(f"stops {len(w['froze'])} for a turn")
-        if w["moved"]:
-            more.append(f"{'washes' if any(e == 1 for _, e in w['lit']) else 'draws'} {w['moved']} {'back' if any(e == 1 for _, e in w['lit']) else 'in'}")
-        if w["me"] != (self.game.player.x, self.game.player.y):
-            more.append("carries you")
-        return ELEMENTS[w["element"]] + (f" for {n} next turn" if n else "") + "".join(", " + m for m in more) + ("" if n or more else ", hurts nobody")
-
     def throws(self) -> list:
         """What a piece of matter would hit from here, the most harmful first: [way, words, harm, worth doing now, where it hits]."""
         g, out = self.game, []
@@ -702,8 +709,8 @@ class Session:
                 n = w["gain"]
                 self.loud["toss", k] = w["at"], LOUD[{"foe": "throw", "rig": "rig"}.get(w["kind"], "burst")][1]
                 foe = w.get("foe") and w["foe"].name.split(" of ")[0]
-                words = f"Throw scrap at {foe} for {n}" + self.more((w["foe"], n)) if w["kind"] == "foe" else \
-                    ("Throw your crystal" + (f" at {foe}" if foe else "") if w["kind"] == "held" else f"Throw scrap at the {w['what']}") + ": " + self.tale(w)
+                words = f"Throw scrap at {foe} for {n}" + g.more((w["foe"], n)) if w["kind"] == "foe" else \
+                    ("Throw your crystal" + (f" at {foe}" if foe else "") if w["kind"] == "held" else f"Throw scrap at the {w['what']}") + ": " + g.tale(w)
                 out.append([k, words, n, w["kind"] != "foe" and bool(n or w.get("froze")), w["at"]])
         return sorted(out, key=lambda t: -t[2])
 
