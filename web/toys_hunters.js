@@ -25,7 +25,7 @@ function board(d) {
   if (h) { const to = h.here ? h.at : h.door, far = `It follows you through ${h.doors ? some1(h.doors, "more door") : "no more doors"}`;
     rows.push(line(...(h.open && to.length ? [needle(Math.atan2(nigh(to[1] - st.me.y, LY / T / 2), nigh(to[0] - st.me.x, LX / T / 2)))] : []), make("span", "brief", h.here ? `A hunter, ${h.steps}` : h.open ? `A hunter in ${some1(h.left, "turn")}` : ""), make("span", "long", h.here ? `Their ${h.kind} hunter: ${some1(h.steps, "step")} behind you. ${far}` : h.open ? `Their ${h.kind} hunter comes in by that door in ${some1(h.left, "turn")}. ${far}` : "Their hunter does not come in here")));
     if (!st.actors.some(a => a.id === h.id && !a.asleep)) rows.push(line(make("span", "long", h.says))); }      // before it is on you, so that you can choose the ground
-  box.replaceChildren(...rows); box.classList.toggle("hunted", !!h?.here || !!h?.open); news("house", box.textContent);
+  box.replaceChildren(...rows); news("house", box.textContent, box.classList.toggle("hunted", !!h?.here || !!h?.open));
 }
 // what the card of a creature leaves out: which house it is of, and what it has learned
 function cards(d) {
