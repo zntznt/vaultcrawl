@@ -15,6 +15,7 @@ const MORE = {
   ills: {},           // key: { hue, air(x, y), draw(o, light), now(o), gone(o, x, y), hand, no(o) }   an injury of web/ills/: its colour on the figure, what comes off you now and then, and what is drawn every frame; o is what it sends.
                       // `now` says, after a space, how far it is from ending; `gone` which pixels of the figure are missing; `hand` is what Q asks if it sends `ways` ([what to send, [x, y], words, hot], best first), and `no` why there are none
   puzzles: {},        // name: { draw(o, light), tip(o, cx, cy) => [title, words] or nothing }   a thing to work out: o is what web/puzzles/ sends. See toys_puzzles.js
+  ground: [],         // (layer, up) => void        once: the floor has been painted, or if `up` the walls on it, and here is what else belongs on them
   each: [],           // (light) => void                anything else, every frame, after the things on the ground
   tips: [],           // (cx, cy) => [title, words]     what is under the pointer, by game tile. Asked first
   of: [],             // (w) => words               what else to say of a creature the pointer is on, after the rest

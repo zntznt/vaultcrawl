@@ -191,7 +191,7 @@ function overlay() { if (!st.alive) return; const beat = calm ? 1 : .85 + .25 * 
 
 // ---- pointing at things: the bar and the ground explain themselves
 addEventListener("pointerover", e => { const t = e.target.closest?.("[data-tip]"); uiTip = t ? [t.dataset.name, t.dataset.tip, t.closest("#deck")] : e.target.closest?.("button,.foe,#lesson,#menu") ? ["", ""] : null; });
-function sum(m) { const [, , turns, n, mask, , steam] = m, names = ELEMENTS.filter((_, i) => mask >> i & 1), k = names.length + (names.length > 2 ? st.kinds : 0), when = turns === 1 ? "this turn" : `in ${turns} turns`;
+function sum(m) { const [, , turns, n, mask, , steam] = m, names = ELEMENTS.filter((_, i) => mask >> i & 1), k = names.length + (names.length > 2 ? st.toys.court?.kinds[M.half.get(m[1] * CW + m[0])] ?? st.kinds : 0), when = turns === 1 ? "this turn" : `in ${turns} turns`;
   if (!n) return [steam ? `Steam ${when}` : "It comes to nothing", steam ? "Fire and water undo each other. No damage, and the cloud hides you from whatever goes by its eyes. Point at a creature to read what it goes by." : "What is here undoes itself."];
   return [`${n} damage, ${when}`, `${n / k} power${names.length > 1 ? ` \u00d7 ${k} for ${names.length} elements` : ""}. ${names.map(e => HABIT[e]).join(" ")}${n > st.me.max / 3 ? ` You would lose ${st.me.max / 3 | 0} at most.` : ""}`]; }
 const ELEMENTS = ["fire", "water", "charge", "ice", "acid", "light"];
