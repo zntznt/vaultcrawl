@@ -369,3 +369,33 @@ def test_the_last_world_is_never_more_than_a_door_from_the_hall(tmp_path, monkey
     assert s.door(door)[3] == (not knew) and (g.lands[last]["name"] in s.goal()["text"] if early else "door" in s.goal()["text"])
     g._go("land:" + last)
     assert s.new_door() is None and g.lamps()[last][0] == g.lamps()[last][1]
+
+
+def test_notes_that_cannot_be_read_are_said_and_never_skipped(tmp_path, monkeypatch, capsys):
+    """Parked in a cloud folder, say. Asked for by name: the game says which note. Only remembered by the world: it opens without the words."""
+    import json
+
+    import pytest
+
+    from vaultcrawl import bake, ingest
+    from web.serve import Session
+    monkeypatch.setenv("HOME", str(tmp_path))
+    notes = tmp_path / "notes"
+    notes.mkdir()
+    for i in range(6):
+        (notes / f"n{i}.md").write_text(f"# Note {i}\n\nSee [[n{(i + 1) % 6}]] and [[n{(i + 2) % 6}]].\n")
+    out = tmp_path / "world.json"
+    assert bake.main([str(notes), "-o", str(out), "-q"]) == 0 and json.loads(out.read_text())
+
+    def parked(path, *a, **k):
+        if str(path).endswith("n3.md"):
+            raise OSError(11, "Resource deadlock avoided")
+        return open(path, *a, **k)
+    monkeypatch.setattr(ingest, "open", parked, raising=False)
+    assert bake.main([str(notes), "-o", str(tmp_path / "other.json"), "-q"]) == 2 and "n3.md" in capsys.readouterr().err
+    with pytest.raises(SystemExit, match="n3.md"):
+        Session(str(out), str(notes), "exploiter", False)
+    m = json.loads(out.read_text())
+    m.setdefault("generatedFrom", {})["vaultPath"] = str(notes)
+    out.write_text(json.dumps(m))
+    assert not Session(str(out), None, "exploiter", False).notes and "n3.md" in capsys.readouterr().out

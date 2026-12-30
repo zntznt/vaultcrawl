@@ -218,8 +218,14 @@ class Session:
         self.notes, self.scrub = {}, str
         if root and Path(root).is_dir():
             self.root = Path(root)
-            vault = load_vault(root)
-            self.notes, self.scrub = {nid: Path(n.path) for nid, n in vault.notes.items()}, vault.scrub
+            try:
+                read = load_vault(root)
+            except OSError as e:
+                if vault:                       # you asked for these notes, so you hear about it
+                    raise SystemExit(str(e)) from e
+                print(f"{e}. The world opens without the words of your notes.")
+            else:
+                self.notes, self.scrub = {nid: Path(n.path) for nid, n in read.notes.items()}, read.scrub
         self.raw = {nid: self.scrub(p.read_text(encoding="utf-8-sig", errors="ignore")) for nid, p in sorted(self.notes.items())}
         self.written = written({nid: (m["graph"]["nodes"].get(nid, {}).get("title", ""), text) for nid, text in self.raw.items()})
         weave = g._weave_note                      # what a place murmurs: the engine's phrase for it, or a line of the note itself

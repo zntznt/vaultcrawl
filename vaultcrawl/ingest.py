@@ -351,8 +351,11 @@ def load_vault(root: str) -> Vault:
     kept: list = []
 
     for path in paths:
-        with open(path, "r", encoding="utf-8-sig", errors="replace") as fh:
-            text = fh.read()
+        try:
+            with open(path, "r", encoding="utf-8-sig", errors="replace") as fh:
+                text = fh.read()
+        except OSError as e:       # never left out in silence: nobody could say whether it asked to be kept private
+            raise OSError(e.errno, "This note could not be read. If your notes are in iCloud or another cloud folder, download the folder first", path) from e
         # privacy opt-out: the note stays out of the world entirely --
         # no graph node, no corpus words, no seed contribution
         if opted_out(text):
