@@ -44,6 +44,10 @@ class Ill:
     def felt(self, g, n, what):
         """That wound has come, and this is what was left of it."""
 
+    def mends(self, g) -> bool:
+        """Does rest give you anything back?"""
+        return True
+
     def offers(self, g, fight: bool) -> list:
         """What you can do now that you could not before: [argument, words, is it pressing]. The argument is a list of strings, sent back to `do`."""
         return []

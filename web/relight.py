@@ -2416,7 +2416,7 @@ class Relit(Game):
         p = self.player
         calm = not any(getattr(a, "awake", False) and gap((a.x, a.y), (p.x, p.y)) <= LEASH for a in self.actors)
         self.stepped, self.run = False, 0
-        if calm and allow_heal and p.hp < p.max_hp and (room := self.resting()):      # lit rooms are where you get your breath back, as long as there is some
+        if calm and allow_heal and p.hp < p.max_hp and all(i.mends(self) for i in BODY.has(self)) and (room := self.resting()):      # lit rooms are where you get your breath back, as long as there is some
             if n := min(BREATH, REST - self.rested[room], p.max_hp - p.hp):
                 self.rested[room] += n
                 self._mend(n)
