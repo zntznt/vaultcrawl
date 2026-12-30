@@ -4,7 +4,7 @@ import pytest
 from tests.test_relight import play  # noqa: F401
 from tests.test_toys_body import game, ill  # noqa: F401
 from web.marks import WATER, add
-from web.relight import BODY, BREATH, CAP, HP, REST
+from web.relight import BODY, BREATH, CAP, FIT, HP, REST, WHET
 
 
 def foe(g, danger):
@@ -123,3 +123,35 @@ def test_nothing_takes_life_from_you_that_the_page_has_not_shown(game):  # noqa:
     x, y = s.state()["safe"][0]
     g.system("structures").traps[x, y] = "spike"
     assert [x, y] not in s.state()["safe"]
+
+
+def test_edge_waits_good_fit_limps_and_provisions_sleep_it_off(game):  # noqa: F811
+    """Three powers that answer to how you are: standing still, injured, rested."""
+    s, g = game
+    a = foe(g, 2)
+    g.boons["sword"] = 2
+    g.wait(False)
+    still = g.might()
+    way = next(d for d in ((1, 0), (-1, 0), (0, 1), (0, -1)) if g.level.walkable(g.player.x + d[0], g.player.y + d[1]) and g.actor_at(g.player.x + d[0], g.player.y + d[1]) is None)
+    g.try_move(*way)
+    assert (still, g.might()) == (g.player.atk + 2 + 2 * WHET, g.player.atk + 2)
+    g.boons["mannequin"] = 1
+    ill(g, "legs")
+    ill(g, "head")
+    assert g.might() == g.player.atk + 2 + 2 * FIT
+    g.wait(False)
+    a.x, a.y, a.awake, a.open, a.hp, a.max_hp, a.kind = g.player.x + way[0], g.player.y + way[1], True, 9, 500, 500, "beast"
+    g.fx = []
+    does = g.takes(a, g.might(), "blow")
+    g.try_move(*way)
+    assert next(f["n"] for f in g.fx if f["t"] == "hit" and f["b"] == a._tag) == does == g.player.atk + 2 + 2 * WHET + 2 * FIT
+    g.actors[:], g.marks = [], {}
+    g._town_tiles.add((g.player.x, g.player.y))
+    ill(g, "torso", 2)
+    g.player.hp = g.player.max_hp
+    g.wait()
+    assert set(BODY.of(g)["ill"]) == {"legs", "head", "torso"}
+    g.boons["groceries"] = 1
+    g.player.hp = g.player.max_hp
+    g.wait()
+    assert set(BODY.of(g)["ill"]) == {"torso"}       # the light ones only

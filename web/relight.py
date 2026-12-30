@@ -86,9 +86,10 @@ ROLE = {"hub": "orrery", "bridge": "arch", "leaf": "mirror", "orphan": "hourglas
 
 # what each centerpiece gives you: a name, and what it does. {n} grows with each copy held.
 # Whatever a power lays is seen on the ground for a turn before it goes off, and never closes your last way out.
+WHET, FIT = 4, 2                      # what Edge adds after a turn standing still, and Good fit for an injured part
 BOONS = {
     # when you strike
-    "sword": ("Edge", "every blow does {n} more", 1),
+    "sword": ("Edge", "every blow does {k} more, and {n} on top of that if you stood still the turn before", WHET),
     "jar": ("Spark", "your blows leave charge {n} under what they hit", 2),
     "gramophone": ("Rhythm", "a blow straight after a step leaves light {n} under what it hits", 2),
     "drawers": ("Right tool", "a blow on an open foe lays {n} of an element its tile is missing", 3),
@@ -99,7 +100,7 @@ BOONS = {
     # when you slip a blow, or do not
     "mirror": ("Reflection", "slip a blow, and what was on your tile is laid under whoever threw it, {n} stronger", 1),
     "rocket": ("Lift-off", "slip a blow, and fire {n} lands on the nearest foe", 4),
-    "mannequin": ("Good fit", "slipping a blow mends you {n}", 1),
+    "mannequin": ("Good fit", "your blows do {n} more for every part of you that is injured, and slipping a blow mends you {k}", FIT),
     "scales": ("Balance", "whoever wounds you finds acid {n} under it", 5),
     "mech": ("Plating", "every blast does {n} less to you", 1),
     "figure": ("Stand-in", "in each fight, {n} blast lands on a painted copy of you", 1),
@@ -117,7 +118,7 @@ BOONS = {
     "board": ("Checked off", "every mark you lay is 1 stronger for each 6 rooms lit", 1),
     "globe": ("Far sight", "you see {n} further, and your arts reach {k} further", 2),
     "arch": ("Keystone", "you can hold {n} more spark, and every wound is closed", 1),
-    "groceries": ("Provisions", "{n} more life", 6),
+    "groceries": ("Provisions", "{n} more life, and a light injury is gone once you have rested yourself whole in a lit room", 6),
     "bench": ("Prototype", "it copies the last power you took", 1),
 }
 
@@ -172,6 +173,7 @@ class Relit(Game):
     fx: list = []
     shown, at, phased, hauling, _eyes = (), None, False, False, frozenset()
     _open = None                      # from where you can be seen, if that is not what you see (web/ills/)
+    stood = False                     # did you stand still the turn before
     deed, deed_rig = "", False        # what you used this turn, if it was not your feet: "head" or "arms". And was it a machine
     earned = 0                        # every spark that has come to you so far
     slid = None                       # the way you went over ice this turn, if you did
@@ -2289,7 +2291,7 @@ class Relit(Game):
     # ================================================================ what you do to the marks
     def might(self) -> int:
         """What a plain blow of yours does."""
-        n = self.player.atk + self.boons["sword"]
+        n = self.player.atk + self.boons["sword"] * (1 + WHET * self.stood) + self.boons["mannequin"] * FIT * len(BODY.of(self)["ill"])
         for i in BODY.has(self):
             n = i.might(self, n)
         return n
@@ -2501,6 +2503,10 @@ class Relit(Game):
                 self._mend(n)
             else:
                 self.log("There is no more rest in this light.")
+        if calm and allow_heal and self.boons["groceries"] and p.hp >= p.max_hp and self.resting():
+            for part in BODY.light(self):
+                self._pop("groceries")
+                BODY.heal(self, part, "You ate and slept it off.")
         super().wait(allow_heal=False)
 
     def encounter_resolve(self, *a, **k):

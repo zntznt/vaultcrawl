@@ -158,6 +158,7 @@ class Body(Toy):
             g.log(f"That cost you {n}: {' and '.join(why)}.")
             for q in gone:
                 self._harm(g, f, q, 0 if e is None else 1 << e)
+        g.stood = does == "still"
         for i in self.has(g):
             i.did(g, does)
 
@@ -276,6 +277,10 @@ class Body(Toy):
             takes = f"{self._called(f['page'])} sleeps." if f["page"] else "You have no power yet that could come loose."
         g.fx.append(dict(t="body", what="ill", part=part, name=name, bad=had["bad"], say=f"{takes} {gives}" if had["bad"] == 1 else f"Your {part} came to nothing again: {WORDS[had['bad']]} now, and {'it holds no life any more' if had['bad'] > 2 else 'it holds half its life'}."))
         g.log(f"Your {part}: {name}, {WORDS[had['bad']]}.")
+
+    def light(self, g) -> list:
+        """The parts that are injured lightly."""
+        return [q for q in PARTS if self.of(g)["ill"].get(q, {}).get("bad") == 1]
 
     def heal(self, g, part, why):
         f = self.of(g)
