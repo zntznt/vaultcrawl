@@ -136,6 +136,18 @@ def test_a_workbench_or_a_thread_sews_it_on_but_only_when_you_have_it(game):  # 
     sums(g)
 
 
+def test_lit_rooms_do_not_end_it_while_your_arm_lies_somewhere(game):  # noqa: F811
+    _, g = game
+    alone(g)
+    i = hurt(g, WATER)
+    i["lit"], i["turn"] = g.relit - 9, -1
+    g.wait(False)
+    assert "arms" in g.flesh["ill"]
+    have_it(g)
+    g.wait(False)
+    assert "arms" not in g.flesh["ill"]
+
+
 def test_the_tailor_sews_it_on(scene):  # noqa: F811
     g, _, (f,) = scene(("tailor", 1, 0))
     hurt(g, ACID)

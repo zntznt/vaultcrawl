@@ -31,7 +31,7 @@ def lying(g, c) -> tuple:
             with g.as_if([], c):
                 do()
         return go
-    if c in g.system("structures").crystals and c not in g.system("sacrifice").shrines:
+    if c in g.system("structures").crystals and c not in g.system("sacrifice").shrines and g.held != g.loads[c]:
         out.append((f"the crystal of {ELEMENTS[g.loads[c]]}" + (f", and leave your {ELEMENTS[g.held]} there" if g.held is not None else ""), lambda: g.lift(c)))
     if any((i.x, i.y) == c for i in g.items):
         out.append(("what somebody dropped", there(g._pickup)))
@@ -105,8 +105,10 @@ class Unstitched(Afar):
 
     def begins(self, g):
         from web.figures import CLOCK
+        if self.lies(g) is not None:
+            return
         me, shut = (g.player.x, g.player.y), {*g.steps, *g._gates, *g.rigs}
-        c = next((c for i, j in CLOCK if g.level.walkable(*(c := g.lap((me[0] + i, me[1] + j)))) and c not in shut and g.actor_at(*c) is None), None)
+        c = next((c for i, j in sorted(CLOCK, key=lambda w: w[1] < 0) if g.level.walkable(*(c := g.lap((me[0] + i, me[1] + j)))) and c not in shut and g.actor_at(*c) is None), None)
         if c:                                      # with no room for it, it stays on you by its last thread
             self._off(g, c, -1)
             g.fx.append(dict(t="arm", at=[*me], to=[*c], what="falls"))
@@ -119,6 +121,9 @@ class Unstitched(Afar):
     def settled(self, g):
         self.entered(g, (g.player.x, g.player.y))      # something else than a step may have brought you there
         return ""
+
+    def keeps(self, g):
+        return self.lies(g) is not None
 
     def might(self, g, n):
         its = self.its(g)

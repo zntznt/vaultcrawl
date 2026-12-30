@@ -3,8 +3,8 @@
 {
 const INKS = Object.fromEntries(Object.entries({ p: "#fff6d8", c: "#ecdcae", s: "#c4a878", m: "#8f3f6e", n: "#5e2850", r: "#e2557f", k: "#1a1016" }).map(([k, v]) => [k, rgb(v)])), PAPER = [1, .93, .76], RIME = [.72, 1.1, 1.3], body = () => st.toys.body;
 // a sleeve cut from one sheet, bent at the elbow: the torn seam with its thread hanging out at one end, a cuff and a mitten at the other
-const SLEEVE = ["...........kkk..", "r..kkkk...kppsk.", ".rkppppk..kpcsk.", "r.kpccccknnkck..", ".rkpccccmmnkk...", "..kksccmmnk.....", "....kkkknk......", ".......kk......."];
-MORE.sprites.push(make => make("ilsleeve", 16, 8, g => SLEEVE.forEach((r, y) => [...r].forEach((c, x) => c !== "." && g.p(x, y, INKS[c], c === "k" ? 0 : .14)))));
+const SLEEVE = ["...kkkkkk.............", "r.kppppppkk...........", ".rkpccccccpkk.........", "r.kpccccccccpkk.......", ".rkpcccccccccpkk.kkk..", "r.kpsccccccccccnkmmmk.", ".rkkssccccccccsnmmmmmk", "...kkksssccccssnmmmmmk", "......kkkkssssnkmmmnkk", "..........kkkkk.kknkmk", "..................kkk."];
+MORE.sprites.push(make => make("ilsleeve", 22, 11, g => SLEEVE.forEach((r, y) => [...r].forEach((c, x) => c !== "." && g.p(x, y, INKS[c], c === "k" ? 0 : .14)))));
 
 // ---- on its way: thrown, it turns over in the air
 let flight = null;
@@ -15,7 +15,8 @@ MORE.ills.unstitched = { hue: "#e2557f", hand: "Send your arm where?", gone: (o,
   no: o => o.off ? "Your arm is not on you. Step on it to have it back." : "Nothing two or three squares off for your arm to strike or bring.",
   now: o => !o.off ? " It is on you." : ` It lies ${o.at ? some(Math.max(Math.abs(nigh(o.at[0] - st.me.x, LX / T / 2)), Math.abs(nigh(o.at[1] - st.me.y, LY / T / 2))), "square") + " from you" : o.land ? `in ${o.land}` : "out of sight"}.`,
   draw(o, light) { const f = flight, u = f && (time - f.t) / f.life; if (f && u < 1) return void spr("ilsleeve", lerp(f.x, f.X, u), lerp(f.y, f.Y, u) + 8, { m: 6, z: 14 + Math.sin(u * 3.14) * 12, flip: u * 4 & 1 ? -1 : 1 }); flight = null;
-    if (!o.at) return; const [x, y] = px2(o.at), on = who.some(w => w.x === o.at[0] * 2 && w.y === o.at[1] * 2); spr("ilsleeve", x, y + 9, { m: 6, z: 0 }); if (on) spr("ilsleeve", x + 12, y + 14, { m: 6, z: 1 }); brackets(x, y, [.62, .3, .42], .8); light(x, y, 12, 50, [1, .8, .8], .25); } };
+    if (!o.at) return;      // in front of whatever furniture stands there
+    const [x, y] = px2(o.at), on = who.some(w => w.x === o.at[0] * 2 && w.y === o.at[1] * 2); spr("ilsleeve", x + (on ? 13 : 0), y + 26, { m: 6, z: 12 }); brackets(x, y, [.62, .3, .42], .8); light(x, y, 12, 50, [1, .8, .8], .25); } };
 
 // what you hold is frozen to your fingers, and its sign shows under whoever a blow of yours would lay it
 MORE.ills.frostbound = { hue: "#7cc4ea", air: (x, y) => bit({ x: x - 8, y: y + 2, h: 12, vh: -4, g: 14, life: .8, c: RIME, k: 1.3 }), now: o => o.holds ? ` You hold ${o.holds}.` : " You hold nothing.",

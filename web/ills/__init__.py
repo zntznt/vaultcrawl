@@ -29,6 +29,10 @@ class Ill:
         """The end of every turn. Say why, in a sentence, if it is cured now."""
         return ""
 
+    def keeps(self, g) -> bool:
+        """Is there something to put right first, before lit rooms can end it?"""
+        return False
+
     def price(self, g, does) -> int:
         """What this deed costs you in life more than it would: "strike", "lay", "hurl" (throwing the crystal you hold), "take", "step" or "still". Asked beforehand, and the page says it. It changes nothing."""
         return 0
