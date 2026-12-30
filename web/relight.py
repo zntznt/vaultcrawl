@@ -44,6 +44,7 @@ BODY = next(t for t in TOYS if t.name == "body")             # what you are made
 COURT = next(t for t in TOYS if t.name == "court")           # the rooms that lie in two worlds
 SHY = next(t for t in TOYS if t.name == "shy")               # what has burnt them, and who steps aside
 PLATES = next(t for t in TOYS if t.name == "plates")         # what lies in the floor and feels a weight
+FOLDS = next(t for t in TOYS if t.name == "folds")           # rooms that touch
 PIECES = next(t for t in TOYS if t.name == "pieces")         # what the fallen leave, and who has it on
 
 HP, ATK = 30, 4                       # the player, before any room is lit
@@ -793,9 +794,9 @@ class Relit(Game):
         if foe is None:
             if c not in self.loads:
                 return self.hauled(dx, dy)
-            to, hit = c, None
+            to, hit, way = c, None, (dx, dy)
             for _ in range(SLIDE):
-                n = (to[0] + dx, to[1] + dy)
+                n, way = FOLDS.past(self, to, way) or ((to[0] + way[0], to[1] + way[1]), way)
                 if (hit := self.actor_at(*n)) or not self.level.walkable(*n) or n in self.loads or n in self._gates or n in self.steps:
                     break
                 to = n
@@ -803,7 +804,7 @@ class Relit(Game):
             if not on and to == c:
                 return None
             to, e = (hit.x, hit.y) if on else to, self.loads[c]
-            return dict(self.goes(to, e, c) if on else dict(gain=0), kind="body", at=c, to=to, foe=hit if on else None, element=e)
+            return dict(self.goes(to, e, c) if on else dict(gain=0), kind="body", at=c, to=to, foe=hit if on else None, element=e, by=FOLDS.by(self, c, (dx, dy), to))
         if not self.hostile(p, foe) or getattr(foe, "braced", False):      # some have learned to stand
             return None
         due = lambda t: now.get(t, (0,))[0]
@@ -811,7 +812,7 @@ class Relit(Game):
             spikes = 4 * (self.system("structures").traps.get(to) == "spike")
             with self.as_if([(foe, to)]):
                 there = self.feels(foe, due(to) + spikes)
-            return dict(kind="along", foe=foe, to=to, spikes=spikes, hurt=due(to) + spikes, felt=there, gain=there - self.feels(foe, due(c)))
+            return dict(kind="along", foe=foe, to=to, by=FOLDS.by(self, c, (dx, dy), to), spikes=spikes, hurt=due(to) + spikes, felt=there, gain=there - self.feels(foe, due(c)))
         n = (c[0] + dx, c[1] + dy)
         if n in self.rigs and not self.rigs[n][1] and (w := self.tipped(n, (-dx, -dy))) and w["way"] and not w["me"]:
             base = sum(self.feels(a, due((a.x, a.y))) for a in self.actors if a.allegiance == "monster")
@@ -925,13 +926,16 @@ class Relit(Game):
         super().wait(allow_heal=False)
         return True
 
-    def flight(self, c, way, n) -> dict:
+    def flight(self, c, way, n, sent=False) -> dict:
         """Where whatever is on this square ends up if it is sent `n` squares that way, and what stops it. Not a list of kinds: a creature,
-        a body and a crystal all go, and a wall, somebody, a machine or something loaded is what they meet. Nothing is changed by asking."""
+        a body and a crystal all go, and a wall, somebody, a machine or something loaded is what they meet. Nothing is changed by asking.
+        Whatever is `sent`, and does not go on its own feet, goes through a fold as well."""
         slick, shut = ({t for toy in TOYS for t in f(toy)} for f in (lambda toy: toy.slick(self), lambda toy: toy.solid(self)))
         at, me, far, who = c, (self.player.x, self.player.y), 0, self.actor_at(*c)
         while far < n or at in slick and far:      # on ice it goes on until something stops it
             t = self.lap((at[0] + way[0], at[1] + way[1]))
+            if sent and (past := FOLDS.past(self, at, way, who)):
+                t, way = past
             if t == me and who is not None and self.hostile(self.player, who) and self.firm():      # as good as a wall
                 return dict(to=at, far=far, stop="wall", at=t)
             if t == me or t in self.steps or t in self._gates:
@@ -975,7 +979,8 @@ class Relit(Game):
         """What the run behind your next blow would add to it: `flight`, and the harm where it ends."""
         if not (n := self.runs(foe)) or not (d := self.takes(foe, self.might(), "blow")):      # a blow that is not felt moves nothing
             return None
-        w = self.flight((foe.x, foe.y), octant(*self.off((self.player.x, self.player.y), (foe.x, foe.y))), n)
+        w = self.flight((foe.x, foe.y), octant(*self.off((self.player.x, self.player.y), (foe.x, foe.y))), n, True)
+        w["by"] = FOLDS.by(self, (foe.x, foe.y), octant(*self.off((self.player.x, self.player.y), (foe.x, foe.y))), w["to"])
         now = (self.ahead() or [{}])[0].get(w["to"], (0,))[0]
         return dict(w, n=n, body=d >= foe.hp, due=now, hurt=self._crash(w["stop"]))
 
@@ -984,7 +989,7 @@ class Relit(Game):
 
     def _send(self, c, way, n):
         """And off it goes: whoever stands there, or else what is left of it."""
-        w, who, ok = self.flight(c, way, n), self.actor_at(*c), self.fair()
+        w, who, ok = self.flight(c, way, n, True), self.actor_at(*c), self.fair()
         if who is None and c not in self.loads:
             return
         if who is not None:
@@ -993,7 +998,7 @@ class Relit(Game):
                 who.x, who.y = c
                 return
         self.passes(c, w["to"])
-        self.fx.append(dict(t="fly", b=tag(who) if who else 0, at=[*c], to=[*w["to"]], into=[*w["at"]], stop=w["stop"]))
+        self.fx.append(dict(t="fly", b=tag(who) if who else 0, at=[*c], to=[*w["to"]], into=[*w["at"]], stop=w["stop"], by=FOLDS.by(self, c, way, w["to"])))
         if who is None:
             if w["stop"] in ("who", "load"):       # what is loaded goes off on whatever it meets
                 self._burst(c, w["at"], ride=False)
@@ -1011,13 +1016,16 @@ class Relit(Game):
                 self.fx.append(dict(t="hit", a=0, b=tag(a), at=[a.x, a.y], n=self.feels(a, hurt)))
                 self._rouse(a) if a.allegiance == "monster" else None
                 self._ping(a, hurt)
+        if who is not None and who in self.actors and (by := FOLDS.by(self, c, way, w["to"])):
+            FOLDS.puts(self, who, by)
 
     def thrown(self, foe, dx, dy):
         """Where a shove would leave this creature: one tile along, or two in the wastes. None if it cannot move."""
         c, me = (foe.x, foe.y), (self.player.x, self.player.y)
         slick, left = {t for toy in TOYS for t in toy.slick(self)}, 2 if self.country(c) == "wastes" else 1
         while left or c in slick:                  # on ice it goes on until something stops it
-            left, n = max(0, left - 1), (c[0] + dx, c[1] + dy)
+            n, (dx, dy) = FOLDS.past(self, c, (dx, dy), foe) or ((c[0] + dx, c[1] + dy), (dx, dy))
+            left = max(0, left - 1)
             if not self.level.walkable(*n) or n == me or self.actor_at(*n) is not None:
                 break
             c = n
@@ -1036,7 +1044,7 @@ class Relit(Game):
         if kind == "rig":
             self._rouse(foe)
             return self.work(would["at"], (-dx, -dy))
-        self.fx.append(dict(t="shove", what=kind, at=[p.x + dx, p.y + dy], way=[dx, dy], to=list(would.get("to") or (p.x + dx, p.y + dy))))
+        self.fx.append(dict(t="shove", what=kind, at=[p.x + dx, p.y + dy], way=[dx, dy], to=list(would.get("to") or (p.x + dx, p.y + dy)), by=would.get("by")))
         if kind == "body":
             c, to = would["at"], would["to"]
             if foe is not None:
@@ -1049,6 +1057,8 @@ class Relit(Game):
             self.passes((foe.x, foe.y), would["to"])
             foe.x, foe.y = would["to"]
             self.log(f"You shove {foe.name}.")
+            if would["by"]:
+                FOLDS.puts(self, foe, would["by"])
         else:
             n = self.might() if kind == "pair" else max(1, self.might() // 2)
             if kind == "wall" and would["winds"]:
@@ -1182,14 +1192,14 @@ class Relit(Game):
         p, after, turned = self.player, self._after(), [b for b in self.behind if not getattr(b[0], "abroad", False)]
         near = sorted(self._reach(to).items(), key=lambda c: (c[1], c[0]))
         side = to[1] >= self.level.below
-        p.x, p.y = next(c for c, _ in near if (c[1] >= self.level.below) == side and c not in self.steps and c not in self.ways and (c == (p.x, p.y) or self.actor_at(*c) is None))
+        p.x, p.y = next(c for c, n in near if gap(c, to) <= n and (c[1] >= self.level.below) == side and c not in self.steps and c not in self.ways and (c == (p.x, p.y) or self.actor_at(*c) is None))
         self.crossed = True                        # whoever walks with you is through it as well a turn later
         self.marks.clear()
         self.sown.clear()
         self.fumes.clear()
         self.run = 0
         for a in [a for a in self.actors if getattr(a, "awake", False)]:
-            BED.stays_out(self, a, to) or self._rest(a)
+            BED.stays_out(self, a, to) or FOLDS.stays(self, a, to, after) or self._rest(a)
         self._turn_back(turned)
         self._comes(after)
         self.show("door", inside=self.indoors)

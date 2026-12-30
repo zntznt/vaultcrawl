@@ -229,7 +229,10 @@ class Senses(Toy):
         part = lambda a: (1 if a.awake and not wits(a)["lost"] else 2 if a.awake or not busy else 4)
         wants = [a for a in them if not (a.awake and self.senses(g, a, part(a)))]      # who has to go by its ears, if by anything
         heard = {}
-        for k, (c, v, by) in enumerate([*noises, *([(me, loud, "you")] if loud else [])]):
+        from web.toys import TOYS                  # it is what loads this file
+        every, fold = [*noises, *([(me, loud, "you")] if loud else [])], next(t for t in TOYS if t.name == "folds")
+        every += [(o, left, None if by == "you" else by) for c, v, by in every for o, left in fold.echo(g, c, v)]      # out of a fold comes a noise, and not you
+        for k, (c, v, by) in enumerate(every):
             who = [(a, r) for a in wants if (by is None or by != getattr(a, "_tag", -1)) and self.far(g, spot(a), c) <= (r := ears(a, v, part(a)))]
             if who:
                 far = self.carry(g, c, max(r for _, r in who))
