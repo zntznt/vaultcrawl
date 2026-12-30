@@ -164,9 +164,9 @@ class Body(Toy):
         from web.toys import TOYS
         from web.toys.beings import UP
         over = UP if next(t for t in TOYS if t.name == "beings").on(g, "drift") else 63
-        on, lies = {e: n - 1 for e, n in f["on"].items() if n > 1}, self.fresh(g)
+        on, lies, ails = {e: n - 1 for e, n in f["on"].items() if n > 1}, self.fresh(g), self.has(g)
         for e in range(6) if me in lies and me not in g._town_tiles else ():
-            if lies[me][0] & over & 1 << e:
+            if lies[me][0] & over & 1 << e and all(i.clings(g, e) for i in ails):
                 if pair(e) in on:
                     del on[pair(e)]
                 else:

@@ -67,6 +67,10 @@ class Ill:
         """How much of the rest in a light this much life takes out of it."""
         return n
 
+    def clings(self, g, e) -> bool:
+        """Does this element, lying where you end a turn, stick to you?"""
+        return True
+
     def offers(self, g, fight: bool) -> list:
         """What you can do now that you could not before: [argument, words, is it pressing]. The argument is a list of strings, sent back to `do`."""
         return []
