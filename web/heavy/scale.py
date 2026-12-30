@@ -80,9 +80,17 @@ class Scale(Burden):
             g._fell(a)
 
     # ---------------------------------------------------------------- what the page is told
+    @staticmethod
+    def _told(g, who) -> bool:
+        """Do you know when all of this goes off? A part of the sum would be a wrong one."""
+        from web.relight import BODY
+        return all(BODY.whole(g, (o.x, o.y))[0] for o, _ in who)
+
     def says(self, g, a) -> str:
         if not (who := self.coming(g, a)):
             return "Nobody near it is losing any now."
+        if not self._told(g, who):
+            return "You cannot tell from here what this turn does near it."
         name = lambda o: "you" if o is g.player else o.name.split(" of ")[0]
         return f"As this turn stands, {' and '.join(f'{name(o)} {n}' for o, n in who)}: it loses {self.owes(g, a, who)}."
 
@@ -91,7 +99,8 @@ class Scale(Burden):
 
     def shows(self, g, a) -> dict:
         who = self.coming(g, a)
-        due = {id(o): n for o, n in who}
+        told = self._told(g, who)
+        due = {id(o): n * told for o, n in who}
         return dict(near=[[o.x, o.y, due.get(id(o), 0), o is g.player] for o in (g.player, *g.actors) if o is not a and o.hp > 0 and self.near(g, a, o) and (o is g.player or (o.x, o.y) in g._eyes)],
-                    due=self.owes(g, a, who))
+                    due=self.owes(g, a, who) * told)
 

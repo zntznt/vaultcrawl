@@ -11,6 +11,7 @@ ice has kept it waiting: HELD, which no ice reaches.
 from __future__ import annotations
 
 from web.heavy import Burden
+from web.ills import UNSEEN
 from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, WATER
 from web.places import KIND, spare
 
@@ -152,4 +153,6 @@ class Gloam(Burden):
         return "It stands in the dark." + (f" {n} of its marks wait{'s' * (n == 1)}." if n else "")
 
     def shows(self, g, a) -> dict:
-        return dict(light=a.glow or int(self.lit(g, a)), waits=[[*c, sum(1 << e for e, p in enumerate(g.marks[c][0]) if p)] for c in self.held(g, a)], most=GLOW)
+        from web.relight import BODY
+        mask = lambda c: sum(1 << e for e, p in enumerate(g.marks[c][0]) if p) if BODY.whole(g, c)[1] else UNSEEN
+        return dict(light=a.glow or int(self.lit(g, a)), waits=[[*c, mask(c)] for c in self.held(g, a)], most=GLOW)

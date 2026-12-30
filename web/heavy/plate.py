@@ -127,12 +127,17 @@ class Plate(Burden):
             g.fx.append(dict(t="plated", at=[a.x, a.y]))
 
     # ---------------------------------------------------------------- what the page is told
+    def _soon(self, g, a) -> bool:
+        """Does it come off this turn, as far as you can tell?"""
+        from web.relight import BODY
+        return bool(self.due(g, a, 1)[0]) and all(BODY.whole(g, (a.x, a.y)))
+
     def says(self, g, a):
         if a.bare:
             lies = self.at(g, a).get("lies")
             return "Its plate is off, and everything hurts it" + (f": the plate lies {max(map(abs, g.off((a.x, a.y), lies)))} squares from it." if lies else ".")
-        return f"On the plate now: {'nothing' if a.clad is None else ELEMENTS[a.clad]}." + (" What goes off under it this turn knocks it off." if self.due(g, a, 1)[0] else "")
+        return f"On the plate now: {'nothing' if a.clad is None else ELEMENTS[a.clad]}." + (" What goes off under it this turn knocks it off." if self._soon(g, a) else "")
 
     def shows(self, g, a):
         lies = self.at(g, a).get("lies")
-        return dict(worn=a.clad, bare=a.bare, lies=[*lies] if lies else None, off=not a.bare and self.due(g, a, 1)[0])
+        return dict(worn=a.clad, bare=a.bare, lies=[*lies] if lies else None, off=not a.bare and self._soon(g, a))

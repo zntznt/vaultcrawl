@@ -31,7 +31,7 @@ What kind of harm brought a part to nothing says which injury it gets. The four 
 """
 from __future__ import annotations
 
-from web.ills import ILLS
+from web.ills import ILLS, UNSEEN
 from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, WATER, pair
 from web.toys import Toy
 
@@ -188,6 +188,17 @@ class Body(Toy):
         """The injuries of web/ills/ you have, in the order of the parts."""
         ill = (g.__dict__.get("flesh") or {}).get("ill", {})
         return [ILLS[ill[q]["what"]] for q in PARTS if q in ill and ill[q]["what"] in ILLS]
+
+    def told(self, g, marks) -> list:
+        """These marks as the page is told of them. Where something is left out, their order does not tell it either."""
+        for i in self.has(g):
+            marks = sorted((i.told(g, m) for m in marks), key=lambda m: (m[1], m[0]))
+        return marks
+
+    def whole(self, g, c) -> tuple:
+        """Is it said of a mark on this square when it goes off, and of what it is made? Whatever else would give it away asks here."""
+        m = self.told(g, [[*c, 1, 1, 1, 0, False]])[0]
+        return bool(m[2]), m[4] != UNSEEN
 
     def wounds(self, g, n, what=0):
         """You lose `n` life, by these elements. `Relit._wound` has seen to everything that makes it less."""

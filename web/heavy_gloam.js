@@ -23,5 +23,5 @@ MORE.heavy.gloam = {
     if (!n) return; for (let i = 0; i < Math.min(n, o.more.most); i++) spr({ w: 4, h: 4 }, x + (i - (n - 1) / 2) * 7, y + 3, { m: 3, z: 56, c: [1.2, 1, .55], k: 1.7 }); light(x, y, 40, 120, [1, .8, .42], .8); },
   door(o, x, y) { spr("gloamlaid", x + 9, y + 6, { m: 6, c: [.95, .92, .9], k: .25 }); },
 };
-MORE.tips.push((cx, cy) => { const w = waits().find(t => t[0] === cx && t[1] === cy); return w && [ELEMENTS.filter((_, i) => w[2] >> i & 1).join(" and "), "This mark does not say when it goes off."]; });
+MORE.tips.push((cx, cy) => { const w = waits().find(t => t[0] === cx && t[1] === cy); return w && [ELEMENTS.filter((_, i) => w[2] >> i & 1).join(" and ") || "a mark", "This mark does not say when it goes off."]; });
 }
