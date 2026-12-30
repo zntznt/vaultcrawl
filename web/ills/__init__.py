@@ -44,6 +44,13 @@ class Ill:
     def felt(self, g, n, what):
         """That wound has come, and this is what was left of it."""
 
+    # ---- your legs
+    def did(self, g, does):
+        """You have just done this ("strike", "step" and so on) and paid for it. Nothing has gone off yet, and `g.at` is where you stood. The one place to count anything."""
+
+    def struck(self, g, run):
+        """You have just struck, with this much of a run behind it."""
+
     def offers(self, g, fight: bool) -> list:
         """What you can do now that you could not before: [argument, words, is it pressing]. The argument is a list of strings, sent back to `do`."""
         return []

@@ -1959,6 +1959,8 @@ class Relit(Game):
                     pile(marks, at, marks.pop(c))
             self.sown.append(("wartable", drag))
         sent, way = self.runs(foe), octant(*self.off(me, at))
+        for i in BODY.has(self):
+            i.struck(self, self.run)
         foe.coated, self.stepped, self.run = True, False, 0
         self._rouse(foe)
         foe.hp -= (d := self.takes(foe, d, "blow"))

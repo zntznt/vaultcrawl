@@ -150,6 +150,8 @@ class Body(Toy):
             g.log(f"That cost you {n}: {' and '.join(why)}.")
             for q in gone:
                 self._harm(g, f, q, 0 if e is None else 1 << e)
+        for i in self.has(g):
+            i.did(g, does)
 
     def fresh(self, g) -> dict:
         """{tile: [the elements that lie there, turns left]}: where something has just gone off."""
