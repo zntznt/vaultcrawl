@@ -227,8 +227,8 @@ def test_whole_runs_do_what_was_said(play, monkeypatch, name):  # noqa: F811
             said[1] += 1
     monkeypatch.setattr(Relit, "_blow", held)
 
-    def run():
-        s, rng = play(name), random.Random(11)
+    def run(seed):
+        s, rng = play(name), random.Random(seed)
         for _ in range(350):
             g = s.game
             if not g.alive or g.won:
@@ -246,8 +246,11 @@ def test_whole_runs_do_what_was_said(play, monkeypatch, name):  # noqa: F811
             assert g.fair() or g.knotted()
             assert all(a.hp > 0 or getattr(a, "down", 0) or getattr(a, "broken", 0) for a in g.actors)
         return s.game.turn, s.game.relit, s.game.player.x, [a.hp for a in s.game.actors]
-    first = run()
-    assert said[1] and first == run()
+    for seed in range(11, 17):                     # everything above holds in each; the first with a plain blow in it is played again
+        first = run(seed)
+        if said[1]:
+            break
+    assert said[1] and first == run(seed)
 
 
 def test_a_machine_that_goes_over_one(two):

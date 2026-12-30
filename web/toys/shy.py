@@ -135,7 +135,7 @@ class Shy(Toy):
     def show(self, g, known):
         """`worn`: [who, the colours it has had enough of, {colour: wounds}], `goes`: [who, from, to, colour, what goes out]."""
         from web.relight import BODY, tag
-        worn = [[tag(a), [ELEMENTS[e] for e in a.fears], {ELEMENTS[e]: n for e, n in enumerate(a.burnt) if n}] for a in g.actors if hasattr(a, "burnt") and self.minds(a) and (a.x, a.y) in known]
+        worn = [[tag(a), [ELEMENTS[e] for e in getattr(a, "fears", ())], {ELEMENTS[e]: n for e, n in enumerate(a.burnt) if n}] for a in g.actors if hasattr(a, "burnt") and self.minds(a) and (a.x, a.y) in known]
         goes = [[tag(w["who"]), [*w["at"]], [*w["to"]], ELEMENTS[w["e"]], [[*c] for c in w["out"] if c in known and BODY.whole(g, c)[0]]] for w in self.coming(g)
                 if w["at"] in known and w["to"] in known and BODY.whole(g, w["at"])[0]]
         return dict(worn=worn, goes=goes) if worn else None
