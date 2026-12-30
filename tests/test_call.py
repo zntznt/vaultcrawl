@@ -113,9 +113,9 @@ def test_what_a_keeper_gave_you_is_the_last_power_too(two):
     g._grant("mirror", 1)
     g.fx = []
     errands.thanks(g, dict(e, note=b.source), who)
-    assert "You get a copy of Reflection:" in g.fx[-1]["say"] and g.boons["mirror"] == 2
+    assert "You get a copy of Reflection:" in [f for f in g.fx if f["t"] == "errands"][-1]["say"] and g.boons["mirror"] == 2
     errands.thanks(g, e, who)
-    assert "You get Momentum:" in g.fx[-1]["say"]
+    assert "You get Momentum:" in [f for f in g.fx if f["t"] == "errands"][-1]["say"]
     assert fell(g, b)[0] == [f"{g._title(b.source)} copied Momentum."]
 
 

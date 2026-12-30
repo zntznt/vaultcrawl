@@ -2063,7 +2063,7 @@ class Relit(Game):
         if note in self.lit:
             return
         lord = self.holders.pop(note, None)
-        chain = getattr(lord, "chain", 0)
+        chain, full = getattr(lord, "chain", 0), self._full(note, lord)      # before the tie is cut, which is part of it
         self.opened_by[note] = how
         self._settle(note)
         if (other := lord and self._unbind(lord)) in self.actors:      # felled or talked round, the tie has snapped
@@ -2080,7 +2080,7 @@ class Relit(Game):
         got = why = ""
         if not how:
             self._mend(MEND)
-        if not how and (copies := self._full(note, lord)):
+        if not how and (copies := full):
             got, why = self.last_boon or "sword" if kind == "bench" else kind, self._why(note, lord, kind, copies, chain)
             self._grant(got, copies)
             self.taken[note] += copies
