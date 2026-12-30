@@ -1071,7 +1071,7 @@ class Session:
         if i is None:
             had = linings(g)
             return self.ask("line", f"Line a part of you against {ELEMENTS[g.held]}", [f"{q.capitalize()}: it is hit {WHEN[q]}{f'. In place of the one against {ELEMENTS[had[q][0]]}' if q in had else ''}" for q in PARTS],
-                            [f"Of the next {HITS} blasts with {ELEMENTS[g.held]} in them that hit that part, it takes the share of the {ELEMENTS[g.held]}: all, if there is nothing else in it. Your steps are heard one square further off. It costs the crystal and {g.costs(LINING)} matter."])
+                            [f"Of the next {HITS} blasts with {ELEMENTS[g.held]} in them that hit that part, none does you any harm, and your next blow lays the {ELEMENTS[g.held]} under what it hits. So get hit there on purpose. Your steps are heard one square further off. It costs the crystal and {g.costs(LINING)} matter."])
         toy.sew(g, PARTS[i])
 
     def do_bind(self, arg):

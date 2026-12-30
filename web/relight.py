@@ -33,7 +33,7 @@ from web.places import COOL, KIND, PLACES, blown, printed, reach, spare
 from web.toys import TOYS, Toy
 from web.toys.body import EMBER
 from web.toys.home import SETTLED, homely
-from web.toys.lining import lined, wears
+from web.toys.lining import fed, lined, wears
 from web.toys.senses import Senses
 from web.trades import TRADES
 from web.worlds import HALL
@@ -2008,6 +2008,9 @@ class Relit(Game):
             self._sow("ember", (at, FIRE, EMBER))
         for i in BODY.has(self):
             i.lays(self, at)
+        if full := fed(self):
+            self._sow("lining", *((at, e, v) for e, v in full.items()))
+            full.clear()
         if n["jar"]:
             self._sow("jar", (at, CHARGE, 2 * n["jar"]))
         if n["gramophone"] and self.stepped:

@@ -1,13 +1,15 @@
-"""A lining takes the share of its element on its part, three times, and makes you louder. What the page says you would feel is what you feel."""
+"""A lining swallows what has its element in it on its part, three times, gives it to your next blow, and makes you louder. What the page says you would feel is what you feel."""
 import random
 
 import pytest
 
 from tests.test_relight import play  # noqa: F401
 from tests.test_toys_body import game, sums  # noqa: F401
-from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, WATER, add
+from web.marks import ACID, CHARGE, FIRE, ICE, add
 from web.relight import BODY
-from web.toys.lining import COST, HITS, PARTS, lined, linings
+from web.toys import TOYS
+from web.toys.body import WAYS
+from web.toys.lining import COST, HITS, PARTS, fed, linings
 
 
 def quiet(g):
@@ -42,8 +44,8 @@ def test_at_a_bench_with_a_crystal_and_matter_and_nowhere_else(game):  # noqa: F
     assert s.state()["toys"]["lining"]["parts"] == {"legs": ["fire", HITS]}
 
 
-@pytest.mark.parametrize("lies, share", [({FIRE: 6}, 0), ({FIRE: 3, CHARGE: 1}, .5), ({FIRE: 2, CHARGE: 1, ACID: 1}, 2 / 3), ({CHARGE: 6}, 1)])
-def test_it_takes_its_share_of_what_finds_its_part(game, lies, share):  # noqa: F811
+@pytest.mark.parametrize("lies, swallowed", [({FIRE: 6}, True), ({FIRE: 3, CHARGE: 1}, True), ({FIRE: 2, CHARGE: 1, ACID: 1}, True), ({CHARGE: 6}, False)])
+def test_it_swallows_whatever_has_its_element_in_it(game, lies, swallowed):  # noqa: F811
     s, g = game
     me = quiet(g)
     sewn(g, "torso", FIRE)
@@ -51,10 +53,54 @@ def test_it_takes_its_share_of_what_finds_its_part(game, lies, share):  # noqa: 
         add(g.marks, me, e, n, 1)
     whole = min(g.cap(), g.ahead()[0][me][0])
     says, g.fx = s.state()["me"]["feels"], []
-    assert says == int(whole * share)
+    assert says == (0 if swallowed else whole)
     g.wait(False)
-    assert sum(f["n"] for f in g.fx if f["t"] == "hit" and f["b"] == g.player._tag) == says and linings(g)["torso"][1] == HITS - (share < 1)
+    assert sum(f["n"] for f in g.fx if f["t"] == "hit" and f["b"] == g.player._tag) == says
+    assert linings(g)["torso"][1] == HITS - swallowed and bool(fed(g)) == swallowed
     sums(g)
+
+
+def test_what_it_swallowed_goes_into_the_next_blow_and_two_kinds_multiply(game):  # noqa: F811
+    s, g = game
+    a = next(a for a in g.holders.values() if not getattr(a, "burden", ""))
+    me = quiet(g)
+    way = next(k for k, (i, j) in WAYS.items() if g.level.walkable(me[0] + i, me[1] + j) and not i * j)
+    at = me[0] + WAYS[way][0], me[1] + WAYS[way][1]
+    g.actors[:] = [a]
+    g._arm(a, 1)
+    a.x, a.y, a.awake, a.open, a.kind, a.hp, a.max_hp = *at, True, 9, "beast", 500, 500
+    BODY.of(g)["fed"] = {FIRE: 3, CHARGE: 2}
+    assert s.state()["toys"]["lining"]["full"] == {"fire": 3, "charge": 2}
+    g._blow(a)
+    assert not fed(g)
+    laid = {}
+    for who, *_ in g.sown:
+        laid[who] = 1
+    assert "lining" in laid
+
+
+def test_both_offers_do_what_they_say(game):  # noqa: F811
+    s, g = game
+    me = quiet(g)
+    way = next(k for k, (i, j) in WAYS.items() if g.level.walkable(me[0] + i, me[1] + j) and not i * j)
+    at = me[0] + WAYS[way][0], me[1] + WAYS[way][1]
+    toy = next(t for t in TOYS if t.name == "lining")
+    sewn(g, "torso", FIRE)
+    sewn(g, "legs", ICE)
+    assert not toy.strike(g)
+    add(g.marks, me, FIRE, 5, 1)
+    assert [o[2] for o in toy.strike(g)] == [["lining", ["stay"]]]
+    s.act("use", ["lining", ["stay"]])
+    assert (g.player.x, g.player.y) == me and fed(g) == {FIRE: 5} and g.player.hp == g.player.max_hp
+    quiet(g)
+    add(g.marks, at, ICE, 9, 1)
+    assert [o[2] for o in toy.strike(g)] == [["lining", ["step", way]]]
+    turn = g.turn
+    for junk in (["step"], ["step", "q"], ["step", [1]], [], None, "stay", ["stay"]):
+        s.act("use", ["lining", junk])
+    assert g.turn == turn
+    s.act("use", ["lining", ["step", way]])
+    assert (g.player.x, g.player.y) == at and fed(g) == {FIRE: 5, ICE: 6} and g.player.hp == g.player.max_hp
 
 
 def test_only_on_its_own_part_and_three_times(game):  # noqa: F811
@@ -105,10 +151,3 @@ def test_what_the_page_says_you_feel_comes_true(game):  # noqa: F811
         met.add(any(f["t"] == "body" and f["what"] == "lining" for f in g.fx))
         sums(g)
     assert met == {True, False}
-
-
-def test_shares():
-    class G:
-        flesh = dict(lined=dict(torso=[ACID, 3]))
-    bits = lambda *es: sum(1 << e for e in es)
-    assert [lined(G, 10, bits(*es), "torso") for es in ((ACID,), (ACID, WATER), (ACID, WATER, CHARGE), (LIGHT,))] == [0, 5, 6, 10] and lined(G, 10, bits(ACID), "legs") == 10
