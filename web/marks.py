@@ -41,8 +41,9 @@ FIRE, WATER, CHARGE, ICE, ACID, LIGHT = range(6)
 ORTH = ((1, 0), (-1, 0), (0, 1), (0, -1))
 CORNERS = ((1, 1), (-1, 1), (1, -1), (-1, -1))
 NOTHING = (0,) * 6
-# how much further fire reaches, longer ice waits, further acid splashes, what three kinds together add, and which tiles are sewn together
-Law = namedtuple("Law", "fire cold splash kinds sewn", defaults=(0, 0, 0, 0, ()))
+# how much further fire reaches, longer ice waits, further acid splashes, what three kinds together add, and which tiles are sewn together,
+# and which are one tile for good, before the two mouths of an open fold (web/toys/folds.py)
+Law = namedtuple("Law", "fire cold splash kinds sewn folds", defaults=(0, 0, 0, 0, (), ()))
 PLAIN = Law()
 # What somebody has set down on the ground bends the law round it (web/toys/sigils.py). A stone: where it stands, which ability, how many
 # blasts it will still stand, the tiles it works on, and for a Ward and a Recall where each of those tiles leads.
@@ -254,7 +255,7 @@ def step(marks: dict, wet: set, law: Law = PLAIN) -> tuple[dict, set, dict]:
         kinds = sum(has) + (t in burnt and t in dry)      # dry grass counts as wet ground does: one thing more on the tile
         mask = sum(1 << i for i, h in enumerate(has) if h)
         out[t] = (Harm(sum(v) * (kinds + law.kinds * (kinds > 2)), sum(v), mask), mask, link.get(t, 1), steam)
-    for ends in law.sewn:                          # what goes off at one end goes off at the other as well
+    for ends in (*law.sewn, *law.folds):                          # what goes off at one end goes off at the other as well
         both = [out.get(t, (0, 0, 1, False)) for t in ends]
         if hit := sum(o[0] for o in both):
             hit, mask = Harm(hit, sum(o[0].per for o in both if o[0]), both[0][1] | both[1][1]), both[0][1] | both[1][1]
