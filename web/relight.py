@@ -171,6 +171,7 @@ class Relit(Game):
     shown, at, phased, hauling, _eyes = (), None, False, False, frozenset()
     _open = None                      # from where you can be seen, if that is not what you see (web/ills/)
     deed, deed_rig = "", False        # what you used this turn, if it was not your feet: "head" or "arms". And was it a machine
+    earned = 0                        # every spark that has come to you so far
     slid = None                       # the way you went over ice this turn, if you did
     struck_way = None                 # the way of your last blow, until a trade has read it
     dark_rules = False                # the engine builds the world first; then the lights go out
@@ -1553,7 +1554,18 @@ class Relit(Game):
                 self.marks = {}
 
     def most(self) -> int:
-        return SPARKS + self.boons["arch"]
+        n = SPARKS + self.boons["arch"]
+        for i in BODY.has(self):
+            n = i.holds(self, n)
+        return n
+
+    @property
+    def sparks(self) -> int:
+        return self.__dict__.get("_sparks", 0)
+
+    @sparks.setter
+    def sparks(self, n):
+        self.earned, self._sparks = self.earned + max(0, n - self.sparks), n
 
     def _act_once(self, a):
         """Everything that is not you moves through here, and none of it may close your last way through."""
@@ -2448,7 +2460,7 @@ class Relit(Game):
         p = self.player
         calm = not any(getattr(a, "awake", False) and gap((a.x, a.y), (p.x, p.y)) <= LEASH for a in self.actors)
         self.stepped, self.run = False, 0
-        if calm and allow_heal and p.hp < p.max_hp and (room := self.resting()):      # lit rooms are where you get your breath back, as long as there is some
+        if calm and allow_heal and p.hp < p.max_hp and all(i.mends(self) for i in BODY.has(self)) and (room := self.resting()):      # lit rooms are where you get your breath back, as long as there is some
             if n := min(BREATH, REST - self.rested[room], p.max_hp - p.hp):
                 self.rested[room] += BODY.rest(self, n)
                 self._mend(n)

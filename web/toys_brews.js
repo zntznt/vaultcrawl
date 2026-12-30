@@ -22,7 +22,7 @@ function where(made) { const all = mine().ways.filter(w => w[0] === made[0]), wa
   point(`${priced(made)}. Where? Or click a tile.`, d => use1(ways[d].way), ways); aiming.brew = all; }
 // a hand that gets to squares further off asks in the same way. `list`: [what to send, [x, y], words, hot, marks], best first. A second thing on the same square has a number
 MORE.reach = (title, name, list, go) => { const ways = {}, all = list.map(([arg, at, ...rest]) => Object.assign([name, ...at, ...rest], { go: () => go(arg) }));
-  all.forEach((w, i) => { const twice = all.slice(0, i).filter(o => o[1] === w[1] && o[2] === w[2]).length, d = twice ? [1, 2, 3, 4, 5, 6, 7, 8].map(String).find(n => !ways[n]) : toDir(...eight(...from(w))); if (d) ways[d] ??= { at: [w[1], w[2]], say: w[3], hot: w[4], marks: w[5], way: w }; });
+  all.forEach((w, i) => { const twice = all.slice(0, i).filter(o => o[1] === w[1] && o[2] === w[2]).length, d = twice ? [1, 2, 3, 4, 5, 6, 7, 8].map(String).find(n => !ways[n]) : from(w).some(v => v) ? toDir(...eight(...from(w))) : "Space"; if (d) ways[d] ??= { at: [w[1], w[2]], say: w[3], hot: w[4], marks: w[5], way: w }; });
   point(`${title} Or click a square.`, d => ways[d].way.go(), ways); aiming.brew = all; };
 const from2to = () => { const p = mine().makes.map(m => m[2]).filter(n => n); return `${Math.min(...p)} to ${Math.max(...p)}`; };
 function what() { run = null; const { makes, ways } = mine(), able = makes.filter(m => ways.some(w => w[0] === m[0]));

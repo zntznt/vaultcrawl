@@ -7,7 +7,7 @@ Who senses how is the first game's (runtime/senses.py, runtime/creatures.py), an
     asleep, or on its way home, it senses half as far; asleep while another is after you, a quarter
     a noise is heard as many steps along the ground as it is loud, and further or less far by better or worse ears than ordinary ones
     your steps are as loud as you have taken in a row, up to four. Stand still, and there is nothing to hear
-    wet ground holds no trail
+    wet ground holds no trail, unless something ails you that does (`inked`)
     they know the sound of one another's attacks, and of whatever goes off by itself all day, and do not go and look
 Nothing here is decided by dice, and the page draws the pin, what a noise would reach, and what each of them goes by.
 """
@@ -111,6 +111,8 @@ class Senses(Toy):
         """What tells it where you are, without a sound of yours, or nothing."""
         r, me, here = profile(a).ranges, (g.player.x, g.player.y), spot(a)
         d, lit = self.far(g, here, me), shines(g)
+        if self.hidden(g):
+            return ""
         if d < 2:
             return "touch"
         for k, m in (("life", LIFE), ("mind", MIND)):
@@ -122,7 +124,7 @@ class Senses(Toy):
 
     def steps(self, g) -> int:
         """How loud you were this turn, on your own feet."""
-        field = None if ails(g, "hushed") else g.system("senses")
+        field = None if ails(g, "hushed") or self.hidden(g) else g.system("senses")
         return min(RUN, g.run + 1) if field and not g.phased and any(v == FOOTSTEP and left > 1 and (x, y) == (g.player.x, g.player.y) for x, y, v, left in field.sounds) else 0
 
     @staticmethod
@@ -167,17 +169,29 @@ class Senses(Toy):
     def trail(self, g, a):
         """The next square of your trail for a nose that is on it or beside it, or None."""
         r, field = profile(a).rng(SMELL), g.system("senses")
-        if not r or field is None or self.masked(g):
+        if not r or field is None or self.masked(g) or self.hidden(g):
             return None
-        own, best, bn = id(g.player), None, 0
+        own, best, bn, ink = id(g.player), None, 0, self.inked(g)
         here = field.scent.get(spot(a))
         base = here[0] if here and here[1] == own else 0
         for i, j in CLOCK:
             c = g.lap((a.x + i, a.y + j))
             s = field.scent.get(c)
-            if s and s[1] == own and s[0] > max(base, bn, FRESH - r) and g.level.walkable(*c):
+            if s and s[1] == own and s[0] > max(base, bn, 0 if ink else FRESH - r) and g.level.walkable(*c):
                 best, bn = c, s[0]
-        return best if best and best not in g.wet() else None
+        return best if best and (ink or best not in g.wet()) else None
+
+    @staticmethod
+    def hidden(g) -> bool:
+        """Does nothing of you reach them, whatever they go by?"""
+        from web.relight import BODY              # it is what loads this file
+        return any(i.hidden(g) for i in BODY.has(g))
+
+    @staticmethod
+    def inked(g) -> bool:
+        """Is your trail one that every nose follows to its end?"""
+        from web.relight import BODY              # it is what loads this file
+        return any(i.tracked(g) for i in BODY.has(g))
 
     @staticmethod
     def masked(g) -> bool:
@@ -299,7 +313,7 @@ class Senses(Toy):
         was = at.get("me", me)
         if me == was or me[0] < 0 or w["lost"] or w["blank"]:
             return w["pin"]
-        loud = ears(a, min(RUN, g.run + 1))
+        loud = 0 if self.hidden(g) else ears(a, min(RUN, g.run + 1))
         if self.would(g, a) or loud and self.far(g, spot(a), me) <= loud and spot(a) in self.carry(g, me, loud):
             return None
         return w["pin"] or was
@@ -362,6 +376,8 @@ class Senses(Toy):
         sees = r.get(SIGHT, 0) + shines(g)
         n = dict(sight=sees, hear=ears(a, 1), smell=r.get(SMELL, 0)).get(k, NEAR)
         goes = GOES[k].format(n=n, m=ears(a, RUN), e=sees, s=n // 2)
+        if self.inked(g) and r.get(SMELL):
+            goes = f"{goes.split(', and follows')[0]}. Follows your ink up to {FRESH} turns old, over wet ground too"
         if not a.awake:
             return dict(mood="asleep", by=k, goes=goes)
         if w["lost"]:

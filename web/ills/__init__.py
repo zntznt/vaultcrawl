@@ -84,8 +84,27 @@ class Ill:
         """How much of the rest in a light this much life takes out of it."""
         return n
 
-    def clings(self, g, e) -> bool:
-        """Does this element, lying where you end a turn, stick to you?"""
+    def turns(self, g):
+        """The end of every turn, however bad it is and before `settled`: to count something down."""
+
+    def holds(self, g, n) -> int:
+        """How many sparks you can hold."""
+        return n
+
+    def tracked(self, g) -> bool:
+        """Does every nose follow your trail for as long as there is any of it, over wet ground too?"""
+        return False
+
+    def hidden(self, g) -> bool:
+        """Does nothing of you reach any eye, ear or nose now?"""
+        return False
+
+    def clings(self, g, what) -> int:
+        """Which of these elements (as bits) the ground can leave on you. Asked beforehand as well, so it changes nothing."""
+        return what
+
+    def mends(self, g) -> bool:
+        """Does rest give you anything back?"""
         return True
 
     def offers(self, g, fight: bool) -> list:

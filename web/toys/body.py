@@ -165,9 +165,10 @@ class Body(Toy):
         from web.toys import TOYS
         from web.toys.beings import UP
         over = UP if next(t for t in TOYS if t.name == "beings").on(g, "drift") else 63
-        on, lies, ails = {e: n - 1 for e, n in f["on"].items() if n > 1}, self.fresh(g), self.has(g)
+        over = self.sticks(g, over)
+        on, lies = {e: n - 1 for e, n in f["on"].items() if n > 1}, self.fresh(g)
         for e in range(6) if me in lies and me not in g._town_tiles else ():
-            if lies[me][0] & over & 1 << e and all(i.clings(g, e) for i in ails):
+            if lies[me][0] & over & 1 << e:
                 if pair(e) in on:
                     del on[pair(e)]
                 else:
@@ -210,6 +211,12 @@ class Body(Toy):
         """Is it said of a mark on this square when it goes off, and of what it is made? Whatever else would give it away asks here."""
         m = self.told(g, [[*c, 1, 1, 1, 0, False]])[0]
         return bool(m[2]), m[4] != UNSEEN
+
+    def sticks(self, g, what) -> int:
+        """Which of these elements (as bits) get to you from the ground, past what ails you."""
+        for i in self.has(g):
+            what = i.clings(g, what)
+        return what
 
     def wounds(self, g, n, what=0):
         """You lose `n` life, by these elements. `Relit._wound` has seen to everything that makes it less."""
@@ -355,6 +362,8 @@ class Body(Toy):
                 g.fx.append(dict(t="body", what="fell", at=[*page["at"]], say="Your page lies where it fell."))
         if page:
             self._works(g, page, 2 if self.near(g, page) else 0)
+        for i in self.has(g):
+            i.turns(g)
         for part, i in [*f["ill"].items()]:
             if i["turn"] == g.turn or i["bad"] > 2:
                 continue
@@ -475,7 +484,7 @@ class Body(Toy):
                         others=[[k, BOONS[k][0]] for k, n in g.boons.items() if n > 0 and k not in ONCE and k != page["kind"]] if page["at"] is None and not g.marks else [])
         full = shares(f["whole"])
         on = [[ELEMENTS[e], n, f"{SAYS[e]} costs you {PRICE} life." if e in ASKS else f"You are seen from {FURTHER} squares further off.", ASKS.get(e, ""), self.price(g, ASKS.get(e))] for e, n in sorted(f["on"].items())]
-        return dict(on=on, fresh=[[*c, [e for i, e in enumerate(ELEMENTS) if has >> i & 1], n] for c, (has, n) in sorted(self.fresh(g).items()) if c in known and c not in g._town_tiles], parts=[dict(k=q, has=f["has"][q], most=self.holds(f, q), whole=full[q], ill=(i := f["ill"].get(q)) and [i["what"], *INJURIES[i["what"]], i["bad"], WORDS[i["bad"]], max(0, ROOMS - g.relit + i["lit"]) if i["bad"] == 1 else 0]) for q in PARTS],
+        return dict(on=on, fresh=[[*c, [e for i, e in enumerate(ELEMENTS) if left >> i & 1], n] for c, (has, n) in sorted(self.fresh(g).items()) if c in known and c not in g._town_tiles and (left := self.sticks(g, has))], parts=[dict(k=q, has=f["has"][q], most=self.holds(f, q), whole=full[q], ill=(i := f["ill"].get(q)) and [i["what"], *INJURIES[i["what"]], i["bad"], WORDS[i["bad"]], max(0, ROOMS - g.relit + i["lit"]) if i["bad"] == 1 else 0]) for q in PARTS],
                     whole=f["whole"], page=kept, ills={i.key: i.show(g, known) for i in self.has(g)}, blink=f["blink"], ways=[[k, [*c], g.felt(ahead.get(c, (0,))[0]), g.haven(c)] for k, c in self.blinks(g).items()])
 
 

@@ -130,8 +130,8 @@ class Colourless(Ill):
     def told(self, g, m):
         return [*m[:4], UNSEEN, m[5], False] if far(g, m[:2]) else m      # steam is fire and water
 
-    def clings(self, g, e):
-        return False
+    def clings(self, g, what):
+        return 0
 
     def settled(self, g):
         its = self.its(g)
