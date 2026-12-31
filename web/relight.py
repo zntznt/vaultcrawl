@@ -225,7 +225,9 @@ class Relit(Game):
         look = know._visible                       # and a plain goes on past where it repeats
         know._whole = lambda g, x, y, r: {c for c in map(g.lap, look(g, x, y, r)) if not fog(g, c)}
         know._visible = lambda g, x, y, r: BODY.sees(g, know._whole(g, x, y, r), (x, y))      # an injury may show you less
-        for own in (sky, self.system("reactions")):  # the world holds its breath while anything is marked, so that
+        weeds = self.system("flora")
+        weeds.weed = weeds.weed or ""              # notes without tags have a weed too, only without a name
+        for own in (sky, self.system("reactions"), weeds):  # the world holds its breath while anything is marked, so that
             if own is not None:                      # what the marks say will happen is what happens
                 own.on_player_act = lambda g, go=own.on_player_act: None if self.marks else go(g)
         chem = self.system("reactions")
@@ -240,6 +242,10 @@ class Relit(Game):
         rot = self.system("decay")
         if rot is not None:                        # nor does a body you stand on gnaw at you: nothing on the page would have told you
             rot._seep = lambda g, x, y, go=rot._seep: None if (x, y) == (g.player.x, g.player.y) else go(g, x, y)
+        def tended(g, go=weeds.on_player_act):     # how they spread is `Ground.grow`: the engine's way was one patch over half a world, and one spark for all of it
+            weeds.cap = 0
+            go(g)
+        weeds.on_player_act = tended
         for own in self.systems:                   # beasts wander and things arrive on their own time, too
             own.on_player_act = lambda g, go=own.on_player_act: self._mind_the_way(go, g)
         self._dim()
@@ -1351,7 +1357,8 @@ class Relit(Game):
             return self.damp
         ice = getattr(self.level, "ice", {})
         wet = {c for c, v in self.system("reactions").props.items() if "wet" in v} | getattr(self.level, "pools", set())
-        return Floor(wet - ice.keys(), ice, getattr(self.level, "grass", frozenset()))
+        weeds = getattr(self.level, "weeds", None)  # what grows counts as dry grass: see `Ground.settled`
+        return Floor(wet - ice.keys(), ice, getattr(self.level, "grass", frozenset()) | (weeds & self.system("flora").plants if weeds else frozenset()))
 
     def glide(self, c, way, who=None) -> tuple:
         """Where somebody who comes onto this tile, going that way, ends up: over ice they go on until it ends or something stops
@@ -1485,7 +1492,10 @@ class Relit(Game):
         for c in was - now:
             fire.clear_prop(*c, "wet")
             getattr(self.level, "pools", set()).discard(c)
-        self.level.ice, self.level.grass = now.ice, now.grass
+        self.level.ice = now.ice
+        if burnt := was.grass - now.grass:
+            self.level.grass -= burnt
+            self.system("flora").plants -= burnt
         if not gone:
             self.signed = {c: a for c, a in self.signed.items() if c in self.marks}
             return

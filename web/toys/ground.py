@@ -1,13 +1,14 @@
 """The ground takes part in the fight. A tile holds one of three things, and what goes off there changes it.
 
     dry grass   fire does double in it, walks through it a tile a turn, and burns it for good
+    weeds       the same, but they come back: a patch is never large, and where there are too few of them another comes up
     water       charge runs through all of it, fire turns it to steam, cold freezes it
     ice         whoever comes onto it slides on until it ends. It lasts a few turns; fire melts it
 
 The arithmetic is in `web/marks.py` (`Floor`, `step`), the sliding in `Relit.glide`: the forecast, the proof that there is a way out
 and the page all read the same two, so what the floor shows is what happens. Here is where it grows, how you light it, and
 who minds. You light it from beside it, or throw a light into it for one matter. Either takes your turn, and each patch
-burns once.
+burns once. Weeds are too green for that: they catch from fire that is there already, from whoever is alight (web/toys/body.py) and from hands that smoulder.
 """
 from __future__ import annotations
 
@@ -24,6 +25,8 @@ PUDDLES = ("spire", "catacomb")                       # where the cold finds som
 SMALL = 8                                             # a room with fewer tiles has none
 MINDS = 3                                             # from this danger on they step out of the fire
 THROW = 6                                             # as far as anything can be thrown
+PATCH, APART = 6, 100                                 # the most weeds that hang together, and for how many squares of floor there is one patch
+HALL = "hall"                                         # as in web/worlds.py: nothing grows there
 far = lambda a, b: max(abs(a[0] - b[0]), abs(a[1] - b[1]))
 
 
@@ -44,6 +47,53 @@ class Ground(Toy):
             if g.country() in PUDDLES:
                 g.level.pools |= self._blot(rng, free - dry, sorted(free - dry), 4 + len(free) // 16)
         g.level.grass = frozenset(dry)
+        level, plants = g.level, g.system("flora").plants
+        if g.land != HALL:
+            level.patches = sum(row.count(".") for row in level.tiles) // APART
+            for n in range(4 * level.patches):
+                if len(plants) < level.patches:
+                    self.sprout(g, random.Random(f"{g.seed}:weeds:{g.land}:{g.current_z}:{n}"))
+
+    # ---------------------------------------------------------------- weeds
+    @staticmethod
+    def bare(g, c) -> bool:
+        """Can a weed come up here?"""
+        (x, y), level = c, g.level
+        return 0 <= x < level.w and 0 <= y < level.h and level.tiles[y][x] == "." and c not in g.steps and c not in g._gates and c not in g._town_tiles \
+            and c not in g.system("flora").plants and c not in level.grass and not any(c in held for held in level.toys.values())
+
+    def sprout(self, g, rng):
+        if self.bare(g, c := (rng.randrange(g.level.w), rng.randrange(min(g.level.h, getattr(g.level, "below", g.level.h))))):
+            g.system("flora").plants.add(c)
+
+    def grow(self, g):
+        """One of them puts out a shoot, on wet ground one to every side. Now and then a new patch comes up, so no land is burnt bare for good."""
+        plants, rng = g.system("flora").plants, self.rng(g, g.turn)
+        if plants:
+            x, y = c = rng.choice(sorted(plants))
+            for i, j in ORTH if c in g.wet() else (rng.choice(ORTH),):
+                if self.bare(g, n := (x + i, y + j)) and self._hang(plants, n) <= PATCH:
+                    plants.add(n)
+        if g.turn % 5 == 0 and len(plants) < getattr(g.level, "patches", 0) * PATCH // 2:
+            self.sprout(g, rng)
+
+    @staticmethod
+    def _hang(plants, c) -> int:
+        """How many would hang together with one here: counted no further than it matters."""
+        seen, todo = {c}, [c]
+        while todo and len(seen) <= PATCH:
+            x, y = todo.pop()
+            todo += (more := [n for i, j in ORTH if (n := (x + i, y + j)) in plants and n not in seen])
+            seen.update(more)
+        return len(seen)
+
+    def settled(self, g):
+        """Nothing grows while anything is marked, and what somebody plants in a fight is too young to burn in it: so fire goes where the page said."""
+        if g.marks or g.land == HALL:
+            return
+        self.grow(g)
+        shut = [g.level.toys.get(name, ()) for name in ("puzzles", "locks")]      # their ground is reckoned to the last square
+        g.level.weeds = frozenset(c for c in g.system("flora").plants if c not in g._town_tiles and not any(c in tiles for tiles in shut))
 
     @staticmethod
     def _blot(rng, free, start, n) -> set:
@@ -60,16 +110,16 @@ class Ground(Toy):
     skirt = slick
 
     def turn(self, g):
-        dry = getattr(g.level, "grass", frozenset())
-        if dry & g._town_tiles:                       # lit ground is safe: nothing there is left to burn
-            g.level.grass = dry - g._town_tiles
+        dry, weeds = getattr(g.level, "grass", frozenset()), getattr(g.level, "weeds", frozenset())
+        if not g._town_tiles.isdisjoint(dry | weeds):      # lit ground is safe: nothing there is left to burn
+            g.level.grass, g.level.weeds = dry - g._town_tiles, weeds - g._town_tiles
             if not g.fair():
-                g.level.grass = dry
+                g.level.grass, g.level.weeds = dry, weeds
 
     def leads(self, g, a) -> bool:
         """From danger 3 whoever is free to act minds the fire, and it costs them their turn. One that winds up or stands open is caught by it."""
-        at, dry = (a.x, a.y), getattr(g.level, "grass", ())
-        if a.allegiance != "monster" or a.is_boss or a.danger < MINDS or at not in dry:
+        at = a.x, a.y
+        if a.allegiance != "monster" or a.is_boss or a.danger < MINDS or at not in (dry := g.wet().grass):
             return False
         dmg, has, *_ = (g.ahead() or [{}])[0].get(at, (0, 0))
         if not dmg or not has >> FIRE & 1:
@@ -87,7 +137,7 @@ class Ground(Toy):
         """What comes of setting light to this tile now: whom the fire reaches, in how many turns, for how much. It goes off with your
         next turn, so it is seen first. None if it cannot be done, or would leave you no way out."""
         me, was = (g.player.x, g.player.y), g.marks
-        if not 0 < far(c, me) <= THROW or far(c, me) > 1 and not (g.system("salvage").inventory(g).total() and c in g._eyes and g._sees(me, c)) or c not in getattr(g.level, "grass", ()) and not self._weed(g, c) or c in g.wet() or c in g.level.ice or not g.level.walkable(*c):
+        if not 0 < far(c, me) <= THROW or far(c, me) > 1 and not (g.system("salvage").inventory(g).total() and c in g._eyes and g._sees(me, c)) or c not in getattr(g.level, "grass", ()) and not self._weed(g, c) or c in (wet := g.wet()) or c not in wet.grass or c in g.level.ice or not g.level.walkable(*c):
             return None
         old, marks = g.ahead(), dict(was)
         add(marks, c, FIRE, g.force() + g._more(), 2)
@@ -141,7 +191,6 @@ class Ground(Toy):
         if not (isinstance(arg, list) and len(arg) == 2 and all(type(v) is int for v in arg)) or not (w := self.lit(g, tuple(arg))):
             return g.log("There is no dry grass there that you could light now.")
         g.marks = w["marks"]
-        g.system("flora").plants.discard(w["at"])
         if w["cost"]:
             _spend_matter(g.system("salvage").inventory(g), 1)
             g.fx.append(dict(t="throw", at=[g.player.x, g.player.y], to=list(w["at"])))
