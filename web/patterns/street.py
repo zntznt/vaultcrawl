@@ -25,8 +25,9 @@ LEAST = 14                             # a street shorter than this is a doorste
 EACH = 6                               # steps from one bay to the next, across the street
 SQUARE, APART = 4, 18                  # half a square, and how far it is to the next
 WAYS = ((1, 0), (-1, 0), (0, 1), (0, -1))
-RING = sorted((i, j) for i in range(-3, 4, 2) for j in range(-3, 4, 2) if 3 in (abs(i), abs(j)))      # where posts stand about the middle of a square
-ROUND = sorted((i * a, j * b) for i, j in ((7, 1), (6, 3), (5, 5), (3, 6), (1, 7)) for a in (-1, 1) for b in (-1, 1))      # and of a round place
+ROWS = [sorted({(i * a, j * b) for i, j in half for a in (-1, 1) for b in (-1, 1)})      # where posts stand about the middle of a square, in three ways: the one that has room for the most
+        for half in (((3, 3), (1, 3), (3, 1)), ((4, 3), (2, 3), (0, 3)), ((3, 4), (3, 2), (3, 0)))]
+ROUND = sorted((i * a, j * b) for i, j in ((5, 1), (5, 3), (3, 5), (1, 5)) for a in (-1, 1) for b in (-1, 1))      # and at the rim of the heart of a town, inside its round place
 
 
 def brush(cells, r) -> set:
@@ -198,11 +199,13 @@ class Street(Pattern):
         return lanes, joins
 
     # ---------------------------------------------------------------- how it is built
-    def build(self, g, lines, band, lanes, joins, keep, rng, round_=(), walls=True, heart=None):
+    def build(self, g, lines, band, lanes, joins, keep, rng, round_=(), walls=True, heart=None, bends=False):
         """Squares first, then the walls, and a bay in them by turns."""
+        was = set(g.wall), set(g.open)
         weigh = {c: sum(n for o, n in joins.items() if max(abs(c[0] - o[0]), abs(c[1] - o[1])) <= SQUARE + 1) for line in lines for c in line[SQUARE:-SQUARE]}
         squares, long = [], sum(map(len, lines))
-        for x, y in sorted(weigh, key=lambda c: (-weigh[c], c)):
+        bent = set() if bends else {c for line in lines for a, c, b in zip(line, line[SQUARE:], line[2 * SQUARE:]) if a[0] != b[0] and a[1] != b[1]}      # there the street itself takes most of the room
+        for x, y in sorted(weigh, key=lambda c: (c in bent, -weigh[c], c)):
             if weigh[x, y] and len(squares) < (not round_) + long // 60 and all(max(abs(x - a), abs(y - b)) >= APART for a, b in squares):
                 squares.append((x, y))
         wide = {(x + i, y + j) for x, y in squares for i in range(-SQUARE, SQUARE + 1) for j in range(-SQUARE, SQUARE + 1) if abs(i) + abs(j) < 2 * SQUARE} - keep
@@ -231,6 +234,9 @@ class Street(Pattern):
                     bays.append(sorted(bay))
                     side, due = -s, i + EACH
                     break
+        if bent and not bays:                                            # on a short street the straight stretch goes to the bay
+            g.wall, g.open = was
+            return self.build(g, lines, band, lanes, joins, keep, rng, round_, walls, heart, True)
         g.paved |= (band | wide | set().union(*bays)) - g.wall
         q = [lines[0][0]]                                                # ground that the walls have cut off goes back to whatever grows there
         left = (g.open - g.wall) - {q[0]}
@@ -242,11 +248,16 @@ class Street(Pattern):
         g.open -= left - keep
         g.paved -= left
         ways = brush([c for line in lines for c in line], HALF) | brush(joins, 1) | brush(g.fronts.values(), 2) | still
-        posts, ground = set(), wide | set(round_)
-        for (x, y), ring in [(c, RING) for c in squares] + [(heart, ROUND)] * bool(round_):
+        posts, ground = set(), (wide | set(round_)) - ways
+
+        def stand(x, y, ring) -> set:
+            up = set()
             for c in ((x + i, y + j) for i, j in ring):
-                if c in ground and c not in ways and spare(c, lambda *n: n in g.open and n not in g.wall and n not in posts):      # it closes no way, and stands in none
-                    posts.add(c)
+                if c in ground and spare(c, lambda *n: n in g.open and n not in g.wall and n not in up):      # it closes no way, and stands in none
+                    up.add(c)
+            return up
+        for c, rings in [(c, ROWS) for c in squares] + [(heart, [ROUND])] * bool(round_):
+            posts |= max((stand(*c, ring) for ring in rings), key=len)
         g.wall |= posts
         g.paved -= posts
         wide -= posts
