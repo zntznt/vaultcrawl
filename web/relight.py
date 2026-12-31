@@ -820,6 +820,8 @@ class Relit(Game):
             if w["hurt"] > base:
                 return dict(kind="rig", foe=foe, at=n, what=self.rigs[n][0], gain=w["hurt"] - base)
         other = self.actor_at(*n)
+        if other is None and n in self.loads and not self.level.walkable(*n):      # a post with something on it: web/toys/vault.py
+            return dict(self.goes(n, self.loads[n], n), kind="body", at=n, to=n, foe=foe, element=self.loads[n], by=None, post=True)
         if other is not None and self.hostile(p, other):
             return dict(kind="pair", foe=foe, other=other, gain=self.feels(foe, self.might()) + self.feels(other, self.might()))
         return dict(kind="wall", foe=foe, gain=self.feels(foe, max(1, self.might() // 2)), winds=not getattr(foe, "slammed", False))
@@ -878,8 +880,8 @@ class Relit(Game):
         for toy in TOYS:
             toy.passed(self, c, to)
 
-    def tipped(self, c, way) -> dict | None:
-        """What working this machine would do: the marks it leaves, and where everyone ends up."""
+    def tipped(self, c, way, kick=0) -> dict | None:
+        """What working this machine would do: the marks it leaves, and where everyone ends up. Kicked, what it holds goes at least so many tiles that way, and none of it the other."""
         kind, me = self.rigs[c][0], (self.player.x, self.player.y)
         free = lambda t: self.level.walkable(*t)
         marks, stand = dict(self.marks), {id(a): (a.x, a.y) for a in self.actors}
@@ -895,11 +897,21 @@ class Relit(Game):
                         stand[id(a)] = blown((a.x, a.y), c, way, lambda t: free(t) and t not in full)
                         full.add(stand[id(a)])
         else:
-            for t in reach(kind, c, way, free):
+            tiles = reach(kind, c, way, free)
+            if kick:                               # and nothing of it goes your way
+                tiles = [t for t in tiles if (t[0] - c[0]) * way[0] + (t[1] - c[1]) * way[1] > 0]
+            for n in range(1, kick + 1):
+                if not free(t := (c[0] + way[0] * n, c[1] + way[1] * n)):
+                    break
+                tiles += [t] * (t not in tiles)
+            for t in tiles:
                 if t != me:
                     add(marks, t, KIND[kind], self.force(), 1)
         if marks == self.marks and all(stand[id(a)] == (a.x, a.y) for a in self.actors):
             return None
+        burns = lambda marks: sum(gone.get(me, (0,))[0] for gone in forecast(marks, self.wet(), self.law))
+        if burns(marks) > burns(self.marks):       # whoever sets one off is not hurt by it: what would reach you is left out
+            marks = self._fit(self.marks, self.wet(), me, lambda new, all=marks: (new.clear(), new.update(all)), set(stand.values())) or marks
         ahead, foes = forecast(marks, self.wet(), self.law), [a for a in self.actors if a.allegiance == "monster"]
         now, full = ahead[0] if ahead else {}, set(stand.values())
         with self.as_if([(a, stand[id(a)]) for a in foes]):
@@ -907,11 +919,11 @@ class Relit(Game):
         return dict(put=marks, stand=stand, ahead=ahead, at=me, hurt=hurt,
                     me=now.get(me, (0,))[0], way=survivable(me, ahead[1:], lambda t: free(t) and t not in full))
 
-    def work(self, c, way) -> bool:
+    def work(self, c, way, kick=0) -> bool:
         """Work a machine by walking into it. It takes the turn, and what it lays goes off with everything else."""
         self._arrive()
         kind, cool = self.rigs[c]
-        would = None if cool else self.tipped(c, way)
+        would = None if cool else self.tipped(c, way, kick)
         if would is None:
             self.log(f"The {kind} needs {cool} more turn{'' if cool == 1 else 's'}." if cool else f"The {kind} has nothing to work on.")
             return False
@@ -1049,7 +1061,7 @@ class Relit(Game):
         if kind == "body":
             c, to = would["at"], would["to"]
             if foe is not None:
-                self.log(f"You shove what is left of it into {foe.name}.")
+                self.log(f"You shove {foe.name} against the post." if would.get("post") else f"You shove what is left of it into {foe.name}.")
                 self.passes(c, to)
                 self._burst(c, to)
             else:
@@ -1409,7 +1421,11 @@ class Relit(Game):
             left = self._fit(left, damp, at, self._seeds(burst["seeds"]), full) if burst else left
             return left is not None and survivable(at, forecast(left, damp, self.law), lambda c: self.level.walkable(*c) and c not in full)
 
+        vault = next(t for t in TOYS if t.name == "vault")
+
         def lying():                               # what costs no spark
+            for way in vault.ways(self):
+                yield ["vault", "", way]
             for i, j in CLOCK:
                 w = self.heft(i, j)
                 if w and w["kind"] == "along" and clear(full=stand - {(w["foe"].x, w["foe"].y)} | {w["to"]}):
@@ -2474,7 +2490,10 @@ class Relit(Game):
         was, blows = (self.player.x, self.player.y), self.blows
         if (led := getattr(self, "led", None)) and (led.x, led.y) == (was[0] + dx, was[1] + dy):
             led.x, led.y = was                     # whoever you lead makes room for you
-        if (to := (was[0] + dx, was[1] + dy)) in self.rigs:
+        to = was[0] + dx, was[1] + dy
+        if (to not in self.rigs or self.rigs[to][1]) and next(t for t in TOYS if t.name == "vault").go(self, (dx, dy)):
+            return True                            # over a post, or a machine that rests
+        if to in self.rigs:
             return self.work(to, (dx, dy))
         if (toy := next((t for t in TOYS if to in t.solid(self)), None)) and self.actor_at(*to) is None:
             return toy.bump(self, to, (dx, dy))

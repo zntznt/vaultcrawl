@@ -711,7 +711,7 @@ class Session:
                      "rig": lambda: f"Shove {name} into the {w['what']}: does {w['gain']}",
                      "pull": lambda: (f"Pull {name} onto the {w['hurt']}" if w["gain"] > 0 else f"Pull {name} along" if name else f"Pull the {g.lying(w['at'])} along")
                      + (f", but step into {w['me']}" if w["me"] else ""),
-                     "body": lambda: f"Shove the {g.lying(w['at'])}{thru} into {name}: {g.tale(w)}" if name else f"Slide the {g.lying(w['at'])} {'through the fold' if thru else 'that way'}, {ELEMENTS[w['element']]} and all"}[w["kind"]]()
+                     "body": lambda: f"Shove {name} against the post: {g.tale(w)}" if w.get("post") else f"Shove the {g.lying(w['at'])}{thru} into {name}: {g.tale(w)}" if name else f"Slide the {g.lying(w['at'])} {'through the fold' if thru else 'that way'}, {ELEMENTS[w['element']]} and all"}[w["kind"]]()
             if w["kind"] == "along":
                 words += PLATES.word(g, (w["foe"].x, w["foe"].y), w["to"])
             if w["foe"] is None:

@@ -12,6 +12,7 @@ from web.figures import CLOCK
 from web.marks import ACID, CHARGE, FIRE, ICE, LIGHT, ORTH, PLAIN, Law, add, forecast, survivable
 from web.relight import BOONS, BUILD, CALL, CHAIN, KNOT, LAND, SCRAP, SNAP, boon_line, gap
 from web.serve import Session
+from web.toys import TOYS
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
@@ -41,7 +42,8 @@ def reader(s, rng):
     me = (p.x, p.y)
     if g.marks and not g.fair():                   # no walk is left: whatever the game says would do
         what, name, way = g.outs(most=1)[0]
-        return {"art": lambda: g.art(name, way), "shove": lambda: g.shove(*way), "toss": lambda: g.toss(*way) and g.wait()}.get(
+        return {"art": lambda: g.art(name, way), "shove": lambda: g.shove(*way), "toss": lambda: g.toss(*way) and g.wait(),
+                "vault": lambda: next(t for t in TOYS if t.name == "vault").go(g, way)}.get(
             what, lambda: g.try_move(*way))()
     foes = sorted((a for a in g.actors if getattr(a, "awake", False) and a.allegiance == "monster" and gap((a.x, a.y), me) <= 8),
                   key=lambda a: (gap((a.x, a.y), me), a.hp))      # walking into one of yours changes places with it
