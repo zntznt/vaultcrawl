@@ -19,7 +19,7 @@ const HEARS = [1.25, .86, .34];
 function noise(o) { const [x, y] = px2(o), beat = calm ? .5 : time * .9 % 1; spr("sncrack", x, y + 8, { m: 6, z: 2 });
   for (const id of o[3] || []) { const w = find(id); if (!w) continue; const [X, Y] = at(w), dx = nigh(X - x, LX), dy = nigh(Y - y, LY), many = Math.max(3, Math.hypot(dx, dy) / 10 | 0), run = calm ? -1 : (time * 9 | 0) % many;
     for (let i = 1; i < many; i++) spr(Math.abs(dx) > Math.abs(dy) ? { w: 6, h: 3 } : { w: 3, h: 6 }, x + dx * i / many, y + 8 + dy * i / many, { m: 3, z: 1, c: HEARS, k: i === run ? 2.6 : 1.5 });
-    spr("fttag20", X, Y + 24, { m: 6, z: 76, k: .4 }); tagline(w.asleep ? "!" : "?", X, Y + 25, 80, HEARS); }
+    spr("fttag20", X, Y + 24, { m: 6, z: 76 + (w.rise || 0), k: .4 }); tagline(w.asleep ? "!" : "?", X, Y + 25, 80 + (w.rise || 0), HEARS); }
   if (!calm) for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, r = beat * Math.min(o[2], 6) * T * 1.6; spr("dot", x + Math.cos(a) * r, y + 4 + Math.sin(a) * r * .8, { m: 3, z: 1, c: PAPER, k: 1.1 * (1 - beat) }); } }
 const lure = () => { const all = aiming?.brew?.filter(w => w[0] === "lure"); if (!all?.length) return null; const [cx, cy] = mouse.on ? cellAt(...toWorld()) : [], w = all.find(w => w[1] === cx && w[2] === cy) || all[0]; return [w[1], w[2], 15, w[5]]; };
 
@@ -27,7 +27,7 @@ MORE.toys.senses = d => { if (!st.alive) return; const o = hark || lure(); if (o
   let n = 0; for (const w of who) { if (!w.foe || !w.mind || w.asleep) continue; const [x, y] = at(w), c = tint(w);
     if (w.mind.mood === "after") { if (w.small) continue; const [X, Y] = at(me); spr("snsmall", X - 13 + n++ * 9, Y + 11, { m: 6, c }); }
     if (w.mind.mood === "lost") spr("snlie", x + 14, y + 22, { m: 6, z: 10, c: GREY });
-    if (w.mind.mood === "looking") { spr("fttag20", x, y + 24, { m: 6, z: 76, k: .4 }); tagline("?" + (w.mind.left < 4 ? w.mind.left : ""), x, y + 25, 80, PAPER); } }
+    if (w.mind.mood === "looking") { spr("fttag20", x, y + 24, { m: 6, z: 76 + (w.rise || 0), k: .4 }); tagline("?" + (w.mind.left < 4 ? w.mind.left : ""), x, y + 25, 80 + (w.rise || 0), PAPER); } }
   for (const [id, cx, cy] of d.pins) { const w = find(id), [x, y] = px2([cx, cy]), c = tint(w), bob = calm ? 0 : Math.max(0, Math.sin(time * 5 + id)) * 2; brackets(x, y, c, .9); spr({ w: 9, h: 4 }, x, y + 7, { m: 4 }); spr("snstand", x, y + 7, { m: 6, z: bob, c });
     if (!w) continue; const [X, Y] = at(w), dx = nigh(X - x, LX), dy = nigh(Y - y, LY), l = Math.hypot(dx, dy), many = l / 9 | 0; for (let i = 2; i < many - 1; i++) spr(Math.abs(dx) > Math.abs(dy) ? { w: 5, h: 2 } : { w: 2, h: 5 }, x + dx * i / many, y + 5 + dy * i / many, { m: 3, z: 1, c, k: 1.1 }); } };
 
