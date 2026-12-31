@@ -7,6 +7,9 @@ gallery between two rows of rooms. A plain has none: nothing there leads through
 
 A bay has a mouth two wide and is four wide inside, so each end of it lies behind the wall and is seen only from before the mouth and slantwise
 across the street: from about three squares in ten of those near it.
+
+Round every square stands a ring of posts, one tile each with a gap between: rows of them along the street, a circle round the heart of a town.
+From the ground behind them one is seen from about half of the square, and there is something hard to be thrown against.
 """
 from __future__ import annotations
 
@@ -14,6 +17,7 @@ from collections import Counter, deque
 from heapq import heappop, heappush
 
 from web.patterns import Pattern
+from web.places import spare
 
 HALF = 2                               # so far the street goes to each side of its middle
 STRIP = 9                              # what a gallery needs between two rows of rooms, beyond what lies there anyway
@@ -21,6 +25,8 @@ LEAST = 14                             # a street shorter than this is a doorste
 EACH = 6                               # steps from one bay to the next, across the street
 SQUARE, APART = 4, 18                  # half a square, and how far it is to the next
 WAYS = ((1, 0), (-1, 0), (0, 1), (0, -1))
+RING = sorted((i, j) for i in range(-3, 4, 2) for j in range(-3, 4, 2) if 3 in (abs(i), abs(j)))      # where posts stand about the middle of a square
+ROUND = sorted((i * a, j * b) for i, j in ((7, 1), (6, 3), (5, 5), (3, 6), (1, 7)) for a in (-1, 1) for b in (-1, 1))      # and of a round place
 
 
 def brush(cells, r) -> set:
@@ -106,7 +112,7 @@ class Street(Pattern):
         band = (set().union(*(brush(line, HALF) for line in lines)) | round_) - held - houses
         g.open |= band
         lanes, joins = self.lanes(g, ends, band | g.paved & g.open, [c for line in lines for c in line], held)
-        self.build(g, lines, band, lanes, joins, held | houses, rng, round_ - held - houses)
+        self.build(g, lines, band, lanes, joins, held | houses, rng, round_ - held - houses, heart=g.rooms[world["sourceNoteId"]][1])
 
     # ---------------------------------------------------------------- which way it goes
     @staticmethod
@@ -192,7 +198,7 @@ class Street(Pattern):
         return lanes, joins
 
     # ---------------------------------------------------------------- how it is built
-    def build(self, g, lines, band, lanes, joins, keep, rng, round_=(), walls=True):
+    def build(self, g, lines, band, lanes, joins, keep, rng, round_=(), walls=True, heart=None):
         """Squares first, then the walls, and a bay in them by turns."""
         weigh = {c: sum(n for o, n in joins.items() if max(abs(c[0] - o[0]), abs(c[1] - o[1])) <= SQUARE + 1) for line in lines for c in line[SQUARE:-SQUARE]}
         squares, long = [], sum(map(len, lines))
@@ -235,8 +241,17 @@ class Street(Pattern):
                     q.append(n)
         g.open -= left - keep
         g.paved -= left
+        ways = brush([c for line in lines for c in line], HALF) | brush(joins, 1) | brush(g.fronts.values(), 2) | still
+        posts, ground = set(), wide | set(round_)
+        for (x, y), ring in [(c, RING) for c in squares] + [(heart, ROUND)] * bool(round_):
+            for c in ((x + i, y + j) for i, j in ring):
+                if c in ground and c not in ways and spare(c, lambda *n: n in g.open and n not in g.wall and n not in posts):      # it closes no way, and stands in none
+                    posts.add(c)
+        g.wall |= posts
+        g.paved -= posts
+        wide -= posts
         near = lambda x, y: [c for c in brush([(x, y)], SQUARE) if c in wide]
-        g.kept.update(street=band | wide, squares=[sorted(near(*c)) for c in squares] + [sorted(round_)] * bool(round_), bays=bays)
+        g.kept.update(street=(band | wide) - posts, squares=[sorted(near(*c)) for c in squares] + [sorted(set(round_) - posts)] * bool(round_), bays=bays, posts=sorted(posts))
 
     def gallery(self, g, rng):
         """In a maze: along the strip that was left free for it between two rows of rooms."""

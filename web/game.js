@@ -15,7 +15,7 @@ const tileX = x => round1(x, 2, LX / T), tileY = y => round1(y, 2, LY / T), nigh
 const idx = (x, y) => y * M.W + x, inMap = (x, y) => x >= 0 && y >= 0 && x < M.W && y < M.H;
 const WILD = new Set(S.wild), edge = (x, y) => WILD.has(y * CW + x);   // under the sky a world ends in whatever grows there, not in a wall
 const BUILT = new Set(S.houses.flatMap(([x, y]) => Array.from({ length: 15 }, (_, i) => (y - (i / 5 | 0)) * CW + x + i % 5 - 2)));   // a house front is one drawing, not a wall. What is inside is lower down the map
-const rock = (x, y) => (S.rows[y]?.[x] ?? "#") === "#", isWall = (x, y) => S.rows[y]?.[x] === "#" && !edge(x, y) && !BUILT.has(y * CW + x);
+const POSTED = new Set(S.posts.map(([x, y]) => y * CW + x)), rock = (x, y) => (S.rows[y]?.[x] ?? "#") === "#" || POSTED.has(y * CW + x), isWall = (x, y) => S.rows[y]?.[x] === "#" && !edge(x, y) && !BUILT.has(y * CW + x);
 M.wall = new Uint8Array(M.W * M.H); M.solid = new Uint8Array(M.W * M.H); M.deep = new Uint8Array(M.W * M.H); M.room = new Uint16Array(M.W * M.H);
 for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) if (isWall(x, y)) {
   const e = isWall(x + 1, y), s = isWall(x, y + 1); M.wall[idx(2 * x, 2 * y)] = 1;

@@ -1026,7 +1026,7 @@ class Ground:
         keep = [*g._gates, *getattr(level, "spots", {}).values(), *getattr(level, "fronts", {}).values(), (g.player.x, g.player.y), *([g.gift] if g.gift else ())]
         near = {(x + i, y + j) for x, y in keep for i in range(-3, 4) for j in range(-3, 4)}
         room = set().union(*(p.cells for p, _ in g._places)) if g._on_surface() else {(x, y) for r in level.rooms for x in range(r.x, r.x + r.w) for y in range(r.y, r.y + r.h)}
-        busy = g._busy() | near | steps.keys() | set(steps.values())
+        busy = g._busy() | near | steps.keys() | {*steps.values(), *(c for b in getattr(level, "kept", {}).get("bays", ()) for c in b)}      # a bay is one only while its ends are shut
         self.no = busy
         self.floor = self.sums(lambda x, y: level.tiles[y][x] != "." or (x, y) in busy or (x, y) in room)
 
