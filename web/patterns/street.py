@@ -8,7 +8,7 @@ gallery between two rows of rooms. A plain has none: nothing there leads through
 A bay has a mouth two wide and is four wide inside, so each end of it lies behind the wall and is seen only from before the mouth and slantwise
 across the street: from about three squares in ten of those near it.
 
-Round every square stands a ring of posts, one tile each with a gap between: rows of them along the street, a circle round the heart of a town.
+In every square stand posts, one tile each: two pairs on each side of the street or, where there is no room for them, four with gaps between, and in a town a circle round its heart.
 From the ground behind them one is seen from about half of the square, and there is something hard to be thrown against.
 """
 from __future__ import annotations
@@ -26,7 +26,7 @@ EACH = 6                               # steps from one bay to the next, across 
 SQUARE, APART = 4, 18                  # half a square, and how far it is to the next
 WAYS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 ROWS = [sorted({(i * a, j * b) for i, j in half for a in (-1, 1) for b in (-1, 1)})      # where posts stand about the middle of a square, in three ways: the one that has room for the most
-        for half in (((3, 3), (1, 3), (3, 1)), ((4, 3), (2, 3), (0, 3)), ((3, 4), (3, 2), (3, 0)))]
+        for half in (((2, 3), (1, 3)), ((3, 2), (3, 1)), ((3, 3), (1, 3), (3, 1)))]
 ROUND = sorted((i * a, j * b) for i, j in ((5, 1), (5, 3), (3, 5), (1, 5)) for a in (-1, 1) for b in (-1, 1))      # and at the rim of the heart of a town, inside its round place
 
 
@@ -253,7 +253,7 @@ class Street(Pattern):
         def stand(x, y, ring) -> set:
             up = set()
             for c in ((x + i, y + j) for i, j in ring):
-                if c in ground and spare(c, lambda *n: n in g.open and n not in g.wall and n not in up):      # it closes no way, and stands in none
+                if c in ground and (c[0], c[1] + 1) not in g.wall and spare(c, lambda *n: n in g.open and n not in g.wall and n not in up):      # it closes no way, stands in none, and no wall hides its foot
                     up.add(c)
             return up
         for c, rings in [(c, ROWS) for c in squares] + [(heart, [ROUND])] * bool(round_):
