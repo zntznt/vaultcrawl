@@ -92,7 +92,7 @@ class Revenant(Trade):
 
     def _stand(self, g, a):
         self._clear(g, a)
-        a.down = 0
+        a.down, a.hp = 0, self._half(a)            # felled in its sleep as well: it is never left without life and without an end
 
     def _where(self, g, a) -> list:
         """Who will stand where when it gets up, if you stay where you are: itself first. If it has lost sight of you, where it lies."""
@@ -126,7 +126,6 @@ class Revenant(Trade):
         from web.relight import PIECES             # it is what loads this file
         lay = a.lies or next((x, y) for o, x, y in was if o is a)
         self._stand(g, a)
-        a.hp = self._half(a)
         PIECES.rises(g, a, lay)
         stood = {id(o): [x, y] for o, x, y in was}
         g.fx.append(dict(t="rises", b=a._tag, who=[[*stood[id(o)], *c] for o, c in to]))
