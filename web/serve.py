@@ -31,7 +31,7 @@ from vaultcrawl.ingest import load_vault
 from web.about import about, blueprint, written
 from web.figures import CLOCK, SMALL, WIDE, plan
 from web.marks import ELEMENTS
-from web.ground import disc
+from web.ground import ROAD, disc
 from web.places import PLACES, RIGS
 from web.grown import since
 from web.relight import ARTS, BEHIND, BODY, BOONS, BREATH, BUILD, LAND, PIECES, PLATES, REST, ROLE, Relit, boon_line, gap, tag
@@ -287,11 +287,12 @@ class Session:
                 if stand := (at := getattr(g.level, "toys", {})).get("way_gift", {}).get("stands", {}).get(nid) or at.get("lone", {}).get("those", {}).get(nid):
                     places[-1]["stand"] = [*stand["at"]]
         here = {p["id"] for p in places}
+        posts = dict.fromkeys(getattr(g.level, "kept", {}).get("posts", ())) if surface else {}
         lands = [dict(id=r["id"], name=r["name"], element=r.get("element", "inert"), biome=r["biome"], flavor=r.get("flavor", ""), form=r.get("form", ""))
                  for r in (*g.lands.values(), dict(id=HALL, name=g.m["bible"]["worldName"], biome=HALL))]
         return dict(
             id=self.realm_id(), loop=g.loop if surface else None, world=g.m["bible"]["worldName"], tone=g.m["bible"]["tone"],
-            depths=not surface, rows=["".join(r) for r in g.level.tiles],
+            depths=not surface, rows=["".join(ROAD if (x, y) in posts else t for x, t in enumerate(r)) for y, r in enumerate(g.level.tiles)], posts=[[*c] for c in posts],      # paved round the foot of a post: it is a thing, not a wall
             wild=self.flat(g.level.wild) if surface and g.lands.get(g.land, {}).get("form") not in ("maze", None) else [],
             houses=[[x, y, n] for n, (x, y) in getattr(g.level, "fronts", {}).items()] if surface else [],
             below=getattr(g.level, "below", g.level.h) if surface else g.level.h,       # rows from here down are inside the houses
