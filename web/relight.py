@@ -909,6 +909,9 @@ class Relit(Game):
                     add(marks, t, KIND[kind], self.force(), 1)
         if marks == self.marks and all(stand[id(a)] == (a.x, a.y) for a in self.actors):
             return None
+        burns = lambda marks: sum(gone.get(me, (0,))[0] for gone in forecast(marks, self.wet(), self.law))
+        if burns(marks) > burns(self.marks):       # whoever sets one off is not hurt by it: what would reach you is left out
+            marks = self._fit(self.marks, self.wet(), me, lambda new, all=marks: (new.clear(), new.update(all)), set(stand.values())) or marks
         ahead, foes = forecast(marks, self.wet(), self.law), [a for a in self.actors if a.allegiance == "monster"]
         now, full = ahead[0] if ahead else {}, set(stand.values())
         with self.as_if([(a, stand[id(a)]) for a in foes]):
