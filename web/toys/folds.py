@@ -166,7 +166,7 @@ class Folds(Toy):
         now = sorted(c for c, ends in self.at(g).items() if ends and not self.shut(g, c))
         was = g.level.__dict__.setdefault("unfolded", None)
         if was is not None and (new := [c for c in now if c not in was]):
-            g.fx.append(dict(t="fold", at=[list(c) for c in new]))
+            g.fx.append(dict(t="unfold", at=[list(c) for c in new]))
         g.level.unfolded = now
 
     def show(self, g, known):
