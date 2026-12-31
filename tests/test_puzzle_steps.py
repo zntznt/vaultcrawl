@@ -13,6 +13,16 @@ from web.toys import TOYS
 D = PUZZLES["steps"]
 
 
+def alone(ask):
+    def go(g, o):
+        was, g.actors = g.actors, []
+        try:
+            return ask(g, o)
+        finally:
+            g.actors = was
+    return go
+
+
 @pytest.fixture(params=[(n, hard) for hard in (1, 2, 3) for n in (0, 1, 2)], ids=str)
 def laid(request, play, monkeypatch):  # noqa: F811
     monkeypatch.setenv("PUZZLE", "steps")
@@ -24,6 +34,8 @@ def laid(request, play, monkeypatch):  # noqa: F811
     assert o["hard"] == hard
     monkeypatch.setattr(type(next(t for t in TOYS if t.name == "hunters")), "turn", lambda self, g: None)      # nobody is sent after you
     monkeypatch.setattr(next(t for t in TOYS if t.name == "life"), "turn", lambda g: None)      # and nobody drops anything on the mat: it would go off under the figure
+    for name in ("turn", "settled"):                  # and whoever walks in is not there for the figure, which goes for whoever is nearest
+        monkeypatch.setattr(D, name, alone(getattr(D, name)))
     g.actors.clear()
     g.player.x, g.player.y = o["cord"]
     return g, o

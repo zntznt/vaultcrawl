@@ -21,8 +21,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # One long line of tests took 80 minutes. Eight side by side, each with every eighth file.
   tests:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,7 +53,16 @@ jobs:
           HOME: ${{ runner.temp }}/fake-home
         run: |
           mkdir -p "$HOME"
-          python -m pytest tests/ -q -p no:cacheprovider
+          python -m pytest $(ls tests/test_*.py | awk "NR % 8 == ${{ matrix.part }}") -q -p no:cacheprovider
+
+  others:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
       # Twenty modules use a `main()` plus `if __name__` style pytest cannot discover, so
       # they run nowhere unless invoked directly. Selected by asking each file whether
