@@ -22,7 +22,7 @@ def laid(request, play, monkeypatch):  # noqa: F811
     if not o:
         pytest.skip("no room in this world")
     assert o["hard"] == hard
-    monkeypatch.setattr(type(next(t for t in TOYS if t.name == "hunters")), "turn", lambda self, g: None)      # nobody is sent after you
+    monkeypatch.setattr(next(t for t in TOYS if t.name == "hunters"), "turn", lambda g: None)      # nobody is sent after you
     monkeypatch.setattr(next(t for t in TOYS if t.name == "life"), "turn", lambda g: None)      # and nobody drops anything on the mat: it would go off under the figure
     g.actors.clear()
     g.player.x, g.player.y = o["cord"]

@@ -7,6 +7,8 @@ const { kinds, card, boss } = Alebrijes, great = w => w.boss && boss.kinds.inclu
 const ours = w => (!w.boss || great(w)) && !w.beast && !w.small && w.side !== "npc", coat = w => { const [shape, el] = w.score?.[0] || []; return [great(w) ? HERE.biome : BODY[w.arch] || kinds[Math.abs(seedOf(w.arch || w.name || "")) % kinds.length], shape || "jab", el || "fire"]; };      // a kind nobody has heard of is still somebody
 const drawn = ([kind, shape, el], q, i) => { const A = by(kind), k = A.skin(shape, el, kind); return q === "@" ? card(k) : A.frame(kind, i / A.states[q], q, k); };
 const box = s => { let x0 = s.w, y0 = s.h, x1 = 0, y1 = 0; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.p[(y * s.w + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1 - x0 + 1, y1 - y0 + 1]; };
+// where whatever is put on its brow goes: how far forward the middle of its upper third is, and how high it is there
+const crown = (s, [x0, y0, wide, tall], foot) => { let n = 0, sum = 0, top = y0 + tall; const on = (x, y) => s.p[(y * s.w + x) * 4 + 3]; for (let y = y0; y < y0 + tall / 3; y++) for (let x = x0; x < x0 + wide; x++) if (on(x, y)) { n++; sum += x; } const cx = Math.round(sum / n); for (let x = Math.max(x0, cx - 5); x <= Math.min(x0 + wide - 1, cx + 5); x++) for (let y = y0; y < top; y++) if (on(x, y)) top = y; return [cx + .5 - foot[0], foot[1] - top]; };
 // a pixel of its own shadow all round it, so that no carpet can run into it
 const lifted = s => { const on = (x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.p[(y * s.w + x) * 4 + 3], p = new Uint8Array(s.p); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) p.set([24, 18, 38, 255], (y * s.w + x) * 4); return { w: s.w, h: s.h, p }; };
 // ---- 43 frames each, in any element and any attack, are far too many for the sheet. So a frame is painted when it is first wanted, into one
@@ -20,7 +22,7 @@ function wanted(w, look, q, i) {
   const s = q === "@" ? drawn(look, q, i) : lifted(drawn(look, q, i)), [x0, y0, wide, tall] = box(s), A = new Uint8Array(W * H * 4), E = new Uint8Array(W * H * 4), a = atlas.S[name], u = a.u + at % across * W, v = a.v + (at / across | 0) * H;
   for (let y = 0; y < tall; y++) for (let x = 0; x < wide; x++) { const k = ((y + y0) * s.w + x + x0) * 4, j = (y * W + x) * 4; if (!s.p[k + 3]) continue; A[j + 3] = 255; for (let c = 0; c < 3; c++) { A[j + c] = s.p[k + c]; if (q === "w" && s.p[k] > 120) E[j + c] = s.p[k + c] * .1; } }
   for (const [t, d] of [[tx.sA, A], [tx.sE, E]]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, u, v, W, H, gl.RGBA, gl.UNSIGNED_BYTE, d); }
-  atlas.S[id] = { u, v, w: wide, h: tall, dx: x0 + wide / 2 - foot[0], dz: foot[1] - y0 - tall }; shelf.set(id, at); return w[held] = id; }
+  atlas.S[id] = { u, v, w: wide, h: tall, dx: x0 + wide / 2 - foot[0], dz: foot[1] - y0 - tall, crown: crown(s, [x0, y0, wide, tall], foot) }; shelf.set(id, at); return w[held] = id; }
 // whoever is coming apart has lost some of its colour, and most of it once its own piece is gone
 const pale = w => { const [, own, bare] = st.toys.pieces?.come[w.id] || []; return bare ? [.66, .64, .74] : own ? [.86, .84, .9] : null; };
 // ---- on the page. A step takes the game a sixth of a second and a blow no longer: both are held on to a little, or nobody would see them
