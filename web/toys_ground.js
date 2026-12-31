@@ -34,5 +34,5 @@ MORE.toys.ground = lie;
 MORE.tips.push((cx, cy) => { const d = st.toys.ground; if (!d) return null; const is = c => c[0] === cx && c[1] === cy, ice = d.ice.find(is);
   if (ice) return ["ice", `Step on it and you slide until it ends. ${ice[2] < 2 ? "It melts after this turn" : `It lies ${ice[2]} more turns`}. Fire melts it.`];
   return d.dry.some(is) ? ["dry grass", "Fire does double in it, and walks through it a tile a turn. Light it from beside it."] : null; });
-MORE.help.push(() => ["e", "Fire, water and ice", "Fire does double in dry grass, and walks through it a tile a turn. Light it from beside it, when somebody will still be standing in it. Cold leaves ice: whoever comes onto it slides until it ends, and you stop short of harm. Frozen water carries no charge."]);
+MORE.help.push(() => ["e", "Fire, water and ice", "Fire does double in dry grass, and walks through it a tile a turn. Light it from beside it, when somebody will still be standing in it. Weeds burn as grass does, once something else has lit them. Cold leaves ice: whoever comes onto it slides until it ends, and you stop short of harm. Frozen water carries no charge."]);
 }

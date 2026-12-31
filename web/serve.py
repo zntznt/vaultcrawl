@@ -683,7 +683,8 @@ class Session:
             near_ = None if any(t.name == "errands" and t.busy(g) for t in TOYS) else self.nearby()      # one walk is offered at a time, and what you have in your hands comes first
             more = [o for t in TOYS for o in t.can(g)]
             walk = [] if near_ or any(q[1] == "goto" for q in out) else sorted((o for o in more if o[1] == "goto"), key=lambda o: not o[4])[:1]      # G goes to one place: the best
-            out += [o for o in more if o[1] != "goto" or o in walk]
+            for o in (o for o in more if o[1] != "goto" or o in walk):
+                out.append(["", *o[1:]] if o[0] == "e" and any(q[0] == "e" for q in out) else o)       # E does one thing here too: the first
             if p.hp < p.max_hp and g._on_surface() and all(i.mends(g) for i in BODY.has(g)) and (room := g.resting()) and (left := REST - g.rested[room]):
                 out.append(["Space", "wait", None, f"Rest in the light: {min(BREATH, left)} life a turn, {f'{left} left here' if BODY.rest(g, 1) else 'and none of it is used up'}", p.hp * 2 < p.max_hp])
             if near_:

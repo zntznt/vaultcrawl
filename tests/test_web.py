@@ -192,7 +192,7 @@ def test_the_page_never_offers_what_does_not_work(tmp_path, monkeypatch, seed):
                 foe = (g.flung(*d) or {}).get("foe")
             life, rig = foe and foe.hp, verb == "move" and st["push"].get(arg)
             menu = s.act(verb, arg).get("menu")
-            if verb in ("talk", "act", "forge"):
+            if verb in ("talk", "act", "forge", "line"):      # these open a menu
                 assert menu or g.turn > turn or len(g.messages) > said, words
                 if menu:
                     s.act(verb, -1)

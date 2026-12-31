@@ -70,6 +70,14 @@ def test_g_goes_to_one_place_and_it_is_the_one_that_matters(play, monkeypatch): 
     assert len(got) == 1 and got[0][2] == [1, 2]
 
 
+def test_e_does_one_thing_when_nothing_is_marked_either(play, monkeypatch):  # noqa: F811
+    s = play()
+    for t in (TOYS[0], BEINGS):
+        monkeypatch.setattr(t, "can", lambda g, t=t: [["e", "use", [t.name, 1], t.name, True]])
+    got = [c for c in s.state()["can"] if c[1] == "use" and c[3] in (TOYS[0].name, BEINGS.name)]
+    assert [c[0] for c in got] == ["e", ""]
+
+
 def test_everything_at_once_keeps_its_word(play):  # noqa: F811
     """Long walks that take whatever the page offers. Whatever it offers does something, and on every turn that is only waited out,
     what the floor said would go off is what goes off, for exactly that much."""
