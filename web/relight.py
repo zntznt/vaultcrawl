@@ -880,8 +880,8 @@ class Relit(Game):
         for toy in TOYS:
             toy.passed(self, c, to)
 
-    def tipped(self, c, way) -> dict | None:
-        """What working this machine would do: the marks it leaves, and where everyone ends up."""
+    def tipped(self, c, way, kick=0) -> dict | None:
+        """What working this machine would do: the marks it leaves, and where everyone ends up. Kicked, what it holds goes at least so many tiles that way, and none of it the other."""
         kind, me = self.rigs[c][0], (self.player.x, self.player.y)
         free = lambda t: self.level.walkable(*t)
         marks, stand = dict(self.marks), {id(a): (a.x, a.y) for a in self.actors}
@@ -897,7 +897,14 @@ class Relit(Game):
                         stand[id(a)] = blown((a.x, a.y), c, way, lambda t: free(t) and t not in full)
                         full.add(stand[id(a)])
         else:
-            for t in reach(kind, c, way, free):
+            tiles = reach(kind, c, way, free)
+            if kick:                               # and nothing of it goes your way
+                tiles = [t for t in tiles if (t[0] - c[0]) * way[0] + (t[1] - c[1]) * way[1] > 0]
+            for n in range(1, kick + 1):
+                if not free(t := (c[0] + way[0] * n, c[1] + way[1] * n)):
+                    break
+                tiles += [t] * (t not in tiles)
+            for t in tiles:
                 if t != me:
                     add(marks, t, KIND[kind], self.force(), 1)
         if marks == self.marks and all(stand[id(a)] == (a.x, a.y) for a in self.actors):
@@ -909,11 +916,11 @@ class Relit(Game):
         return dict(put=marks, stand=stand, ahead=ahead, at=me, hurt=hurt,
                     me=now.get(me, (0,))[0], way=survivable(me, ahead[1:], lambda t: free(t) and t not in full))
 
-    def work(self, c, way) -> bool:
+    def work(self, c, way, kick=0) -> bool:
         """Work a machine by walking into it. It takes the turn, and what it lays goes off with everything else."""
         self._arrive()
         kind, cool = self.rigs[c]
-        would = None if cool else self.tipped(c, way)
+        would = None if cool else self.tipped(c, way, kick)
         if would is None:
             self.log(f"The {kind} needs {cool} more turn{'' if cool == 1 else 's'}." if cool else f"The {kind} has nothing to work on.")
             return False

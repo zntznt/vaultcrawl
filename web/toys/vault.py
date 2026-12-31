@@ -13,6 +13,7 @@ from __future__ import annotations
 from web.marks import ELEMENTS
 from web.toys import Toy
 
+KICK = 3                               # how far, at least, a machine you kicked strikes back the way you came
 KEYS = {"l": (1, 0), "h": (-1, 0), "j": (0, 1), "k": (0, -1)}      # ponytail: straight over, never slantwise. Nothing asks for that yet
 
 
@@ -40,6 +41,15 @@ class Vault(Toy):
         on = [e for e in range(len(ELEMENTS)) if has >> e & 1] or sorted((g.__dict__.get("flesh") or {}).get("on", ()))
         return on[0] if on else None
 
+    @staticmethod
+    def kick(g, mid, to, way):
+        """What the machine does as you kick off from it (`Relit.tipped`), or None if it stands still: it rests, it has nothing to work on, or you would not get out."""
+        if mid not in g.rigs or g.rigs[mid][1]:
+            return None
+        with g.as_if([], to):
+            w = g.tipped(mid, (-way[0], -way[1]), KICK)
+        return w if w and w["way"] and not w["me"] else None
+
     def go(self, g, way) -> bool:
         if (to := self.lands(g, way)) is None:
             return False
@@ -49,8 +59,7 @@ class Vault(Toy):
         g.player.x, g.player.y = to
         g.run, g.phased, g.deed = 0, True, "legs"
         g.fx.append(dict(t="vault", at=[*me], over=[*mid], to=[*to], e=ELEMENTS[e] if e is not None else ""))
-        kick = mid in g.rigs and not g.rigs[mid][1] and g.tipped(mid, back)
-        if not (kick and kick["way"] and not kick["me"] and g.work(mid, back)):
+        if not (self.kick(g, mid, to, way) and g.work(mid, back, KICK)):
             g.pass_turn()
         if e is not None and mid not in g.loads:   # once it has gone off, or that alone would set it off. A crystal like any other from here on: what sets those off sets it off, and a shove against it does (`Relit.heft`)
             g.system("structures").crystals[mid], g.level.bodies[mid] = 0, e
@@ -70,7 +79,7 @@ class Vault(Toy):
             if way in self.ways(g):
                 mid = g.lap((me[0] + way[0], me[1] + way[1]))
                 what, e = (g.rigs[mid][0] if mid in g.rigs else "post"), self.catches(g, mid)
-                then = f", and leave the {ELEMENTS[e]} on it" if e is not None else ", and kick it off behind you" if mid in g.rigs and not g.rigs[mid][1] else ", clear of this"
+                then = f", and leave the {ELEMENTS[e]} on it" if e is not None else f", and set it off behind you: {w['hurt'] or 'no'} harm" if (w := self.kick(g, mid, self.lands(g, way), way)) else ", clear of this"
                 return [["e", "use", [self.name, k], f"Vault over the {what}{then}", True]]
         return []
 

@@ -103,3 +103,20 @@ def test_a_machine_goes_off_behind_you(play):  # noqa: F811
     x, y = field(g, "ready")
     g.rigs[x + 1, y][0] = "cask"
     assert VAULT.go(g, (1, 0)) and (g.player.x, g.player.y) == (x + 2, y) and g.rigs[x + 1, y][1]
+
+
+def test_every_machine_you_kick_strikes_back_at_who_cornered_you(play):  # noqa: F811
+    """Two squares behind you, in the thick of what is about to go off: E says what it does, that is what it does, and you are clear."""
+    from web.places import RIGS
+    for kind in RIGS:
+        g = play("world").game
+        foe = next(iter(g.holders.values()))
+        x, y = field(g, "ready")
+        g.rigs[x + 1, y][0] = kind
+        g.actors.append(foe)
+        foe.x, foe.y, foe.hp, foe.max_hp, foe.awake = x - 2, y, 40, 40, True
+        for i, j in ((0, 0), (0, 1), (0, -1), (-1, 0), (-1, 1), (-1, -1), (1, 1), (1, -1)):
+            add(g.marks, (x + i, y + j), FIRE, 5, 1)
+        words, life = VAULT.strike(g)[0][3], g.player.hp
+        assert VAULT.go(g, (1, 0)) and g.player.hp == life, kind
+        assert foe.hp < 40 and words.endswith(f"behind you: {40 - foe.hp} harm"), (kind, words, foe.hp)
