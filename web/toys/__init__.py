@@ -177,9 +177,10 @@ from web.toys.senses import TOYS as SENSES  # noqa: E402
 from web.toys.shy import TOYS as SHIES  # noqa: E402
 from web.toys.sigils import TOYS as SIGILS  # noqa: E402
 from web.toys.signs import TOYS as SIGNS  # noqa: E402
+from web.toys.vault import TOYS as VAULT  # noqa: E402
 from web.toys.way_bed import TOYS as WAY_BED  # noqa: E402
 from web.toys.way_gift import TOYS as GIFT  # noqa: E402
 from web.toys.way_ring import TOYS as RING  # noqa: E402
 from web.toys.way_word import TOYS as WORD  # noqa: E402
 
-TOYS = [t() for t in (*FOLDS, *WITHIN, *COURT, *STREET, *LONE, *COUNTRY, *LOCKS, *GROWTH, *LIFE, *BEINGS, *SIGILS, *ALLIES, *HUNTERS, *BREWS, *GROUND, *HAND, *LINES, *FEET, *CORNERS, *FATES, *HOMES, *LINING, *PIECES, *SHIES, *HEAVY, *SIGNS, *PUZZLE, *ERRANDS, *WORD, *SENSES, *GIFT, *WAY_BED, *RING, *FLESH, *PLATE)]
+TOYS = [t() for t in (*FOLDS, *WITHIN, *COURT, *STREET, *LONE, *COUNTRY, *LOCKS, *GROWTH, *LIFE, *BEINGS, *SIGILS, *ALLIES, *HUNTERS, *BREWS, *GROUND, *HAND, *LINES, *FEET, *CORNERS, *FATES, *HOMES, *LINING, *PIECES, *SHIES, *HEAVY, *SIGNS, *PUZZLE, *ERRANDS, *WORD, *SENSES, *GIFT, *WAY_BED, *RING, *FLESH, *PLATE, *VAULT)]

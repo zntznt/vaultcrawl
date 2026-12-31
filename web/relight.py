@@ -820,6 +820,8 @@ class Relit(Game):
             if w["hurt"] > base:
                 return dict(kind="rig", foe=foe, at=n, what=self.rigs[n][0], gain=w["hurt"] - base)
         other = self.actor_at(*n)
+        if other is None and n in self.loads and not self.level.walkable(*n):      # a post with something on it: web/toys/vault.py
+            return dict(self.goes(n, self.loads[n], n), kind="body", at=n, to=n, foe=foe, element=self.loads[n], by=None, post=True)
         if other is not None and self.hostile(p, other):
             return dict(kind="pair", foe=foe, other=other, gain=self.feels(foe, self.might()) + self.feels(other, self.might()))
         return dict(kind="wall", foe=foe, gain=self.feels(foe, max(1, self.might() // 2)), winds=not getattr(foe, "slammed", False))
@@ -1049,7 +1051,7 @@ class Relit(Game):
         if kind == "body":
             c, to = would["at"], would["to"]
             if foe is not None:
-                self.log(f"You shove what is left of it into {foe.name}.")
+                self.log(f"You shove {foe.name} against the post." if would.get("post") else f"You shove what is left of it into {foe.name}.")
                 self.passes(c, to)
                 self._burst(c, to)
             else:
@@ -1409,7 +1411,11 @@ class Relit(Game):
             left = self._fit(left, damp, at, self._seeds(burst["seeds"]), full) if burst else left
             return left is not None and survivable(at, forecast(left, damp, self.law), lambda c: self.level.walkable(*c) and c not in full)
 
+        vault = next(t for t in TOYS if t.name == "vault")
+
         def lying():                               # what costs no spark
+            for way in vault.ways(self):
+                yield ["vault", "", way]
             for i, j in CLOCK:
                 w = self.heft(i, j)
                 if w and w["kind"] == "along" and clear(full=stand - {(w["foe"].x, w["foe"].y)} | {w["to"]}):
@@ -2474,7 +2480,10 @@ class Relit(Game):
         was, blows = (self.player.x, self.player.y), self.blows
         if (led := getattr(self, "led", None)) and (led.x, led.y) == (was[0] + dx, was[1] + dy):
             led.x, led.y = was                     # whoever you lead makes room for you
-        if (to := (was[0] + dx, was[1] + dy)) in self.rigs:
+        to = was[0] + dx, was[1] + dy
+        if (to not in self.rigs or self.rigs[to][1]) and next(t for t in TOYS if t.name == "vault").go(self, (dx, dy)):
+            return True                            # over a post, or a machine that rests
+        if to in self.rigs:
             return self.work(to, (dx, dy))
         if (toy := next((t for t in TOYS if to in t.solid(self)), None)) and self.actor_at(*to) is None:
             return toy.bump(self, to, (dx, dy))
