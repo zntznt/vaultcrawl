@@ -120,3 +120,30 @@ def test_every_machine_you_kick_strikes_back_at_who_cornered_you(play):  # noqa:
         words, life = VAULT.strike(g)[0][3], g.player.hp
         assert VAULT.go(g, (1, 0)) and g.player.hp == life, kind
         assert foe.hp < 40 and words.endswith(f"behind you: {40 - foe.hp} harm"), (kind, words, foe.hp)
+
+
+def test_what_you_kicked_never_hurts_you(play):  # noqa: F811
+    """Every machine, every way, with the ground wet or dry: stand still where you came down, for as long as anything goes off, and lose nothing."""
+    from web.places import RIGS
+    kicked = 0
+    for kind in RIGS:
+        for way in ORTH:
+            for wet in (False, True):
+                g = play("world").game
+                x, y = field(g, "ready")
+                del g.rigs[x + 1, y]
+                x += 1                             # in the middle of the open ground
+                g.player.x, g.player.y = x - way[0], y - way[1]
+                g.rigs[x, y] = [kind, 0]
+                if wet:
+                    g.level.pools |= {(x + i, y + j) for i in range(-2, 3) for j in range(-2, 3)}
+                me = g.player.x, g.player.y
+                for i, j in ((0, 0), *ORTH):
+                    if (c := (me[0] + i, me[1] + j)) != (x, y):
+                        add(g.marks, c, FIRE, 5, 1)
+                life, kicked = g.player.hp, kicked + bool(VAULT.kick(g, (x, y), (x + way[0], y + way[1]), way))
+                assert VAULT.go(g, way)
+                for _ in range(6):
+                    assert (g.player.x, g.player.y) == (x + way[0], y + way[1]) and g.player.hp >= life, (kind, way, wet)
+                    g.wait()
+    assert kicked > 48, kicked                     # and that is not because they stand still

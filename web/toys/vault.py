@@ -48,7 +48,7 @@ class Vault(Toy):
             return None
         with g.as_if([], to):
             w = g.tipped(mid, (-way[0], -way[1]), KICK)
-        return w if w and w["way"] and not w["me"] else None
+        return w if w and w["way"] and not any(gone.get(to, (0,))[0] for gone in w["ahead"]) else None      # not this turn, and not later: it never hurts you
 
     def go(self, g, way) -> bool:
         if (to := self.lands(g, way)) is None:
