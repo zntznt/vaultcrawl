@@ -333,7 +333,15 @@ class Allies(Toy):
                 continue
             left = need(a) - a.won - 1
             then = f"{left} more and it is yours" if left > 0 else "it is yours" + old
-            if self.stands(g, a) and any(g.signed.get(c) is a for c in now):
+            still = self.stands(g, a) and any(g.signed.get(c) is a for c in now)
+            if (own := next(t for t in every() if t.name == "words")).ready(g, a):      # said on the turn its attack goes off beside you, both count
+                def back(a=a):
+                    own.said(g, a)
+                    self.warm(g, a)
+                    g.pass_turn()
+                left -= still
+                return "back", f"Say its own words back to {short(a)}: {f'{left} more and it is yours' if left > 0 else 'it is yours' + old}", left < 1, back
+            if still:
                 return "still", f"Stay right here as its attack goes off: {then}", left < 1, g.pass_turn
             if a.temper == "lonely" and a.trace and near(g, p, a.trace) == 1 and a.trace not in {*g.steps, *g._gates, *g.rigs} and g.haven(a.trace) \
                     and not any(a.trace in t.solid(g) for t in every()) and g.glide(a.trace, way := g.off((p.x, p.y), a.trace)) == a.trace:
@@ -362,7 +370,7 @@ class Allies(Toy):
         return [["e" if i == 0 else "", "use", [self.name, what], words, hot] for i, (what, words, hot, _) in enumerate(self.deals(g))]
 
     def hand(self, arg):
-        return {"save": "take", "show": "throw", "still": "still", "step": "step"}.get(arg, "") if isinstance(arg, str) else ""
+        return {"save": "take", "show": "throw", "still": "still", "back": "still", "step": "step"}.get(arg, "") if isinstance(arg, str) else ""
 
     def do(self, g, arg):
         go = next((go for what, _, _, go in self.deals(g) if what == arg), None) if isinstance(arg, str) and g.alive else None
