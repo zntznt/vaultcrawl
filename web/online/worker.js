@@ -1,10 +1,14 @@
 // The rules of the game, in Python, off to one side so that a long thought never stops the candle flickering.
 import { loadPyodide } from "./py/pyodide.mjs";
 const tell = (step, more) => postMessage({ step, ...more });
+const count = kept => { try { return JSON.parse(kept).moves.length; } catch { return 0; } };
 let game;
-async function begin({ kept, made }) {
+// The page can be older than the game: a browser may show a page it has stored, and is then sent today's game.zip. So the mark is taken from what came, the way web/online.py takes it
+const mark = async (zip, made) => !globalThis.crypto?.subtle ? made : [...new Uint8Array(await crypto.subtle.digest("SHA-256", zip))].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 12);
+async function begin({ kept, was, made }) {
   const zip = fetch(`game.zip?${made}`).then(r => { if (!r.ok) throw Error(`game.zip: ${r.status}`); return r.arrayBuffer(); });
   const py = await loadPyodide({ indexURL: new URL("py/", import.meta.url).href }); tell(1);
+  made = await mark(await zip, made); if (was && was !== made && count(kept)) return tell(-2, { changed: count(kept) });
   py.FS.mkdirTree("/game"); py.unpackArchive(await zip, "zip", { extractDir: "/game" }); tell(2);
   const start = py.runPython(`
 import os, shutil, sys
@@ -16,8 +20,8 @@ def start(kept, told):
     return Kept("world.json", "notes", kept, told)
 start`);
   try { game = start(kept, (done, of) => tell(2, { done, of })); }
-  catch (e) { if (!kept) throw e; console.warn("The kept run could not be played back.", e); game = start("", () => {}); }
-  tell(3);
+  catch (e) { if (!kept) throw e; console.warn("The kept run could not be played back.", e); return tell(-2); }
+  tell(3, { made });
 }
 onmessage = ({ data: d }) => {
   if (d.made) return void begin(d).catch(e => tell(-1, { why: String(e) }));

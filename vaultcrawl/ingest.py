@@ -351,8 +351,11 @@ def load_vault(root: str) -> Vault:
     kept: list = []
 
     for path in paths:
-        with open(path, "r", encoding="utf-8-sig", errors="replace") as fh:
-            text = fh.read()
+        try:
+            with open(path, "r", encoding="utf-8-sig", errors="replace") as fh:
+                text = fh.read()
+        except OSError as e:       # never left out in silence: nobody could say whether it asked to be kept private
+            raise OSError(e.errno, "This note could not be read. If your notes are in iCloud or another cloud folder, download the folder first", path) from e
         # privacy opt-out: the note stays out of the world entirely --
         # no graph node, no corpus words, no seed contribution
         if opted_out(text):
@@ -414,6 +417,23 @@ def load_vault(root: str) -> Vault:
 
     seed = _vault_seed(notes, out_adj)
     return Vault(notes=notes, out_adj=out_adj, seed=seed, link_count=link_count, scrub=scrub)
+
+
+_FENCE = re.compile(r"^ {0,3}(```+|~~~+).*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)", re.S | re.M)
+_HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+[^\s#].*$|^(?![ \t]*(?:[-*+>|#]|\d+[.)])[ \t])[ \t]*\S.*\n {0,3}(=+|-{2,})[ \t]*$", re.M)
+
+
+def parts_of(body: str) -> dict:
+    """How a note is divided, in numbers only: its headings (not the one that is its title), the headings under those,
+    the blocks of text with an empty line between them, and its length. No word of it is kept."""
+    body = _FENCE.sub(lambda m: "x" * len(m[0].strip()), body)          # what stands in code is no heading, however it looks
+    heads = [(m.start(), len(m[1]) if m[1] else 1 + (m[2][0] == "-")) for m in _HEADING.finditer(body)]
+    if heads and not body[:heads[0][0]].strip() and all(n > heads[0][1] for _, n in heads[1:]):
+        heads.pop(0)
+    top = min((n for _, n in heads), default=0)
+    text = _HEADING.sub("\n\n", body)
+    return {"headings": sum(n == top for _, n in heads), "nested": sum(n > top for _, n in heads),
+            "blocks": sum(bool(b.strip()) for b in re.split(r"\n[ \t]*\n", text)), "length": len("".join(body.split()))}
 
 
 _INDEX = ("index", "readme", "overview", "moc", "home")

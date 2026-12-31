@@ -17,9 +17,33 @@ is the single place the set is written down.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
+
+# One rule at a time is tried on whoever holds a room, and a burden (web/heavy/) or a puzzle (web/puzzles/) would answer in its place. The tests of whole floors keep them.
+ALONE = ("test_trade", "test_toys_", "test_nerves", "test_chase", "test_pull", "test_run", "test_relight")
+# Likewise what the notes make of the ground (web/patterns/): a scene of a few squares is set on plain ground. A test that roams about takes the ground as it comes, and tests/test_place_*.py are about it.
+ROAMING = re.compile("any_vault|any_world|any_notes|whole_run|whole_fight|walk_out|same_moves|way_out|first_moves|two_ways_do")
+
+
+@pytest.fixture(autouse=True)
+def _one_at_a_time(request):
+    name, patch = request.path.name, pytest.MonkeyPatch()          # one of its own: some tests undo theirs half way
+    if name.startswith(ALONE) and name != "test_toys_signs.py":
+        from web.toys import TOYS
+        heavy, puzzles = (next(t for t in TOYS if t.name == n) for n in ("heavy", "puzzles"))
+        patch.setattr(puzzles, "place", lambda g, rooms: puzzles.at(g).update(list=[]))
+        patch.setattr(heavy, "place", lambda g, rooms: heavy.at(g).update(doors={}))
+    if name.startswith((*ALONE, "test_puzzle", "test_heavy", "test_folk", "test_joined", "test_ills", "test_call", "test_lookback", "test_past")) and not ROAMING.search(request.node.name):
+        from web import ground, worlds
+        patch.setattr(worlds, "courts", lambda *a: None)
+        patch.setattr(worlds, "lonely", lambda *a: {})
+        patch.setattr(ground, "all_of", lambda: [])
+    yield
+    patch.undo()
+
 
 KNOWN_FAILURES = Path(__file__).parent / "known_failures.txt"
 

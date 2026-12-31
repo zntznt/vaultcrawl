@@ -1,7 +1,10 @@
 """A game that remembers itself as the moves that were made in it.
 
-The same moves in the same world always end the same way, so a run is kept as a list of them and played back,
-which is short to store and cannot go stale. What earlier runs left behind (graves, the chronicle) is kept beside it.
+The same moves in the same game always end the same way, so a run is kept as a list of them and played back,
+which is short to store. The same game means the same rules, the same world file AND the same notes, which are read
+afresh at every start: one changed mark in one of them can be another power, and another end. Nothing here can tell,
+so whoever keeps the moves keeps the mark of the game beside them and compares it first (web/online/worker.js).
+What earlier runs left behind (graves, the chronicle) is kept beside it.
 """
 from __future__ import annotations
 

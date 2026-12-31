@@ -14,7 +14,7 @@ import bisect
 import hashlib
 
 from .analyze import Analysis
-from .ingest import Vault
+from .ingest import Vault, parts_of
 
 MAX_DEPTH = 26  # classic 26-floor descent
 
@@ -280,6 +280,7 @@ def build_graph_block(vault: Vault, an: Analysis) -> dict:
             "activity": activity.get(nid, 0.0),
             "tags": note.tags[:8],
             "neighbors": sorted(nbrs[nid]),
+            **parts_of(note.body),                                   # how it is divided: four counts, never a word
         }
     # Interlock-weighted undirected edge list: how deeply two centers should interpenetrate.
     # weight = 1 + (shared tags) + (mutual link ? 1 : 0).
@@ -314,6 +315,10 @@ def build_blueprint(vault: Vault, an: Analysis) -> dict:
     activity = activity_map(notes, seed, use_mtime=vault_uses_mtime(vault))
 
     hub_threshold = an.pr_sorted[int(len(an.pr_sorted) * 0.8)] if an.pr_sorted else 1.0
+    # solitary is relative: fewer links than three quarters of the linked notes have. In a well-linked vault
+    # nearly every note spans two clusters, and three kinds of creature would hold almost every room.
+    linked = sorted(d for d in an.degree.values() if d)
+    few = linked[len(linked) // 4] if linked else 0
     regions, enemies, bosses, items, secrets, quests = [], [], [], [], [], []
 
     # --- one region + one faction + one boss per community ---
@@ -351,10 +356,10 @@ def build_blueprint(vault: Vault, an: Analysis) -> dict:
             if m == top:
                 continue
             tags = notes[m].tags
+            role = "leaf" if 0 < an.degree.get(m, 0) < few else _node_role(m, an, hub_threshold)
             enemies.append({
                 "id": f"enemy_{len(enemies)}",
-                "archetype": _archetype_for(_node_role(m, an, hub_threshold),
-                                            activity.get(m, 0.5), an.degree.get(m, 0), m),
+                "archetype": _archetype_for(role, activity.get(m, 0.5), an.degree.get(m, 0), m),
                 "tier": _tier_of(an.pagerank.get(m, 0.0), an.pr_sorted),
                 "damageType": _pick(DAMAGE, "dmg", tags[0] if tags else m, m),
                 "regionId": rid,

@@ -84,7 +84,11 @@ def main(argv=None):
         print(f"error: {args.vault} is not a directory", file=sys.stderr)
         return 2
 
-    manifest, warns = bake(args.vault, args.out, use_mtime_activity=args.mtime_activity)
+    try:
+        manifest, warns = bake(args.vault, args.out, use_mtime_activity=args.mtime_activity)
+    except OSError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     if not args.quiet:
         _print_summary(manifest, args.out, warns)
     return 0

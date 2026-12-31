@@ -36,7 +36,7 @@ from runtime.systems import System
 # neighbouring magnitude and scaled linearly, which is an assumption the combined arm below
 # tests but does not isolate.
 _OFFERINGS = [
-    ("Renounce a Sigil Slot", "sigil", "Lose 1 max sigil capacity, gain permanent +2 ATK"),
+    ("Renounce a Sigil Slot", "sigil", "Lose the last sigil you took up, gain permanent +2 ATK"),
     ("Renounce a Learned Note", "note", "Unlearn a note, gain permanent +1 ATK"),
     ("Renounce Matter", "matter", "Lose all carried matter, gain a sigil slot bearing Ward"),
     ("Renounce Rest", "rest", "Can no longer camp, gain permanent +3 sight radius"),
@@ -296,7 +296,10 @@ class SacrificeSystem(System):
         self.shrines = {}
         if not self._is_deep(game):
             return
-        rng = random.Random(f"{game.seed}:{game.floor}:sacrifice")
+        # In the browser game every country under the open sky is floor 1, so without the country all of
+        # them threw the same dice: a world had a shrine everywhere or nowhere, whoever played it.
+        land = getattr(game, "land", "")
+        rng = random.Random(f"{game.seed}:{game.floor}:{land + ':' if land else ''}sacrifice")
         if rng.random() > self.PLACE_CHANCE:
             return
         from runtime.dungeon import free_floor_tiles
@@ -382,8 +385,8 @@ class SacrificeSystem(System):
             sigs = game.system("sigils")
             return len(getattr(sigs, "slots", []) or []) >= 1
         if kind == "note":
-            know = game.system("knowledge")
-            return len(getattr(know, "known", ()) or ()) >= 1
+            know = game.system("knowledge")          # in the browser game nothing but a list reads it: no price at all
+            return not getattr(game, "dark_rules", False) and len(getattr(know, "known", ()) or ()) >= 1
         if kind == "matter":
             salv = game.system("salvage")
             return bool(salv) and salv.inventory(game).total() >= 1

@@ -670,8 +670,8 @@ class Game:
         except (OSError, ValueError, KeyError):
             pass
 
-    def _save_death(self, cause: str = "unknown"):
-        """Record this death to the graves file for future runs."""
+    def _save_death(self, cause: str = "unknown", text: str = ""):
+        """Record this death to the graves file for future runs. `text`: what the grave says, where a front end knows better."""
         import os, json as j
         path = os.path.expanduser("~/.vaultcrawl/graves.json")
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -682,7 +682,7 @@ class Game:
         except (OSError, ValueError):
             pass
         entry = {"pos": [self.player.x, self.player.y],
-                 "text": f"Here lies you, slain by {cause} on floor {self.floor}"
+                 "text": text or f"Here lies you, slain by {cause} on floor {self.floor}"
                          f" in {self.region_name}.\n"
                          f"ATK {self.player.atk}  DEF {self.player.defense}  "
                          f"{self.kills} kills · {self.items_taken} items taken."}

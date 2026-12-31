@@ -66,3 +66,12 @@ def test_a_blueprint_reads_as_what_it_builds():
     for odd in ("[[a" * 9000, "[[" * 14000, "[x](" * 7000):
         prose(odd)                                 # a second or so at worst, never minutes
     assert prose(f"Mine. {code} See https://example.com now.") == "Mine. See now."
+
+
+def test_any_script_is_read_and_machine_text_is_not():
+    from web.serve import prose
+    assert prose("El a\u00f1o pasado com\u00ed pi\u00f1\u00f3n \U0001f332.") == "El a\u00f1o pasado com\u00ed pi\u00f1\u00f3n ."
+    assert prose("n\u0303u\u200bn\u0303u") == "\u00f1u\u00f1u"
+    told = "\u6628\u65e5\u306f\u68ee\u3092\u6b69\u3044\u305f\u3002" * 9
+    assert len(told) > 60 and prose(told) == told
+    assert prose("see " + "aGk9" * 20 + " here") == "see here"

@@ -13,6 +13,8 @@ from runtime.arch.carve import _ensure_connected
 from runtime.arch.interiors import CATALOGUE
 from runtime.arch.model import Center
 from runtime.dungeon import Level
+from web.patterns import all_of
+from web.patterns.street import STRIP, route, seam
 
 ORTH = ((1, 0), (-1, 0), (0, 1), (0, -1))
 ROAD = "░"
@@ -29,6 +31,11 @@ class Ground:
         self.rng, self.open, self.wall, self.paved, self.rooms, self.exits = rng, set(), set(), set(), {}, []
         # houses: where each front stands, where stepping through a door puts you, and the rooms that are nowhere near them
         self.fronts, self.steps, self.apart, self.below = {}, {}, [], None
+        self.near = {}                             # {note: those of this world it links to}
+        self.courts, self.halves = {}, {}          # rooms that lie in two worlds: where the corner of each is, and {tile: the other country} for their other halves
+        self.kept = {}                             # what a pattern wants to find again on the level, by name: a set or list of tiles, or a list of those
+        self.hall = None                           # a maze: where there is room for its gallery (web/patterns/street.py)
+        self.parts = {}                            # {note: (how many bays its room has, is there a room behind them)}: web/patterns/within.py
         self.loop = None                           # how far you walk before you are back, if the world has no edge
 
     def house(self, note, at) -> tuple:
@@ -59,6 +66,24 @@ class Ground:
         self.apart.append((room | {mat}, mat))
         return room
 
+    def rock(self, c) -> bool:
+        """Is there nothing here yet, in the world or inside its houses?"""
+        return c not in self.open and c not in self.wall and not any(c in room for room, _ in self.apart)
+
+    def reshape(self, note, add=(), cut=()):
+        """Make a room larger, smaller or otherwise: its own tiles, wherever they are. Its middle and its mat are left standing."""
+        room, mid = self.rooms[note]
+        new = room | set(add) - self.wall
+        for i, (cells, mat) in enumerate(self.apart):
+            if cells & room:
+                self.apart[i] = (cells | new) - (set(cut) - {mid, mat, (mat[0], mat[1] - 1)}), mat
+                new = self.apart[i][0] - {mat}
+                break
+        else:
+            new -= set(cut) - {mid}
+            self.open = (self.open - set(cut)) | new
+        self.rooms[note] = new, mid
+
     def insides(self, size):
         """Set down every room that has a front, well below the world and out of sight of each other."""
         if not self.fronts:
@@ -69,8 +94,9 @@ class Ground:
         for n in self.fronts:
             w, h = size(n)
             w, h, shape = w + 4, h + 2, self.rng.choice(("box", "box", "ell", "ring", "long"))
+            shape = "box" if n in self.parts else shape          # it is divided as its note is, and not by a die
             if x > left and x + w > right:
-                x, y, deep = left, y + deep + 7, 0
+                x, y, deep = left, y + deep + 7 + 5 * bool(self.parts), 0
             self.inside(n, (x, y), (w, h), shape)
             x, deep = x + w + 9, max(deep, h + 9 * (shape == "long"))
 
@@ -143,17 +169,32 @@ def road(g: Ground, notes, size, ways):
     g.roads(line[3], steps)
 
 
+def neighbours(notes, spots, near) -> list:
+    """The same notes in another order, one for each spot, so that those which link lie close: swapped two by two for as long as that shortens the way."""
+    out, far = list(notes), lambda a, b: math.dist(spots[a], spots[b])
+    where = {n: i for i, n in enumerate(out)}
+    cost = lambda n, i, but: sum(far(i, where[m]) for m in near.get(n, ()) if m in where and m != but)
+    for _ in range(12):
+        was = list(out)
+        for i in range(len(out)):
+            for j in range(i + 1, len(out)):
+                a, b = out[i], out[j]
+                if cost(a, j, b) + cost(b, i, a) < cost(a, i, b) + cost(b, j, a) - 1e-6:
+                    out[i], out[j], where[a], where[b] = b, a, j, i
+        if out == was:
+            break
+    return out
+
+
 def town(g: Ground, notes, size, ways):
     *notes, heart = notes
     g.clear(heart, (0, 0), 5)
-    steps, r, left = [], 0, list(notes)
-    while left:
+    spots, r = [], 0
+    while len(spots) < len(notes):
         r = r + 9 if r else 12
-        ring = left[:int(math.tau * r / 11)]
-        left, turn = left[len(ring):], g.rng.random() * math.tau
-        for k, n in enumerate(ring):
-            a = turn + math.tau * k / len(ring)
-            steps.append(g.house(n, (round(math.cos(a) * r * 1.15), round(math.sin(a) * r * .9) + 1)))
+        ring, turn = min(int(math.tau * r / 11), len(notes) - len(spots)), g.rng.random() * math.tau
+        spots += [(round(math.cos(a) * r * 1.15), round(math.sin(a) * r * .9) + 1) for k in range(ring) for a in [turn + math.tau * k / ring]]
+    steps = [g.house(n, at) for n, at in zip(neighbours(notes, spots, g.near), spots)]
     land = max(r, 9) + 8
     g.open |= g.ragged(disc((0, 0), land, .9))
     turn = math.pi / 2
@@ -196,23 +237,32 @@ def maze(g: Ground, notes, size, ways):
     end = order.pop()
     spots = [order.pop(g.rng.randrange(len(order) // 2, len(order))) for _ in range(ways)]
     g.rng.shuffle(order)
-    box = {}
-    for c, n in [(grid[0], None), (end, heart), *zip(spots, [None] * ways), *zip(order, some)]:
+    k, last = seam(grid, link)                     # between two rows, or two columns, there is room left for the gallery
+    box, room_at, more = {}, {}, 4 * bool(g.parts)  # bays need somewhere to go
+    for c, n in [(grid[0], None), (end, heart), *zip(spots, [None] * ways), *zip(order, neighbours(some, order, g.near))]:
         w, h = size(n) if n is not None else (5, 5)
-        x, y = c[0] * 14 + g.rng.randint(-1, 1), c[1] * 11 + g.rng.randint(-1, 1)
+        x, y = c[0] * (14 + more) + g.rng.randint(-1, 1) + STRIP * (not k and c[0] > last), c[1] * (11 + more) + g.rng.randint(-1, 1) + STRIP * (k and c[1] > last)
         room = {(i, j) for i in range(x - w // 2, x - w // 2 + w) for j in range(y - h // 2, y - h // 2 + h)}
-        box[c] = (x, y)
+        box[c], room_at[c] = (x, y), room
         g.open |= room
         if n is not None:
             g.rooms[n] = (room, (x, y))
+    by, doors = {last: [], last + 1: []}, []
+    for c in grid:
+        by.get(c[k], []).append(c)
     for a, b in sorted(link):
         (x0, y0), (x1, y1) = box[a], box[b]
+        if (a[k], b[k]) == (last, last + 1):
+            doors.append((box[a][1 - k] + box[b][1 - k]) // 2)
         if a[1] == b[1]:
             v = (y0 + y1) // 2
             g.open |= {(x, v + k) for x in range(x0, x1 + 1) for k in (0, 1)}
         else:
             v = (x0 + x1) // 2
             g.open |= {(v + k, y) for y in range(y0, y1 + 1) for k in (0, 1)}
+    both = sorted(by[last] + by[last + 1], key=lambda c: (box[c][1 - k], c))
+    mid = (max(t[k] for c in by[last] for t in room_at[c]) + min(t[k] for c in by[last + 1] for t in room_at[c])) // 2
+    g.hall = k, mid, box[both[0]][1 - k], box[both[-1]][1 - k], doors, [(box[c][1 - k], box[c][k]) for c in (both[0], both[-1])]
     for c in (grid[0], *spots):
         g.exits.append(box[c])
 
@@ -262,15 +312,21 @@ def hall(doors: list, rng) -> tuple:
 def lay(world: dict, nodes: dict, seed) -> tuple:
     """(level, rooms, exits): exits[0] is the way home, the rest are for `world["to"]` in order."""
     rng = random.Random(f"{seed}:lay:{world['id']}")
-    g, notes, heart = Ground(rng), [n for n in world["notes"] if n != world["sourceNoteId"]], world["sourceNoteId"]
+    g, notes, heart = Ground(rng), [n for n in world["notes"] if n != world["sourceNoteId"] and n not in world.get("court", ()) and n not in world.get("lone", ())], world["sourceNoteId"]
+    g.near = {n: sorted({*nodes[n].get("neighbors", ())} & {*world["notes"]} - {n}) for n in world["notes"]}
+    for p in all_of():
+        p.asks(g, world, nodes)
     by = sorted(n.get("pagerank", 0) for n in nodes.values())
     rank = lambda n: by.index(nodes[n].get("pagerank", 0)) / len(by)
     size = lambda n: (7 + round(3 * rank(n)) + rng.randint(0, 1), 6 + round(2 * rank(n)))
     dict(road=road, town=town, maze=maze, plain=plain)[world["form"]](g, [*notes, heart], size, len(world["to"]))
     g.insides(size)
-    if g.fronts and len(g.exits) > 1 + (rng.random() < .5):              # one door out is in the back of somebody's house
+    free = [k for k, to in enumerate(world["to"], 1) if all(c["to"] != to for c in world.get("court", {}).values())]
+    if g.fronts and free and len(g.exits) > 1 + (rng.random() < .5):   # one door out is in the back of somebody's house, unless it has a court to stand in
         room, _ = g.apart[rng.randrange(len(g.apart))]
-        g.exits[-1] = min(room, key=lambda c: (c[1], c[0]))
+        g.exits[free[-1]] = min(room, key=lambda c: (c[1], c[0]))
+    for p in all_of():
+        p.lay(g, world, nodes, random.Random(f"{seed}:{p.name}:{world['id']}"))
     x, y = g.exits[0]
     start = min((c for c in g.open - g.wall if c not in g.exits), key=lambda c: (abs(math.dist(c, (x, y)) - 1), -c[1], c))
     return settle(g, start, nodes, g.exits, f"{seed}:{world['id']}")
@@ -285,6 +341,28 @@ def whole(tiles, cells, start):
         for x in range(w):
             if part[y][x] != "#":
                 tiles[y][x] = part[y][x]
+
+
+def past_doors(tiles, start, doors, walls, inside):
+    """Nobody walks across a doorstep: whoever treads on it is indoors. What hangs together only by one gets a way of its own, and not through a wall if that can be."""
+    h, w = len(tiles), len(tiles[0])
+    free = lambda n: 0 <= n[0] < w and 0 <= n[1] < h and n not in doors and n not in inside
+
+    def piece(at):
+        got, q = {at}, [at]
+        for x, y in q:
+            for n in ((x + i, y + j) for i, j in ORTH):
+                if n not in got and free(n) and tiles[n[1]][n[0]] != "#":
+                    got.add(n)
+                    q.append(n)
+        return got
+    far = piece(start)
+    for c in [(x, y) for x in range(w) for y in range(h) if tiles[y][x] != "#" and free((x, y))]:
+        if c not in far:
+            for x, y in route(lambda n: None if not free(n) else 1 if tiles[n[1]][n[0]] != "#" else 40 if n in walls else 3, c, far):
+                if tiles[y][x] == "#":
+                    tiles[y][x] = "."
+            far |= piece(c)
 
 
 def settle(g: Ground, start, nodes, spots, seed="") -> tuple:
@@ -304,7 +382,7 @@ def settle(g: Ground, start, nodes, spots, seed="") -> tuple:
                    role=v.get("role", "cluster"), pos=to(at), footprint={to(c) for c in cells})
         rng, c.motifs = random.Random(f"{seed}:interior:{n}"), []
         for name, words, make in CATALOGUE:
-            if name != "sanctum" and (put := make(c, tiles, w, h, rng)) is not None:    # a fight needs the floor a sanctum walls off
+            if name != "sanctum" and n not in g.courts and (put := make(c, tiles, w, h, rng)) is not None:    # a fight needs the floor a sanctum walls off
                 c.motifs.append((name, words, list(put)))
         rooms.append(c)
     spots = [to(s) for s in spots]
@@ -317,10 +395,13 @@ def settle(g: Ground, start, nodes, spots, seed="") -> tuple:
     whole(tiles, {(x, y) for x in range(w) for y in range(h)}.difference(*(c for c, _ in apart)), to(start))
     for cells, mat in apart:
         whole(tiles, cells, mat)
+    past_doors(tiles, to(start), {to(c) for c in g.fronts.values()}, {to(c) for c in g.wall}, set().union(*(c for c, _ in apart)))
     level = Level(w=w, h=h, tiles=tiles, rooms=[], player_start=to(start), stairs=(0, 0))
     built = {to(c) for c in g.wall}.union(*(c.footprint for c in rooms))
     level.steps, level.fronts, level.below = steps, {n: to(c) for n, c in g.fronts.items()}, h if g.below is None else g.below - y0
     level.loop = g.loop
+    level.courts, level.halves = {n: to(c) for n, c in g.courts.items()}, {to(c): b for c, b in g.halves.items()}
+    level.kept = {k: type(v)(to(c) if isinstance(c[0], int) else [to(t) for t in c] for c in v) for k, v in g.kept.items()}
     level.low = {(x + i, y - j) for x, y in level.fronts.values() for i in range(-2, 3) for j in range(3)}
     level.wild = {(x, y) for y in range(level.below) for x in range(w) if tiles[y][x] == "#" and (x, y) not in built}    # nobody built this: it is where the world stops
     return level, rooms, spots

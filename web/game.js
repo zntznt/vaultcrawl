@@ -4,6 +4,7 @@ const S = window.FIRST.realm, $ = id => document.getElementById(id);
 let st = window.FIRST.state;                      // the last thing the engine said
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+const PAINTLY = TILES[S.regions[S.land].biome]?.painted ? 1 : 0;
 // ================================================================ the map, at twice the game's grain
 // Walls thin to one tile and rooms open up. A game tile (x, y) is drawn around tile (2x, 2y).
 const CW = S.rows[0].length, CH = S.rows.length, M = { W: CW * 2, H: CH * 2 };
@@ -50,6 +51,9 @@ const HERE = S.regions[S.land], INDOORS = S.depths || HERE.form === "maze" || HE
 const landAt = (x, y) => M.land[idx(clamp(tileX(Math.floor(x / T)), 0, M.W - 1), clamp(tileY(Math.floor(y / T)), 0, M.H - 1))];
 M.floors = S.places.map(p => look(p).floor);
 for (const [i, b] of S.wrong) { M.floors[i] = "land"; for (let y = 0; y < M.H; y++) for (let x = 0; x < M.W; x++) if (M.room[idx(x, y)] === i + 1) for (let v = -5; v < 6; v++) for (let u = -5; u < 6; u++) if (inMap(x + u, y + v)) M.land[idx(x + u, y + v)] = b; }    // behind this door it is somewhere else
+// a room that lies in two worlds: its far half is of the other country to the tile, and it is the same from both sides (web/toys_court.js)
+M.half = new Map(); for (const [b, l] of S.halves) for (const c of l) { M.half.set(c, b); }
+for (const [i, x, y] of S.courts) { M.floors[i] = "land"; for (let v = -2; v < 16; v++) for (let u = -2; u < 24; u++) QUARTER[idx(2 * x + u, 2 * y + v)] = 0; }
 
 const props = [], lamps = [], tiles = l => l.map(c => [c % CW * 2, (c / CW | 0) * 2]), stood = tiles(S.clear), chests = tiles(S.chests), taken = (x, y, r, l = stood) => l.some(([a, b]) => Math.hypot(x - a, (y - b + 1) * 1.1) < r);   // furniture the game put down: leave it room
 const freeSpot = (x, y, ok = () => true) => { for (let r = 0; r < 14; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r && inMap(x + i, y + j) && !M.solid[idx(x + i, y + j)] && ok(x + i, y + j)) return [x + i, y + j]; return [x, y]; };
@@ -59,8 +63,10 @@ S.places.forEach((p, i) => {
   for (let y = 1; y < M.H; y += 2) for (let x = 0; x < M.W; x += 2) { if (M.room[idx(x, y)] !== i + 1) continue; let r = 0;
     grow: for (; r < 6; r++) for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) if (!inMap(x + k, y + j) || M.room[idx(x + k, y + j)] !== i + 1) break grow;
     const v = r * 4 - Math.hypot(x - p.at[0] * 2, y - p.at[1] * 2) * .7 - (taken(x, y, 5) ? 30 : 0) - (taken(x, y, 3.4) ? 30 : 0) - (taken(x, y, 2.6, chests) ? 12 : 0) - (M.wall[idx(x, y + 1)] ? 24 : M.wall[idx(x, Math.min(M.H - 1, y + 2))] ? 9 : 0); if (v > bs) { bs = v; best = [x, y]; } }
+  for (const [n, x, y] of S.courts) if (n === i) best = [2 * x + 16, 2 * y + 6];      // in a court it stands in the same place from both sides
+  if (p.stand) best = p.stand.map(v => v * 2);        // the game says where: its power can be lifted from there (web/toys/way_gift.py)
   const [x, y] = p.spot = best || freeSpot(p.at[0] * 2, p.at[1] * 2), k = look(p);
-  if (k.prop && best && !taken(x, y, 2.6)) props.push({ s: k.prop, x: (x + .5) * T, y: (y + 1) * T - 2, light: k.light, words: p.text, say: k.say, name: p.title, note: p.id, gives: p.gives, dim: !S.depths || p.heart });
+  if (k.prop && best && (p.stand || !taken(x, y, 2.6))) props.push({ s: k.prop, x: (x + .5) * T, y: TILES[HERE.biome] ? (y >> 1) * 32 + 24 : (y + 1) * T - 2, light: k.light, words: p.text, say: k.say, name: p.title, note: p.id, gives: p.gives, dim: !S.depths || p.heart });
 });
 
 // ---------------------------------------------------------------- links are roads
@@ -98,38 +104,14 @@ function distance(mask, w, h, unit) { const d = new Float32Array(w * h), a = uni
 const roadAt = (x, y) => M.roadD[clamp(y | 0, 0, PH - 1) * PW + clamp(x | 0, 0, PW - 1)], wallAt = (x, y) => M.wallD[clamp(y | 0, 0, PH - 1) * PW + clamp(x | 0, 0, PW - 1)];
 
 // ---------------------------------------------------------------- what grows here, exactly where the game grew it
-const scenery = [], trunks = [], grow = (s, x, y, sway = 0, mode = 0) => { const g = regrow(s, landAt(x, y), hash(x | 0, y | 0, 9)); if (g) scenery.push({ s: g[0], x, y, mode: g[2] ? 1 : g[0] === s ? mode : 0, sway: g[0].startsWith(s.replace(/\d/, "")) || g[0].startsWith("cypress") || g[0].startsWith("flower") ? sway : 0, c: g[1] || undefined }); };
-const tree = (x, y, s) => { grow("tree" + s, x, y, 2.2, 1); trunks.push([x, y - 3, 6]); };
-for (const k of WILD) { const x = k % CW, y = k / CW | 0; let by = 9; for (let j = -2; j < 3; j++) for (let i = -2; i < 3; i++) if (S.rows[y + j]?.[x + i] && !rock(x + i, y + j)) by = Math.min(by, Math.max(Math.abs(i), Math.abs(j)));
-  if (hash(x, y, 61) < [0, .42, .5][by] || by < 9 && !(x + y * 2 & 3)) tree((2 * x + .5 + hash(x, y, 62) * .9) * T, (2 * y + 1 + hash(x, y, 63) * .8) * T, hash(x, y, 64) * 99 & 3); }
-const lampAt = (x, y, road) => { const X = ((x >> 5) * 2 + 1.5) * T, Y = ((y >> 5) * 2 + 1.9) * T, k = idx(X / T | 0, Y / T | 0); if (!M.solid[k] && !taken(X / T - .5, Y / T - .5, 2.9) && !lamps.some(q => Math.hypot(q.x - X, q.y - Y) < 118)) lamps.push({ x: X, y: Y, r: road }); };   // never on a tile anyone can stand on
-for (const r of roads) for (let s = 70; s < r.len - 50; s += 128) { const [x, y] = along(r, s), [u, v] = along(r, s + 4), l = Math.hypot(u - x, v - y) || 1, side = hash(s, r.len) > .5 ? 1 : -1; lampAt(x - (v - y) / l * 26 * side, y + (u - x) / l * 26 * side, r); }
+const scenery = grown, trunks = [];
+const lampAt = (x, y, road, end) => { const X = ((x >> 5) * 2 + 1.5) * T, Y = ((y >> 5) * 2 + 1.9) * T, k = idx(X / T | 0, Y / T | 0); if (!M.solid[k] && !taken(X / T - .5, Y / T - .5, 2.9) && !lamps.some(q => Math.hypot(q.x - X, q.y - Y) < 118)) lamps.push({ x: X, y: Y, r: road, end }); };   // never on a tile anyone can stand on
+for (const r of roads) for (let s = 70; s < r.len - 50; s += 128) { const [x, y] = along(r, s), [u, v] = along(r, s + 4), l = Math.hypot(u - x, v - y) || 1, side = hash(s, r.len) > .5 ? 1 : -1; lampAt(x - (v - y) / l * 26 * side, y + (u - x) / l * 26 * side, r, s < r.len / 2 ? r.a : r.b); }
 if (S.depths) S.places.forEach(p => lampAt((p.at[0] * 2 + 3) * T, (p.at[1] * 2 - 2) * T));
-for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { if (rock(x, y) || S.loop && (tileX(2 * x) !== 2 * x || tileY(2 * y) !== 2 * y)) continue; const g = S.overlay[y][x] !== " " ? S.overlay[y][x] : S.rows[y][x], h = n => hash(x, y, n), X = (2 * x + .5) * T, Y = (2 * y + .5) * T + 9, v = h(1);
-  const some = (n, s, k, sway) => { for (let i = 0; i < n; i++) { const a = X + (h(i * 3 + 2) - .5) * 34, b = Y + (h(i * 3 + 3) - .6) * 30; if (roadAt(a, b) > 9 && !M.solid[idx(clamp(a / T | 0, 0, M.W - 1), clamp(b / T | 0, 0, M.H - 1))]) grow(s + (h(i * 3 + 4) * k | 0), a, b, sway); } };
-  if (BUILT.has(y * CW + x)) continue; if (g === "]" || g === "(") { if (v > .86 && !INDOORS && !M.room[idx(2 * x, 2 * y)]) tree(X + 4, Y + 4, v * 99 & 3); else grow("bush" + (v * 97 & 3), X + (h(2) - .5) * 12, Y + (h(3) - .3) * 10, 1, 1); }
-  else if (g === "o") { if (!M.room[idx(2 * x, 2 * y)] && ((x + y) & 1) && !INDOORS) tree(X + (h(2) - .5) * 10, Y + 3, v * 99 & 3); else some(1, v > .5 ? "rock" : "fern", 3, 0); }
-  else if (g === "|") { some(2, "reed", 3, 2); some(2, "grass", 6, 1.8); }
-  else if (g === "\"") { some(4, "grass", 6, 1.8); if (v > .7) some(1, "fern", 3, 1); }
-  else if (g === "'" || g === ",") some(2, "grass", 6, 1.8);
-  else if (g === ";") { if (v > .72) some(1, "page", 3, 0); else if (v < .16) some(1, "stack", 4, 0); }
-  else if (g === "`") { if (v > .75) some(1, "rock", 3, 0); else if (v > .55) grow("heap", X, Y); }
-  else if (g === "[") { if (v > .35) grow("scrap" + (v * 97 % 3 | 0), X + (h(2) - .5) * 14, Y + (h(3) - .5) * 12); }
-  else if (g === "I") { if (v > .82) { const a = X + T, b = Y + T; if (!M.solid[idx(a / T | 0, b / T | 0)] && roadAt(a, b) > 12) { grow("pillar" + (v * 97 % 3 | 0), a, b); trunks.push([a, b - 3, 4]); } } }
-  else if (g === "=") some(1, "stack", 4, 0);
-  else if (g === "!") { if (v > .5) grow("crystal", X + 14, Y + 12); }
-  else if (g === ":" || g === "+") grow("pillar2", X + T, Y + 6);
-}
-for (let y = 1; y < M.H - 1; y++) for (let x = 1; x < M.W - 1; x++) if (tileX(x) === x && tileY(y) === y) for (let q = 0; q < 2; q++) {   // and small things in the corners
-  const X = (x + hash(x, y, q * 7 + 1)) * T, Y = (y + hash(x, y, q * 7 + 2)) * T, r = hash(x, y, q * 7 + 3), k = idx(X / T | 0, Y / T | 0); if (M.solid[k]) continue;
-  const w = wallAt(X, Y), sown = r * 7919; if (roadAt(X, Y) < 13 && !S.depths) continue;
-  if (M.room[k] ? w < 13 && r < .10 : w < 20 && r < .18) grow("grass" + (sown % 6 | 0), X, Y, 1.4);
-  else if (!q && w < 26 && r > (S.depths ? .90 : .95)) grow("shroom" + (sown % 3 | 0), X, Y);
-}
-for (let i = scenery.length; i--;) if (taken(scenery[i].x / T - .5, scenery[i].y / T - .5, scenery[i].mode ? 3.6 : 2.6) || scenery[i].mode && stood.some(([a, b]) => { const y = scenery[i].y / T - .5 - b; return Math.abs(scenery[i].x / T - .5 - a) < 2.8 && y > 0 && y < 6; })) scenery.splice(i, 1);   // nothing tall in front of what you came for
-const GLOW = { shroom: [.16, .85, .62], candle: [1, .62, .28], vent: [1, .42, .12], chimney: [1, .45, .14], starpost: [.86, .84, 1], slag: [1, .36, .10], icespike: [.45, .75, 1] }, kindOf = s => s.s.replace(/\d/, "");
-const glows = scenery.filter(s => GLOW[kindOf(s)]).filter((s, i, a) => a.findIndex(o => Math.hypot(o.x - s.x, o.y - s.y) < 70) === i);
-if (trunks.length) { const { x, y } = st.me, X = (2 * x + .5) * T, Y = (2 * y + .5) * T; for (let i = scenery.length; i--;) if (scenery[i].mode && Math.hypot(scenery[i].x - X, scenery[i].y - Y) < 20) scenery.splice(i, 1); }
+TILES[HERE.biome] ? plantTiles() : plant();   // the gardener is at the end of growth.js
+for (const l of [grown, lamps, trunks]) for (let i = l.length; i--;) { const x = cellOf(l[i].x ?? l[i][0]), y = cellOf((l[i].y ?? l[i][1]) - 4); if (S.courts.some(([, a, b]) => x > a - 2 && x < a + 12 && y > b - 2 && y < b + 8)) l.splice(i, 1); }   // a court is bare, or it would not be the same from both sides
+for (const [c, b] of M.half) for (const k of [0, 1, M.W, M.W + 1]) M.land[(c / CW | 0) * 2 * M.W + c % CW * 2 + k] = b;      // after the gardener, who has only packed for this world
+const glows = grown.filter(g => g.t.mark || g.t.light);   // whoever furnishes a room may take scenery out of it, but not these
 
 // ================================================================ who is here
 const TINT = { blade: [1, .55, .28], frost: [.40, .82, 1], arc: [.62, .56, 1], decay: [.66, .92, .36], flame: [1, .46, .16], psychic: [.95, .42, .92], venom: [.46, 1, .48] }, BEAST = { grazer: 1, scavenger: 1, predator: 1 };
@@ -138,14 +120,15 @@ const put = (o, a) => Object.assign(o, a, { x: a.x * 2, y: a.y * 2 });
 function meet(a) { const o = put({ mt: 1, face: 1, flash: 0, lx: 0, ly: 0, lt: 9, step: 0, seed: hash(a.id, 7, 3) }, a), note = S.places.find(p => p.id === a.note); o.fx = o.x; o.fy = o.y;
   o.text = (note?.text || a.name).replace(/\s+/g, ""); o.beast = a.name.toLowerCase().split(" ").find(w => BEAST[w]); o.tint = a.side === "companion" ? [1, .80, .42] : a.side === "wild" ? [.70, .78, .90] : TINT[a.dmg] || [1, .62, .34];
   o.faces = { chorus: 3, choir: 3, scribe: 3 }[a.arch] || 1; o.size = a.boss ? 62 : { golem: 46, construct: 40, warden: 42, beast: 38, chorus: 40, swarm: 24, echo: 28 }[a.arch] || 32; if (a.foe) o.size = a.boss ? 58 + a.danger * 3 : a.small ? 19 : Math.round(o.size * (.82 + .09 * a.danger)); o.motes = { myriad: 46, swarm: 54, chorus: 26, construct: 12, golem: 12 }[a.arch] || 20; if (a.small) o.motes = 5; else if (a.lord) o.motes = o.motes * 1.6 | 0; who.push(o); return o; }
-const at = (o, t) => { const k = o.mt >= 1 ? 1 : 1 - Math.pow(1 - o.mt, 2), l = o.lt < 1 ? Math.sin(o.lt * Math.PI) * 13 : 0; return [(lerp(o.fx, o.x, k) + .5) * T + o.lx * l, (lerp(o.fy, o.y, k) + .5) * T + 5 + o.ly * l, o.mt < 1 ? Math.sin(o.mt * Math.PI) * 3 : 0]; };
+const at = (o, t) => { const r = o.ride && carried(o); if (r) return r; const k = o.mt >= 1 ? 1 : 1 - Math.pow(1 - o.mt, 2), l = o.lt < 1 ? Math.sin(o.lt * Math.PI) * 13 : 0; return [(lerp(o.fx, o.x, k) + .5) * T + o.lx * l, (lerp(o.fy, o.y, k) + .5) * T + 5 + o.ly * l, o.mt < 1 ? Math.sin(o.mt * Math.PI) * 3 : 0]; };
 
 // ---------------------------------------------------------------- sight and memory: the game's, softened at the rim
 const vis = new Float32Array(M.W * M.H), known = new Float32Array(M.W * M.H), seen = new Float32Array(M.W * M.H), fogTex = new Uint8Array(M.W * M.H * 4), cells = new Uint8Array(CW * CH);
 // the outermost tiles show what the far side shows
 const rim = (a, w, h, deep, n = 1) => { if (!S.loop) return; const lx = w - deep * 2, ly = h - deep * 2; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (y >= deep && y < h - deep && x === deep) x = w - deep; const k = (round1(y, deep, ly) * w + round1(x, deep, lx)) * n, o = (y * w + x) * n; for (let i = 0; i < n; i++) a[o + i] = a[k + i]; } };
 const lit = (x, y) => under(x, y).every(([a, b]) => a < CW && b < CH ? cells[b * CW + a] : 1);
-function sight() { cells.fill(0); let R = 2; for (const c of st.vis) { cells[c] = 1; R = Math.max(R, Math.abs(nigh(c % CW - st.me.x, LX / T / 2)), Math.abs(nigh((c / CW | 0) - st.me.y, LY / T / 2))); } R = R * 2 + 1.5; rim(cells, CW, CH, 1);
+function sight() { cells.fill(0); let R = 2; for (const c of st.vis) { cells[c] = 1; R = Math.max(R, Math.abs(nigh(c % CW - st.me.x, LX / T / 2)), Math.abs(nigh((c / CW | 0) - st.me.y, LY / T / 2))); } if (PAINTLY) for (const c of st.vis) for (const o of [-CW - 1, -CW, 1 - CW, -1, 1, CW - 1, CW, CW + 1]) if (!cells[c + o] && rock((c + o) % CW, (c + o) / CW | 0)) cells[c + o] = 1;   // what stops the eye is seen too
+  R = R * 2 + 1.5; rim(cells, CW, CH, 1);
   for (let y = 0; y < M.H; y++) for (let x = 0; x < M.W; x++) seen[idx(x, y)] = lit(x, y) ? clamp((R * 1.12 - Math.hypot(nigh(x - me.x, LX / T), nigh(y - me.y, LY / T))) / 4) : 0;
   for (const a of st.actors) if (a.wind) for (let j = -3; j < 3; j++) for (let i = -2; i < 3; i++) { const x = a.x * 2 + i, y = a.y * 2 + j; if (inMap(x, y) && lit(x, y)) seen[idx(x, y)] = 1; } }   // whoever is about to strike cannot hide in the dark
 const spill = new Float32Array(CW * CH * 4), spillTo = new Float32Array(CW * CH * 4), spillTex = new Uint8Array(CW * CH * 4), SPILL = { acid: 0, wet: 1, ice: 2, charged: 3 }; let fires = [], pyres = [], holy = [], ooze = [];
@@ -162,8 +145,8 @@ function rooted(first) { const now = new Map(), burning = new Set(st.props.filte
 
 // ================================================================ words on the screen
 const logEl = $("log"), placeEl = $("place"), tip = $("tip"); let placeT = 0, room = -1, region = "";
-function say(t, soft) { const p = document.createElement("p"); p.textContent = t; if (soft) p.className = "soft"; logEl.append(p); while (logEl.children.length > 5) logEl.firstChild.remove(); [...logEl.children].forEach((c, i, a) => c.style.opacity = 1 - (a.length - 1 - i) * .17); setTimeout(() => p.style.opacity = 0, 11000); }
-function announce(a, c) { placeEl.innerHTML = ""; const b = document.createElement("b"), i = document.createElement("i"); b.textContent = a; i.textContent = c; placeEl.append(b, i); placeEl.classList.add("on"); clearTimeout(placeT); placeT = setTimeout(() => placeEl.classList.remove("on"), 3400); }
+function say(t, soft) { const p = document.createElement("p"); p.textContent = t; if (soft) p.className = "soft"; logEl.append(p); while (logEl.children.length > 5) logEl.firstChild.remove(); [...logEl.children].forEach((c, i, a) => c.style.opacity = 1 - (a.length - 1 - i) * .17); setTimeout(() => p.classList.add("old"), 6000); setTimeout(() => p.style.opacity = 0, 11000); }
+function announce(a, c) { placeEl.innerHTML = ""; const b = document.createElement("b"), i = document.createElement("i"); b.textContent = a; i.textContent = c.split(/(?<=[a-z]\.) /)[0]; placeEl.append(b, i); placeEl.classList.add("on"); clearTimeout(placeT); placeT = setTimeout(() => placeEl.classList.remove("on"), 3400); }
 // what lies about: a sprite, a name, what to do about it, a light
 const DOORS = { archive: "a book as tall as you, standing open", garden: "an arch cut in a hedge", foundry: "a furnace hatch", marsh: "a boat, stood on its end", catacomb: "the lid of a coffin", observatory: "a door full of stars", spire: "a sheet of ice", wastes: "a tent with nobody in it", hall: "a plain white door" };
 const leads = v => S.regions.find(r => r.id === v[0]), DOORLIGHT = { archive: [1, .74, .40], garden: [1, .66, .74], foundry: [1, .46, .16], marsh: [.62, 1, .52], catacomb: [.72, .56, 1], observatory: [.52, .66, 1], spire: [.72, .94, 1], wastes: [1, .80, .44], hall: [.86, .90, 1] };
@@ -172,7 +155,7 @@ const THING = {
   door: ["", "a door", "walk into it"],
   gate: ["", ["a way down", "the way up"], ["> to go down", "< to climb"]], grave: ["grave", "a grave marker", "G to read it"], item: ["urn", "something someone dropped"], cache: ["chest", "a sealed cache", "", [1, .74, .34]],
   corpse: ["", ""], plant: ["", S.weed ? `a weed called ${S.weed}` : "a weed", "a to harvest"], lore: ["tome", "a page of older history", "", [1, .84, .50]], mark: ["page", "a note in the margin", "", [.9, .82, .6]],
-  locus: ["", "a listening place", "", [.72, .60, 1]], bench: ["", "a fabricator", "stand here with matter to spend, and it forges you a sigil"], terminal: ["terminal", "a terminal", "it speaks to whoever stands on it", [.36, 1, .74]], portal: ["", "a flickering gate", "> to step through", [.70, .46, 1]],
+  locus: ["", "a listening place", "", [.72, .60, 1]], bench: ["", "a workbench", "stand here with matter to spend, and it forges you a sigil. With a crystal in your hands as well, it lines a part of you against what the crystal holds"], terminal: ["terminal", "a terminal", "it speaks to whoever stands on it", [.36, 1, .74]], portal: ["", "a flickering gate", "> to step through", [.70, .46, 1]],
   shrine: ["shrine", "a shrine of renunciation", "a to give something up", [1, .80, .46]], salvage: ["urn", "salvage"], heap: ["heap", "a heap of scrap"], sigil: ["", ""], crystal: ["", "an unstable crystal", "shove it or throw scrap at it"], trap: ["trap", "a trap", "a to disarm it", [1, .36, .18]], scar: ["", ""],
 };
 // the verbs you can carry: a colour, and what each one does
@@ -184,13 +167,14 @@ const WAYS = { lantern: [[1, .74, .34], "Your head is a lamp. You see much furth
 const hueOf = v => RUNE[v]?.[0] || [1, .8, .4], BLOOM = [[1, .74, .34], [1, .46, .62], [.66, .62, 1], [.46, .92, 1], [1, .92, .62]][Math.abs(seedOf(S.weed)) % 5];
 const named = t => { const [k, , , v] = t, q = THING[k][1]; return k === "sigil" ? `${v.name} sigil${v.note ? ` of ${v.note}` : ""}` : k === "door" ? DOORS[leads(v).biome] : k === "gate" ? q[v[0]] + (v[1] ? ` to ${v[1]}` : "") : k === "corpse" ? `what is left of ${v.who || "one of them"}${v.holds ? `, still full of ${v.holds}: shove it or throw scrap at it` : ""}` : k === "trap" ? `a ${v} trap` : q; };
 const beyond = v => v[0] === "hall" ? "the way back to the hall" : v[1] ? `${leads(v).name}${v[2] ? ". Nothing there is dark any more" : ""}` : v[3] ? "it was not here before" : "you have not been through it";
-const sealed = t => t[0] === "gate" && !t[3][0] && st.lamps.find(l => l[0] === t[1] && l[1] === t[2] && l[2] < l[3]), todo = t => sealed(t) ? (l => `sealed. ${l[3] - l[2]} more of its lamps to light${l[5] ? ": one for each warden below" : ", one for each room here"}`)(sealed(t)) : t[0] === "sigil" ? RUNE[t[3].base.toLowerCase()]?.[1] || "" : t[0] === "door" ? beyond(t[3]) : t[0] === "gate" ? THING.gate[2][t[3][0]] : (t[0] === "crystal" ? `${t[3].holds}. When it bursts, ${BURSTS[t[3].holds]}` : THING[t[0]][2]) || "";
+const sealed = t => t[0] === "gate" && !t[3][0] && st.lamps.find(l => l[0] === t[1] && l[1] === t[2] && l[2] < l[3]), todo = t => sealed(t) ? (l => `sealed. ${l[3] - l[2]} more of its lamps to light${l[5] ? ": one for each warden below" : ", one for each room here"}`)(sealed(t)) : t[0] === "cache" && t[3] ? `with a ward of ${t[3][1]} on it: opening it takes ${t[3][0]} life` : t[0] === "sigil" ? RUNE[t[3].base.toLowerCase()]?.[1] || "" : t[0] === "door" ? beyond(t[3]) : t[0] === "gate" ? THING.gate[2][t[3][0]] : (t[0] === "crystal" ? `${t[3].holds}. When it bursts, ${BURSTS[t[3].holds]}` : THING[t[0]][2]) || "";
+Object.assign(THING, MORE.things);
 const NAMED = k => THING[k][1] || k === "sigil" || k === "corpse";
 const menu = $("menu"); let ask = null;
 function panel(m) { ask = m; menu.hidden = !m; menu.className = ""; $("c").classList.toggle("back", !!m); if (!m) return reach(); held.clear(); run = null; menu.innerHTML = ""; const add = (t, c, k) => { const e = document.createElement(t); e.textContent = c; if (k) e.className = k; menu.append(e); return e; };
   menu.setAttribute("aria-label", m.title); add("h2", m.title); m.lines.forEach(l => l && add("p", l, /^> \w/.test(l) ? "mine" : "")); m.options.forEach((o, i) => { const b = add("button", o); b.dataset.n = "123456789"[i] || ""; b.onclick = () => choose(i); });
   if (m.do !== "new") { const b = add("button", m.options.length ? "Leave it" : "Close", "quiet"); b.onclick = () => choose(-1); } menu.scrollTop = m.do === "talk" || m.title === "What has happened" ? 1e6 : 0; menu.querySelector("button").focus({ preventScroll: true }); reach(); }
-function choose(i) { const m = ask; panel(null); if (m.pick) return i >= 0 && m.pick(i); if (i >= 0 || m.do === "talk" || m.do === "act") send(m.do, i); }
+function choose(i) { const m = ask; panel(null); if (m.back) return m.back(); if (m.pick) return i >= 0 && m.pick(i); if (i >= 0 || m.do === "talk" || m.do === "act") send(m.do, i); }
 
 // ================================================================ things in the air
 const bits = []; let shake = 0, stop = 0, hurt = 0, pulse = null; const flashes = [];
@@ -202,8 +186,8 @@ const leaves = Array.from({ length: INDOORS ? 0 : 50 }, (_, i) => ({ s: i * 7.3,
 // ================================================================ acting it out
 let busy = false, soon = [], alarm = false; const later = (t, f) => soon.push([time + t, f]);
 const find = id => id === me.id ? me : who.find(w => w.id === id);
-async function send(verb, arg) { if (busy) return null; busy = true; let r;
-  try { const q = await fetch("/act", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ do: verb, arg, realm: S.id }) }); if (!q.ok) throw 0; r = await q.json(); }
+async function send(verb, arg) { if (busy || looking) return null; busy = true; let r;
+  try { const q = await fetch("/act", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ do: verb, arg, realm: S.id, ...(justFacts && { plain: true }) }) }); if (!q.ok) throw 0; r = await q.json(); }
   catch { held.clear(); run = null; say("The archive does not answer. Reload the page to go on from here."); return null; } finally { busy = false; }
   // ponytail: new ground means a fresh page. The engine remembers everything, so nothing is lost but a blink.
   if (r.realm) { busy = true; setHere("strides", strides); document.body.classList.add("dark"); setTimeout(() => location.reload(), calm ? 0 : 480); return null; }
@@ -214,43 +198,46 @@ const go2 = (o, x, y) => { if (x === o.x && y === o.y) return; Math.max(Math.abs
 // while you only walk, the desk slides away and there is nothing but the place. It comes back when something wakes,
 // when you stop and wonder, or when you reach for it
 let strides = +(getHere("strides") || 0), stirred = 0;
-function quiet() { const q = strides > 3 && !ask && !aim && time - stirred < 9 && !(mouse.on && mouse.y > innerHeight - 130 && time - mouse.at < 3); document.body.classList.toggle("quiet", q); }
+// with nobody up and nothing marked there is no desk and no candle, only the world: they come when they are wanted, or when you reach for them
+function quiet() { const on = document.body.classList, reach = mouse.on && time - mouse.at < 3 && mouse.y > innerHeight - (on.contains("quiet") ? 40 : 130) && !(on.contains("quiet") && document.querySelector("#can:hover")), q = !ask && !aim && !reach && (FINGER ? strides > 3 && time - stirred < 9 : !on.contains("more") && !st.marks.length && !st.actors.some(a => a.foe && !a.asleep)); on.toggle("quiet", q); on.toggle("hurt", st.me.hp < st.me.max); on.toggle("walking", time - stirred < 1.2); }
 function hear(s) { if (!s.fx.some(f => f.t === "door")) return take(s); busy = true; document.body.classList.add("dark");      // through a door: the eye shuts, and opens somewhere else
   setTimeout(() => { busy = false; Object.assign(me, { x: s.me.x * 2, y: s.me.y * 2, fx: s.me.x * 2, fy: s.me.y * 2, mt: 1 }); strides++; stirred = time; if (run?.do === "goto") run = null; take(s); cam.set = 0; document.body.classList.remove("dark"); }, calm ? 0 : 420); }
-function take(s) { st = s; alarm = s.fx.some(f => f.t === "hit" && f.b === me.id);
+function take(s) { if (st.alive && !s.alive) parting(st, s); st = s; alarm = s.fx.some(f => f.t === "hit" && f.b === me.id);
   if (s.me.x * 2 !== me.x || s.me.y * 2 !== me.y) { strides++; stirred = time; } if (s.marks.length || s.me.hp < s.me.max * .6 || s.actors.some(a => a.foe && !a.asleep) || s.fx.some(f => f.t === "hit" || f.t === "relit" || f.t === "open")) strides = 0;
-  me.was = at(me); go2(me, s.me.x * 2, s.me.y * 2); me.hp = s.me.hp; me.max = s.me.max;
+  me.was = at(me); me.ride = null; const ride = !calm && s.fx.find(f => f.t === "ride" && f.me); if (ride) { board(ride); Object.assign(me, { x: s.me.x * 2, y: s.me.y * 2, fx: s.me.x * 2, fy: s.me.y * 2, mt: 1 }); } else go2(me, s.me.x * 2, s.me.y * 2); me.hp = s.me.hp; me.max = s.me.max;
   const here = new Set(s.actors.map(a => a.id)), slain = new Set(s.fx.filter(f => f.t === "die").map(f => f.b));
-  for (const a of s.actors) { const w = find(a.id); if (!w) { meet(a); if (a.foe && !met.has(a.id)) { met.add(a.id); alarm = true; } continue; } const { x, y, ...rest } = a; Object.assign(w, rest); go2(w, x * 2, y * 2); }
+  for (const a of s.actors) { const w = find(a.id); if (!w) { meet(a); if (a.foe && !met.has(a.id)) { met.add(a.id); alarm = true; } continue; } const { x, y, ...rest } = a; Object.assign(w, rest); (s.fx.some(f => f.t === "fly" && f.b === a.id) ? move : go2)(w, x * 2, y * 2); }
   for (let i = who.length; i--;) if (!here.has(who[i].id) && !slain.has(who[i].id)) who.splice(i, 1);
   let t = 0; for (const f of s.fx) { if (f.t === "hit") { later(t, () => strike(f)); t += f.a === me.id ? .10 : .07; } else if (f.t === "die") later(t, () => fall(f)); else if (f.t === "bolt") later(t + Math.random() * .2, () => bolt(f)); else if (ACT[f.t]) { const T0 = t; later(t, () => ACT[f.t](f, T0)); if (f.t === "swing") t += .03; } else later(t, () => mark(f)); }
   for (const [m, tag] of s.log) say(m, tag === "ambient");
   sight(); spillage(); rooted(); footing(); carry(); hud();
-  if (!s.alive || s.won) { const k = "lit:" + S.world, was = +(getKept(k) || 0), n = s.score, room = c => `${c} room${c === 1 ? "" : "s"}`; if (n > was) setKept(k, n);
-    setTimeout(() => panel({ do: "new", title: s.won ? "The archive is lit" : "Your candle goes out", lines: [`You lit ${room(n)}${s.won ? " and the heart of it all" : ""}.`, n > was && was ? `The furthest anyone has come. It was ${was}.` : was > n ? `The furthest anyone has come is ${room(was)}.` : ""], options: ["Begin again"] }), s.won ? 5200 : 1500); } }
+  if ((!s.alive || s.won) && !s.again) { const k = "lit:" + S.world, was = +(getKept(k) || 0), n = s.score, room = c => `${c} room${c === 1 ? "" : "s"}`; if (n > was) setKept(k, n);
+    over = { do: "new", title: s.won ? "The archive is lit" : "Your candle goes out", lines: [`You lit ${room(n)}${s.won ? " and the heart of it all" : ""}.`, n > was && was ? `The furthest anyone has come. It was ${was}.` : was > n ? `The furthest anyone has come is ${room(was)}.` : ""], options: before && !s.won ? ["Begin again", "Look back one turn"] : ["Begin again"], pick: i => i ? lookBack() : send("new") }; setTimeout(() => panel(over), s.won ? 5200 : 1500); } }
 function strike(f) { const a = find(f.a), b = find(f.b), [x, y] = b ? at(b) : [(f.at[0] * 2 + .5) * T, (f.at[1] * 2 + .5) * T]; if (!seen[idx(f.at[0] * 2, f.at[1] * 2)]) return;
   if (a) { const dx = f.at[0] * 2 - a.x, dy = f.at[1] * 2 - a.y; a.lx = Math.sign(dx); a.ly = Math.sign(dy); a.lt = 0; if (dx) a.face = Math.sign(dx); }
-  if (b) b.flash = 1; if (b === me) { hurt = 1; shake = 5; burst(x, y, "", 9, [1, .25, .15]); return number(x, y, f.n, [1, .34, .22]); }
+  if (b) b.flash = 1; if (b === me) { hurt = Math.max(.25, Math.min(1, 4 * f.n / st.me.max)); shake = 2 + 4 * hurt; burst(x, y, "", 9, [1, .25, .15]); return number(x, y, f.n, [1, .34, .22]); }
   const c = b?.tint || [1, .8, .5]; if (a === me) { stop = .05; shake = 4; } burst(x, y, b?.text || "", 14, c); flashes.push({ x, y, c, t: 0 }); number(x, y, f.n, [1, .92, .7]); }
 function fall(f) { const w = find(f.b); if (w === me) { hurt = 1; shake = 12; return burst(...at(me).slice(0, 2), S.world.replace(/\s/g, ""), 120, [1, .3, .2], 1.6); } if (!w) return; const [x, y] = at(w); who.splice(who.indexOf(w), 1); if (!seen[idx(w.x, w.y)]) return;
-  stop = .1; shake = 9; burst(x, y, w.text, w.boss ? 300 : 150, w.tint, 1.7); burst(x, y, "", 40, [1, .9, .6], 2); flashes.push({ x, y, c: [1, .85, .5], t: -.25 }); }
+  stop = .1; shake = 9; burst(x, y, w.text, w.boss ? 300 : 150, w.tint, 1.7); burst(x, y, "", 40, [1, .9, .6], 2); flashes.push({ x, y, c: [1, .85, .5], t: -.25 }); MORE.acts.die?.(f, w, x, y); }
 function mark(f) { const o = find(f.b); if (!o) return; const [x, y] = at(o); if (f.t === "hurt") { if (o === me) { hurt = Math.max(hurt, .45); burst(x, y, "", 5, [.6, 1, .3], .5); } if (seen[idx(o.x, o.y)]) number(x, y, f.n, [.7, 1, .4]); o.flash = .6; }
   else if (f.t === "mend") { if (f.n > 1) for (let i = 0; i < 9; i++) bit({ x: x + (Math.random() - .5) * 20, y, vh: 24, g: 0, life: 1, c: [.5, 1, .7], k: .8 }); }
   else if (f.t === "cast") cast(f.what.toLowerCase(), x, y, f.broke); else if (f.t === "forge") forging(f.what.toLowerCase(), x, y, f.tier);
   else if (f.t === "fray") { const c = hueOf(f.what.toLowerCase()); burst(x, y, "", 12, [.5, .7, 1], .8); if (f.broke) shatter(x, y, c); } }
 // ---- the point of it all: words taken, and words brought home
-const home = new Set(st.lit), heldNow = new Float32Array(M.W * M.H), heldAt = new Float32Array(M.W * M.H), heldTex = new Uint8Array(M.W * M.H); let glance = null, dusky = true;
-for (let k = 0; k < heldNow.length; k++) { const p = S.places[M.room[k] - 1]; heldNow[k] = !p || !p.title || (S.depths && !p.heart) ? .5 : home.has(p.id) ? 1 : 0; heldTex[k] = heldNow[k] * 255; }
+const home = new Set(), heldNow = new Float32Array(M.W * M.H), heldAt = new Float32Array(M.W * M.H), heldTex = new Uint8Array(M.W * M.H); let glance = null, dusky = true;
+function glow(lit) { home.clear(); for (const n of lit) home.add(n); for (let k = 0; k < heldNow.length; k++) { const p = S.places[M.room[k] - 1]; heldNow[k] = !p || !p.title || (S.depths && !p.heart) ? .5 : home.has(p.id) ? 1 : 0; heldTex[k] = heldNow[k] * 255; heldAt[k] = 0; } dusky = true; }
+glow(st.lit);
 function warm(dt) { if (!dusky) return; dusky = false; for (let k = 0; k < heldNow.length; k++) if (heldAt[k]) { dusky = true; if (time < heldAt[k]) continue; heldNow[k] += dt * 1.9; if (heldNow[k] >= 1) { heldNow[k] = 1; heldAt[k] = 0; } heldTex[k] = heldNow[k] * 255; }
   gl.bindTexture(gl.TEXTURE_2D, tx.held); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, M.W, M.H, gl.RED, gl.UNSIGNED_BYTE, heldTex); }
 const cry = (w, x, y, c, h = 34) => [...w].forEach((d, i) => d !== " " && bit({ x: x + (i - (w.length - 1) / 2) * 6, y: y + 3, h, vh: 20, g: 12, life: 1.25, ch: d.charCodeAt(0), c, k: 1.4 }));
+setTimeout(() => Object.assign(ACT, MORE.acts));
 const px2 = ([x, y]) => [(x * 2 + .5) * T, (y * 2 + .5) * T], hueFor = k => KIND[k]?.[1] || [1, .74, .34]; let said = 0;
 const ACT = {
   become(f) { const [x, y] = at(me), c = WAYS[f.what]?.[0] || [1, .42, .36]; stop = .06; for (let i = 0; i < 3; i++) hoop(x, y + 4, 40 - i * 8, 4, .5 + i * .12, c, { n: 50 }); burst(x, y, "", 40, c, .9); flashes.push({ x, y, c, t: -.1 }); if (f.what) say(WAYS[f.what][1]); },
   rig(f) { const [x, y] = px2(f.at), c = RIGHUE[f.what], [i, j] = f.way; stop = .05; shake = 7; hoop(x, y + 4, 4, 58, .5, c, { n: 60, z: 12 }); flashes.push({ x, y, c, t: -.15 }); burst(x, y, "", 26, c, 1.2);
     for (let k = 0; k < 44; k++) { const v = 120 + Math.random() * 190, s = (Math.random() - .5) * 60; bit({ x, y, h: 10 + Math.random() * 12, vx: i * v - j * s, vy: (j * v + i * s) * .9, vh: 10 + Math.random() * 30, g: 60, life: .4 + Math.random() * .5, c, k: 1.4 }); } },
   // something slides, or flies, from one tile to another, trailing what it is made of
-  shove(f) { const [x, y] = px2(f.at), [X, Y] = px2(f.to), n = Math.max(4, Math.hypot(X - x, Y - y) / 5 | 0), z = f.by ? 34 : 5; shake = Math.max(shake, f.what === "wall" || f.what === "pair" ? 8 : 4); if (f.what === "wall" || f.what === "pair") { stop = .06; hoop(x + f.way[0] * 14, y + f.way[1] * 14, 3, 26, .25, [1.1, .95, .7], { n: 34 }); burst(x + f.way[0] * 14, y + f.way[1] * 14, "", 18, [1, .85, .6], 1); return; }
+  shove(f) { const [x, y] = px2(f.at), [X, Y] = px2(f.by ? MORE.into(f.by) : f.to), n = Math.max(4, Math.hypot(X - x, Y - y) / 5 | 0), z = f.by ? 34 : 5; shake = Math.max(shake, f.what === "wall" || f.what === "pair" ? 8 : 4); if (f.what === "wall" || f.what === "pair") { stop = .06; hoop(x + f.way[0] * 14, y + f.way[1] * 14, 3, 26, .25, [1.1, .95, .7], { n: 34 }); burst(x + f.way[0] * 14, y + f.way[1] * 14, "", 18, [1, .85, .6], 1); return; }
     for (let i = 0; i < n; i++) later(i / n * .16, () => bit({ x: lerp(x, X, i / n), y: lerp(y, Y, i / n) + 6, h: 4 + z * Math.sin(i / n * Math.PI), g: 0, life: .35, c: [1, .8, .5], k: 1.6 })); },
   throw(f) { const [x, y] = px2(f.at), [X, Y] = px2(f.to), d = .16; for (let i = 0; i < 4; i++) bit({ x, y, h: 14, vx: (X - x) / d, vy: (Y - y) / d, vh: 12, g: 150, life: d + i * .01, c: [1.1, .9, .6], k: 2 }); later(d, () => { burst(X, Y, "", 10, [1, .85, .6], .8); hoop(X, Y, 2, 16, .2, [1, .85, .6], { n: 18 }); }); },
   burst(f) { const [x, y] = px2(f.at), e = ELEMENTS[f.what], c = EL[e]; stop = .04; shake = Math.max(shake, e === "fire" ? 10 : 6); burst(x, y, "", 34, c, 1.3); flashes.push({ x, y, c, t: -.1 });
@@ -264,7 +251,7 @@ const ACT = {
   wake(f) { const o = find(f.b); if (!o || !seen[idx(o.x, o.y)]) return; const [x, y] = at(o); alarm = true; run = null; shake = Math.max(shake, 3); cry("!", x, y, [1, .42, .22], 44); hoop(x, y, 6, 46, .5, [1, .36, .2], { n: 70 }); burst(x, y, o.text, 26, o.tint, .9); },
   call(f) { const [x, y] = px2(f.at); alarm = true; run = null; shake = Math.max(shake, 4); for (let i = 0; i < 4; i++) later(i * .12, () => hoop(x, y, 8, 90 + i * 34, .7, [1, .4, .85], { n: 110 })); cry(f.what, x, y, [1, .5, .9], 44); },
   answer(f) { const a = find(f.a), b = find(f.b); if (!b) return; const [x, y] = at(b), c = [1, .4, .85]; shake = 8; stop = .06; for (let i = 0; i < 3; i++) hoop(x, y, 60 + i * 24, 6, .4 + i * .1, c, { n: 90 }); burst(x, y, f.what, 40, c, 1.2); flashes.push({ x, y, c, t: -.1 }); if (a) { const [X, Y] = at(a); for (let i = 0; i < 40; i++) bit({ x: lerp(X, x, i / 40), y: lerp(Y, y, i / 40), h: 14, g: 0, life: .5 + i * .01, c, k: 1.6 }); } },
-  snap(f) { const b = find(f.b); if (!b) return; const [x, y] = at(b); stop = .08; shake = 8; cry(TIMES[b.chain] || "snap", x, y, [1, .6, .95], 40); hoop(x, y, 6, 74, .5, [1, .4, .85], { n: 100 }); burst(x, y, b.title || "", 46, [1, .5, .9], 1.4); },
+  snap(f) { const b = find(f.b); if (!b) return; const [x, y] = at(b); stop = .08; shake = 8; cry(b.chain ? plus(b.chain) : "snap", x, y, [1, .6, .95], 40); hoop(x, y, 6, 74, .5, [1, .4, .85], { n: 100 }); burst(x, y, b.title || "", 46, [1, .5, .9], 1.4); },
   lay(f) { const a = find(f.a), c = ELS[f.what]; if (a) { const [tx] = f.tiles[0]; a.face = Math.sign(tx * 2 - a.x) || a.face; a.flash = .6; }
     for (const t of f.tiles) later(t[2] * .06, () => { const [x, y] = px2(t); hoop(x, y, 22, 5, .24, c, { n: f.tiles.length > 40 ? 12 : 24 }); if (a && f.tiles.length < 40) { const [ax, ay] = at(a), d = .22; for (let i = 0; i < 4; i++) bit({ x: ax, y: ay, h: 14, vx: (x - ax) / d, vy: (y - ay) / d, g: 100, vh: 8, life: d, c, k: 1.5 }); } }); },
   // it goes off link by link, so you can watch the chain run
@@ -283,12 +270,13 @@ const ACT = {
     else if (v === "Recall") { const d = f.way || [0, 0]; for (let i = 0; i < 60; i++) bit({ x: x + (Math.random() - .5) * 230, y: y + (Math.random() - .5) * 200, h: 4, g: 0, vx: d[0] * 170, vy: d[1] * 170, life: .3, c, k: 1.4 }); }
     else for (const t of st.marks) { const [X, Y] = px2(t); hoop(X, Y, 28, 3, .4, c, { n: 30 }); } },
   boon(f) { const b = st.boons.find(b => b[0] === f.what), el = document.querySelector(`#boons [data-k="${f.what}"]`); if (el) { el.classList.remove("hit"); void el.offsetWidth; el.classList.add("hit"); } if (!b || time - said < .16) return; said = time; const [x, y] = at(me); cry(b[2], x, y - 2, hueFor(f.what), 46); },
-  relit(f) { const i = S.places.findIndex(p => p.id === f.note), p = S.places[i], [x0, y0] = px2(f.at), c = hueFor(f.what); if (!p) return void home.add(f.note); const mine = []; for (let k = 0; k < heldNow.length; k++) if (M.room[k] === i + 1) mine.push(k);
+  relit(f) { if (f.why) later(1.15, () => say(f.why)); const i = S.places.findIndex(p => p.id === f.note), p = S.places[i], [x0, y0] = px2(f.at), c = hueFor(f.what); if (!p) return void home.add(f.note); const mine = []; for (let k = 0; k < heldNow.length; k++) if (M.room[k] === i + 1) mine.push(k);
     const w = (p.text || p.title).replace(/\s+/g, ""), q = props.find(q => q.note === f.note), [hx, hy] = q ? [q.x, q.y - 8] : px2(p.at), n = f.heart ? 260 : 130;
     for (let j = 0; j < n; j++) { const k = mine[Math.random() * mine.length | 0], tx = (k % M.W + Math.random()) * T, ty = ((k / M.W | 0) + Math.random()) * T, d = .55 + Math.random() * .5; later(.25 + j / n * .55, () => bit({ x: x0, y: y0, h: 14, vx: (tx - x0) / d, vy: (ty - y0) / d, vh: 60 * d - 14 / d, g: 120, life: d, ch: w.charCodeAt(j % w.length), c: [1, .84, .5], k: 1.7 })); }
     later(1.15, () => { home.add(f.note); dusky = true; for (const k of mine) heldAt[k] = time + Math.hypot((k % M.W + .5) * T - hx, ((k / M.W | 0) + .5) * T - hy) / 210 + .001; shake = f.heart ? 14 : 7; stop = .06; for (let r = 0; r < 3; r++) hoop(hx, hy, 6, 70 + r * 46, .7 + r * .22, r ? [1, .76, .36] : c, { n: 110 }); burst(hx, hy, "", 70, c, 1.5); burst(hx, hy, w, 40, [1, .8, .4], 1.2); for (let r = 0; r < 4; r++) flashes.push({ x: hx, y: hy, c: [1, .82, .5], t: -r * .55 }); pulse = { x: hx, y: hy, t: 0 };
-      announce(p.title, `${f.name}${f.chain ? `, ${TIMES[f.chain]}` : ""}: ${f.line}`); carry(f.got); });
+      announce(p.title, !f.name ? f.line : `${f.name}${f.n > 1 ? `, ${f.n > 3 ? "four times" : TIMES[f.n - 1]}` : ""}: ${f.line}`); carry(f.got); });
     const door = st.lamps.find(l => l[6].includes(f.note)); if (door && !S.depths) later(1.9, () => { const [dx, dy] = px2(door), l = Math.hypot(dx - hx, dy - hy) || 1; for (let j = 0; j < 26; j++) later(j * .02, () => bit({ x: hx, y: hy, h: 26, vx: (dx - hx) / l * 300, vy: (dy - hy) / l * 300, vh: 6, g: 4, life: Math.min(1.6, l / 300), c: [1, .74, .3], k: 2 })); }); },
+  took(f) { const [x, y] = px2(f.at); for (let r = 0; r < 2; r++) hoop(x, y - 6, 6, 40 + r * 30, .5 + r * .2, hueFor(f.what), { n: 70 }); later(.25, () => { announce(f.name, f.line); carry(f.got); }); },
   open(f) { const [x, y] = px2(f.at), key = f.at.join(); shut.add(key); later(3.7, () => shut.delete(key)); later(2.9, () => { if (!st.actors.some(a => a.foe && !a.asleep)) { glance = { x, y, at: time, end: time + 3.4 }; for (let j = -11; j < 12; j++) for (let i = -13; i < 14; i++) { const X = f.at[0] * 2 + i, Y = f.at[1] * 2 + j; if (inMap(X, Y)) seen[idx(X, Y)] = Math.max(seen[idx(X, Y)], clamp((12 - Math.hypot(i, j)) / 4)); } } }); later(3.7, () => { shake = 12; for (let r = 0; r < 60; r++) bit({ x: x + (Math.random() - .5) * 50, y: y + (Math.random() - .5) * 30, h: 4, vx: (Math.random() - .5) * 120, vy: (Math.random() - .5) * 70, vh: 60 + Math.random() * 110, life: .8 + Math.random() * .7, c: [.62, .62, .68], k: 1 }); for (let r = 0; r < 4; r++) hoop(x, y, 8, 60 + r * 40, .8 + r * .2, [1, .74, .34], { n: 110 }); burst(x, y, "", 90, [1, .7, .3], 1.8); for (let r = 0; r < 5; r++) flashes.push({ x, y, c: [1, .78, .44], t: -r * .5 }); beams.push({ x, y, t: 0 }); announce(f.last ? "The last door opens" : "A way down opens", f.name || ""); }); },
   sealed(f) { const [x, y] = px2(f.at); shake = 4; hoop(x, y, 40, 26, .5, [.5, .6, .9], { n: 80 }); $("hint").textContent = "sealed: its lamps are not all lit"; },
 };
@@ -296,10 +284,10 @@ const SHAPED = { jab: "jab", snare: "all the ground near you", vice: "in a band 
 // marked ground. What you see is `forecast` from marks.py: the number is what it will do, the dots are how many turns
 const EL = { fire: [1.15, .36, .10], water: [.20, .62, 1.2], charge: [1.1, 1.0, .30], ice: [.66, 1.0, 1.15], acid: [.52, 1.15, .16], light: [1.2, .50, 1.05] }, ELS = Object.values(EL), mixOf = m => { const c = ELS.filter((_, i) => m >> i & 1); return c.length ? c : [[.8, .82, .86]]; };
 function threats(light) { const here = st.me.x + "," + st.me.y; let lit1 = 0; const step1 = Math.max(1, Math.ceil(st.marks.length / 9));
-  (peek || st.marks).forEach(([x, y, turns, n, mask, link, steam], k) => { const [X, Y] = px2([x, y]), c = mixOf(mask), near = turns === 1, dusk = [1.15, .85, .5, .36, .27][Math.min(turns, 5) - 1], beat = near ? .85 + (calm ? 0 : .4 * Math.sin(time * 11 - link * .9)) : (.62 + (calm ? 0 : .1 * Math.sin(time * 4 - turns))) / Math.sqrt(turns), under = x + "," + y === here && near && n;
+  (peek || st.marks).forEach(([x, y, turns, n, mask, link, steam], k) => { const [X, Y] = px2([x, y]), c = mixOf(mask), near = turns === 1, dusk = [1.15, .85, .5, .36, .27][Math.min(turns, 5) - 1], beat = near ? .85 + (calm ? 0 : .4 * Math.sin(time * 11 - link * .9)) : (.62 + (calm ? 0 : .1 * Math.sin(time * 4 - turns))) / Math.sqrt(turns), own = x + "," + y === here, under = own && near && n, tiny = own && st.worn === "small";      // small, you are no taller than the number: it goes to your feet, and the sign over your hat
     for (let q = 0; q < 4; q++) { const e = c[(q + (calm ? 0 : time * (near ? 5 : 1.4) | 0)) % c.length]; spr("threat" + q, X + (q & 1 ? 8 : -8), Y + (q > 1 ? 16 : 0), { m: 5, c: e.map(v => v * dusk), k: beat * (steam && !n ? .5 : 1) }); }
-    if (n && turns < 3) { const d = String(n); [...d].forEach((v, i) => spr("n" + v, X + (i - (d.length - 1) / 2) * 11, Y + 33, { m: 6, z: under ? 9 + (calm ? 0 : 3 * Math.abs(Math.sin(time * 9))) : 26, c: near ? [1.3, 1.24, 1.1] : [.66, .64, .62], k: near ? 1.3 : .7 })); }
-    if (n) { const es = ELEMENTS.filter((_, i) => mask >> i & 1), gap = Math.min(9, 24 / (es.length - 1 || 1)); es.forEach((e, i) => spr("sign" + e, X + (i - (es.length - 1) / 2) * gap, Y + 34, { m: 6, z: under ? 33 : 19, c: near ? [1.3, 1.24, 1.1] : [.8, .78, .74], k: near ? 1.2 : .7 })); }
+    if (n && turns < 3) { const d = String(n); [...d].forEach((v, i) => spr("n" + v, X + (i - (d.length - 1) / 2) * 11, Y + 33, { m: 6, z: under ? 9 + (calm ? 0 : 3 * Math.abs(Math.sin(time * 9))) : tiny ? 9 : 26, c: near ? [1.3, 1.24, 1.1] : [.66, .64, .62], k: near ? 1.3 : .7 })); }
+    if (n) { const es = ELEMENTS.filter((_, i) => mask >> i & 1), gap = Math.min(9, 24 / (es.length - 1 || 1)); es.forEach((e, i) => spr("sign" + e, X + (i - (es.length - 1) / 2) * gap, Y + 34, { m: 6, z: tiny ? 52 : under ? 33 : 19, c: near ? [1.3, 1.24, 1.1] : [.8, .78, .74], k: near ? 1.2 : .7 })); }
     if (!near) if (turns > 2) [...String(turns)].forEach((d, i, a) => glyph(d.charCodeAt(0), X + (i - (a.length - 1) / 2) * 6, Y + 34, { m: 6, z: 36, c: mixOf(mask)[0].map(v => v * (.5 + 1.2 / turns)), k: .9 })); else for (let i = 0; i < turns; i++) spr({ w: 5, h: 5 }, X + (i - (turns - 1) / 2) * 8, Y + 37, { m: 3, z: 46, c: [1.2, 1.1, .8], k: 1.8 });
     if (n && !calm) for (let i = 0; i < Math.min(5, c.length + 1); i++) { const u = (time * (near ? 1.7 : .6) + hash(i, x, y)) % 1; spr({ w: 2, h: 3 }, X + (hash(i, x, 2) - .5) * 26, Y + (hash(i, y, 3) - .5) * 22 + 4, { m: 3, z: 26 * u, c: c[i % c.length], k: (1 - u) * (near ? 1.5 : .7) }); }
     if (near && k % step1 === 0 && lit1++ < 9) light(X, Y, 12, 84, c[k % c.length], .5 * beat); });
@@ -310,7 +298,7 @@ function threats(light) { const here = st.me.x + "," + st.me.y; let lit1 = 0; co
 function stars() { const o = st.boons.find(b => b[0] === "orrery"); if (o && st.alive && !st.marks.length) { const [x, y] = at(me); for (let i = 0; i < Math.min(3, o[1]); i++) for (let k = 0; k < 7; k++) { const a = time * 2.6 + i * 2.094 - k * .13; spr({ w: 5 - k * .6, h: 5 - k * .6 }, x + Math.cos(a) * 25, y + Math.sin(a) * 16, { m: 3, z: 13, c: [.62, .60, 1], k: 1.5 - k * .2 }); } } }
 // what you have been given, kept in the corner as the things themselves
 function icon(name) { const s = atlas.S[name] || atlas.S[name + "0"], c = document.createElement("canvas"); c.width = s.w; c.height = s.h; const im = new ImageData(s.w, s.h); for (let y = 0; y < s.h; y++) im.data.set(atlas.A.subarray(((s.v + y) * ATLAS + s.u) * 4, ((s.v + y) * ATLAS + s.u + s.w) * 4), y * s.w * 4); c.getContext("2d").putImageData(im, 0, 0); return c; }
-function carry(fresh) { const box = $("boons"), have = new Map([...box.children].map(e => [e.dataset.k, e])); for (const [k, n, name, line] of st.boons) { let e = have.get(k); if (!e) { if (!fresh && box.dataset.on && st.fx.some(f => f.t === "relit" && f.got === k)) continue; e = document.createElement("div"); e.dataset.k = k; e.append(twice(icon(k)), document.createElement("b")); box.append(e); } e.dataset.name = name; e.dataset.tip = line; e.lastChild.textContent = k === "rack" ? st.spare : n > 1 ? n : ""; if (k === fresh) { e.classList.remove("got"); void e.offsetWidth; e.classList.add("got"); } } box.dataset.on = 1; }
+function carry(fresh) { const box = $("boons"), have = new Map([...box.children].map(e => [e.dataset.k, e])); for (const [k, n, name, line] of st.boons) { let e = have.get(k); if (!e) { if (!fresh && box.dataset.on && st.fx.some(f => (f.t === "relit" || f.t === "took") && f.got === k)) continue; e = document.createElement("div"); e.dataset.k = k; e.append(twice(icon(k)), document.createElement("b")); box.append(e); } e.dataset.name = name; e.dataset.tip = line; e.lastChild.textContent = k === "rack" ? st.spare : n > 1 ? n : ""; if (k === fresh) { e.classList.remove("got"); void e.offsetWidth; e.classList.add("got"); } } box.dataset.on = 1; }
 // ---- the verbs, acted out
 const rings = [], ghosts = [], stamps = [], bolts = [];
 const hoop = (x, y, r0, r1, life, c, o = {}) => rings.push({ x, y, r0, r1, life, c, t: 0, n: 60, z: 2, ...o }), stamp = (v, x, y, c, life = 1.2) => stamps.push({ v, x, y, c, t: 0, life }), ghost = (x, y, c, life, o = {}) => ghosts.push({ x, y, c, life, t: 0, face: me.face, vx: 0, ...o });
@@ -328,7 +316,7 @@ function forging(v, x, y, tier = 0) { const c = hueOf(v), M3 = [[1, .8, .4], [.7
   for (let i = 0; i < 60; i++) { const a = Math.random() * 6.28, r = 40 + Math.random() * 40; later(Math.random() * .3, () => bit({ x: x + Math.cos(a) * r, y: fy + Math.sin(a) * r * .7, h: 1, vx: -Math.cos(a) * r * 2.4, vy: -Math.sin(a) * r * 1.7, vh: 42, g: 0, life: .42, c: M3[i % 3], k: 1.3 })); }
   [.5, .78, 1.06].forEach((t, i) => later(t, () => { stop = .03; shake = 5 + i * 2; flashes.push({ x, y: fy, c: [1, .62, .22], t: -.05 }); hoop(x, fy, 2, 22 + i * 10, .28, [1, .7, .3], { n: 44, z: 14 }); for (let k = 0; k < 26 + i * 10; k++) { const a = Math.random() * 6.28, s = 30 + Math.random() * 110; bit({ x, y: fy, h: 15, vx: Math.cos(a) * s, vy: Math.sin(a) * s * .5, vh: 30 + Math.random() * 110, g: 240, life: .4 + Math.random() * .6, c: [1, .72, .28], k: 1.6 }); } }));
   later(1.3, () => { stamp(v, x, fy, c, 2); hoop(x, fy, 4, 50 + tier * 12, .6, c, { n: 80, z: 14 }); burst(x, fy, "", 24 + tier * 16, c, 1); flashes.push({ x, y: fy, c, t: -.5 }); }); }
-const number = (x, y, n, c) => { if (n) [...String(n)].forEach((d, i) => bit({ x: x + (i - (String(n).length - 1) / 2) * 6, y: y + 2, h: 30, vh: 34, g: 34, life: .95, ch: d.charCodeAt(0), c, k: 1.5 })); };
+const number = (x, y, n, c) => { if (n) [...String(n)].forEach((d, i) => bit({ x: x + (i - (String(n).length - 1) / 2) * 6, y: y + 2, h: 30, vh: 34, g: 34, life: .95, ch: d.charCodeAt(0), c, k: 1.5, over: 1 })); };
 const ring = () => { const [x, y] = at(me); pulse = { x, y, t: 0 }; };
 const met = new Set();
 // what you are standing on, and where you are
@@ -342,7 +330,7 @@ function read() { ring(); const [x, y] = at(me), p = S.places[room]; burst(x, y,
 const ORDER = ["Phase", "Rally", "Ward", "Recall", "Echo"], AIMED = { Phase: 1, Recall: 1 };
 const DIR = { h: [-1, 0], j: [0, 1], k: [0, -1], l: [1, 0], y: [-1, -1], u: [1, -1], b: [-1, 1], n: [1, 1] }, toDir = (x, y) => Object.keys(DIR).find(k => DIR[k][0] === x && DIR[k][1] === y);
 const KEYS = { ...DIR, ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], Home: [-1, -1], PageUp: [1, -1], End: [-1, 1], PageDown: [1, 1] };
-const VERB = { ".": "wait", ">": "down", "<": "up", i: "inspect", t: "talk", e: "effect", c: "cast", f: "forge", B: "breakdown", w: "craft", s: "deploy", R: "recover", d: "shield", a: "act", m: "log", Q: "quests", C: "companions", D: "discoveries", G: "grave" };
+const VERB = { ".": "wait", ">": "down", "<": "up", i: "inspect", t: "talk", e: "effect", c: "cast", f: "forge", B: "breakdown", w: "craft", d: "shield", a: "act", m: "log", Q: "quests", C: "companions", D: "discoveries", G: "grave" };
 const held = new Set(); let run = null, wait = 0, aim = null, far = false; const mouse = { x: -1, y: -1, on: 0 };
 addEventListener("keydown", e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key;
   if (ask) { if (k === "Escape") choose(-1); else if (+k >= 1 && +k <= ask.options.length) choose(k - 1); else if (k === "ArrowDown" || k === "ArrowUp") { const b = [...menu.querySelectorAll("button")]; if (b.length < 2) menu.scrollTop += k === "ArrowDown" ? 66 : -66; else b[(b.indexOf(document.activeElement) + (k === "ArrowDown" ? 1 : b.length - 1)) % b.length].focus(); } else return; return e.preventDefault(); }
@@ -352,8 +340,8 @@ addEventListener("keydown", e => { if (e.metaKey || e.ctrlKey || e.altKey) retur
   if (e.repeat) return; if (aiming) unaim(); const was = run; run = null;
   if (k === " ") { e.preventDefault(); send("wait"); } else if (k === "x") read(); else if (k === "o") run = was?.do === "explore" ? null : { do: "explore" }; else if (k === "Z") run = was?.do === "dream" ? null : { do: "dream" };
   else if (+k >= 1 && +k <= 5) use(ORDER[k - 1]);
-  else if (k === "p" || k === "P" || k === "z" || k === "r") HANDS.find(h => h.key === k.toUpperCase()).go(); else if (k === "g" && offered("goto")) send("goto", offered("goto")[2]); else if (k === "g") point("Travel which way?", d => run = { do: "move", arg: d });
-  else if (k === "V" || k === "v" || k === "Tab") { e.preventDefault(); far = !far; cam.set = 0; } else if (k === "?") help(); else if (VERB[k]) send(VERB[k]); });
+  else if (k === "P" || HANDS.some(h => h.key.toLowerCase() === k)) HANDS.find(h => h.key === k.toUpperCase()).go(); else if (k === "g" && offered("grave")) send("grave"); else if (k === "g" && offered("goto")) run = was?.do === "goto" ? null : { do: "goto", arg: offered("goto")[2] }; else if (k === "g") point("Travel which way?", d => run = { do: "move", arg: d });
+  else if (k === "V" || k === "v" || k === "Tab") { e.preventDefault(); far = !far; cam.set = 0; } else if (k === "?") help(); else if (k === "e" && st.can.some(c => c[0] === "e")) which(); else if (VERB[k]) send(VERB[k]); });
 addEventListener("keyup", e => held.delete(e.key)); addEventListener("blur", () => held.clear());
 addEventListener("pointermove", e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = 1; mouse.at = time; });
 $("c").addEventListener("pointerdown", e => { mouse.x = e.clientX; mouse.y = e.clientY; if (ask) return; if (aim) { const [X, Y] = toWorld(), [x, y] = image(...at(me)), o = Math.round(Math.atan2(Y - y, X - x) / Math.PI * 4); return aim(toDir(...[[-1, 0], [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]][o + 4])); } const [X, Y] = toWorld(), g = cellAt(X, Y);
@@ -375,14 +363,14 @@ function program(v, f) { const p = gl.createProgram(); for (const [t, s] of [[gl
 const texture = (w, h, data, i = gl.RGBA8, f = gl.RGBA, t = gl.UNSIGNED_BYTE, flt = gl.NEAREST) => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, i, w, h, 0, f, t, data); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, flt); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); return x; };
 const P = { world: program(GLSL.quad, GLSL.world), sprite: program(GLSL.spriteV, GLSL.spriteF), light: program(GLSL.quad, GLSL.light), blur: program(GLSL.quad, GLSL.blur), final: program(GLSL.quad, GLSL.final) };
 
-const floorL = new Layer(PW, PH + PAD); paintGround(floorL, M);
+const TILED = TILES[HERE.biome], floorL = new Layer(PW, PH + PAD); TILED ? layTiles(floorL) : paintGround(floorL, M); MORE.ground.forEach(f => f(floorL, 0));
 { // the one cut: a brass line through Stoicism, one side lit, one side not
   const i = S.places.findIndex(p => p.id === "stoicism"); if (i >= 0) { const X = (S.places[i].spot[0] + .5) * T | 0;
     for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) if (M.room[idx(x >> 4, y >> 4)] === i + 1) { const k = ((y + PAD) * PW + x) * 4, q = x > X ? .42 : 1.45; if (Math.abs(x - X) < 2) { floorL.put(x, y + PAD, PAL.brass[4]); floorL.glow(x, y + PAD, [255, 190, 80], .55); } else for (let c = 0; c < 3; c++) floorL.a[k + c] = Math.min(255, floorL.a[k + c] * q); } } }
-writeFloor(floorL, M, S); const wallL = floorL.copy(); paintWalls(wallL, M);
+TILED ? writeTiles(floorL) : writeFloor(floorL, M, S); const wallL = floorL.copy(); TILED ? layWalls(wallL) : paintWalls(wallL, M); MORE.ground.forEach(f => f(wallL, 1));
 const tx = {}; for (const [n, l] of [["w", wallL], ["f", floorL]]) for (const k of "ane") tx[n + k] = texture(PW, PH + PAD, l[k]);
-const atlas = buildAtlas(BLOOM.map(v => v * 255)); tx.sA = texture(ATLAS, ATLAS, atlas.A); tx.sE = texture(ATLAS, ATLAS, atlas.E);
-{ const w = PW / 2, h = PH / 2, m = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[y * w + x] = M.wall[idx(x >> 3, y >> 3)];
+const atlas = buildAtlas(BLOOM.map(v => v * 255)); tx.sA = texture(ATLAS, ROWS, atlas.A); tx.sE = texture(ATLAS, ROWS, atlas.E);
+{ const w = PW / 2, h = PH / 2, m = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[y * w + x] = TILED ? isWall((x + 4) >> 4, (y + 4) >> 4) : M.wall[idx(x >> 3, y >> 3)];
   for (const [a, b, r] of [...trunks, ...lamps.map(l => [l.x, l.y - 2, 2])]) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const X = round1((a + i) >> 1, T, LX / 2), Y = round1((b + j) >> 1, T, LY / 2); if (i * i + j * j <= r * r && X >= 0 && Y >= 0 && X < w && Y < h) m[Y * w + X] = 1; }
   let round = null; if (LX) { const e = 64, W = w + 2 * e, H = h + 2 * e, big = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) big[y * W + x] = m[round1(y - e, T, LY / 2) * w + round1(x - e, T, LX / 2)]; const d = distance(big, W, H, 2); round = new Float32Array(w * h); for (let y = 0; y < h; y++) round.set(d.subarray((y + e) * W + e, (y + e) * W + e + w), y * w); }
   tx.sdf = texture(w, h, Uint8Array.from(round || distance(m, w, h, 2), v => Math.min(255, v * 2)), gl.R8, gl.RED, gl.UNSIGNED_BYTE, gl.LINEAR); }
@@ -395,13 +383,13 @@ gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, buf.byteLen
 
 let RW, RH, px, G = {};
 const target = (...t) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); t.forEach((x, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, x, 0)); gl.drawBuffers(t.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); return f; };
-function size() { const dpr = devicePixelRatio || 1, w = Math.max(320, innerWidth * dpr | 0), h = Math.max(240, innerHeight * dpr | 0); const z = far ? Math.max(1, Math.min(w / PW, h / (PH + PAD)) | 0) : Math.max(1, Math.round(h / 312)); if (cv.width === w && cv.height === h && z === px && G.g) return; cv.width = w; cv.height = h; px = z; RW = Math.ceil(w / px) + 2; RH = Math.ceil(h / px) + 2;
+function size() { const dpr = devicePixelRatio || 1, w = Math.max(320, innerWidth * dpr | 0), h = Math.max(240, innerHeight * dpr | 0); const z = far ? Math.max(1, Math.min(w / PW, h / (PH + PAD)) | 0) : Math.max(1, Math.round(h / (PAINTLY ? 400 : 312))); if (cv.width === w && cv.height === h && z === px && G.g) return; cv.width = w; cv.height = h; px = z; RW = Math.ceil(w / px) + 2; RH = Math.ceil(h / px) + 2;
   for (const k in G) k === k.toUpperCase() || k.startsWith("t") ? gl.deleteTexture(G[k]) : k === "z" ? gl.deleteRenderbuffer(G[k]) : gl.deleteFramebuffer(G[k]);
   const I = hdr ? gl.RGBA16F : gl.RGBA8, Y = hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, t = (a, b) => texture(a, b, null, I, gl.RGBA, Y, gl.LINEAR), w2 = RW >> 1, h2 = RH >> 1, w4 = RW >> 2, h4 = RH >> 2;
   G = { A: texture(RW, RH, null), N: texture(RW, RH, null), E: texture(RW, RH, null), tl: t(RW, RH), t1: t(w2, h2), t2: t(w2, h2), t3: t(w4, h4), t4: t(w4, h4) };
   G.g = target(G.A, G.N, G.E); G.z = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, G.z); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, RW, RH); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, G.z);
   G.l = target(G.tl); G.b1 = target(G.t1); G.b2 = target(G.t2); G.b3 = target(G.t3); G.b4 = target(G.t4); }
-const cam = { x: 0, y: 0, set: 0 }; let camI = [0, 0], camF = [0, 0], ni = 0;
+const cam = { x: 0, y: 0, set: 0 }; let camI = [0, 0], camF = [0, 0], ni = 0, inview = [];
 // while the whole map is on show there is one of everything; otherwise, the repeat of it nearest the middle of the screen
 const image = (x, y) => far ? [x, y] : [camI[0] + RW / 2 + nigh(x - camI[0] - RW / 2, LX), camI[1] - PAD + RH / 2 + nigh(y - camI[1] + PAD - RH / 2, LY)];
 const cellAt = (X, Y) => [[X, LX, CW], [Y, LY, CH]].map(([v, l, n]) => clamp(round1(Math.round((v / T - .5) / 2), 1, l / T / 2), 0, n - 1));
@@ -409,8 +397,9 @@ const toWorld = () => { const d = devicePixelRatio || 1; return [mouse.x * d / p
 function spr(s, x, y, o = {}) { const a = typeof s === "string" ? atlas.S[s] : s, w = o.w || a.w, h = o.h || a.h, z = o.z || 0; if (!LX || far) return sprite(a, w, h, x, y, o);
   for (let Y = round1(y, camI[1] - PAD - 4 + z, LY); Y + PAD - h - z <= camI[1] + RH; Y += LY) for (let X = round1(x, camI[0] - w, LX); X - w <= camI[0] + RW; X += LX) sprite(a, w, h, X, Y, o); }
 function sprite(a, w, h, x, y, o) { if (ni >= MAXI || x + w < camI[0] || x - w > camI[0] + RW || y + PAD - (o.z || 0) < camI[1] - 4 || y + PAD - h - (o.z || 0) > camI[1] + RH) return;
-  const c = o.c || [1, 1, 1], i = ni++ * 16; buf[i] = x; buf[i + 1] = y + PAD; buf[i + 2] = o.z || 0; buf[i + 3] = o.m || 0; buf[i + 4] = w; buf[i + 5] = h; buf[i + 6] = a.u || 0; buf[i + 7] = a.v || 0; buf[i + 8] = c[0]; buf[i + 9] = c[1]; buf[i + 10] = c[2]; buf[i + 11] = o.k ?? 1; buf[i + 12] = o.sway || 0; buf[i + 13] = o.seed || 0; buf[i + 14] = o.flash || 0; buf[i + 15] = o.flip || 1; }
-const glyph = (code, x, y, o) => spr("ch" + (code > 32 && code - 32 < FONT.length ? code - 32 : 10), x, y, o);
+  let c = o.c || [1, 1, 1]; const i = ni++ * 16; if (PAINTLY && !(o.m > 1 && o.m !== 5 && o.m !== 9)) c = c[0] + c[1] + c[2] < 1.5 ? c.map(v => v * .3 + .74) : c.map(v => Math.min(1.06, v * 1.14));   // paint has no black in it, not even where nobody has lit a lamp
+  if (o.m === 9) inview.push(i); buf[i] = x; buf[i + 1] = y + PAD; buf[i + 2] = o.z || 0; buf[i + 3] = o.m || 0; buf[i + 4] = w; buf[i + 5] = h; buf[i + 6] = a.u || 0; buf[i + 7] = a.v || 0; buf[i + 8] = c[0]; buf[i + 9] = c[1]; buf[i + 10] = c[2]; buf[i + 11] = o.k ?? 1; buf[i + 12] = o.sway || 0; buf[i + 13] = o.seed || 0; buf[i + 14] = o.flash || 0; buf[i + 15] = o.flip || 1; }
+const glyph = (code, x, y, o) => { code = bareOf(code); spr("ch" + (code > 32 && code - 32 < FONT.length ? code - 32 : 10), x, y, o); };
 const bind = (pr, m) => { gl.useProgram(pr.p); Object.entries(m).forEach(([n, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(pr.u[n], i); }); };
 
 let last = 0, time = 0;
@@ -433,21 +422,20 @@ function step(dt) { quiet();
 }
 function draw(dt) {
   const [ux, uy, mb] = at(me), [mx, my] = image(ux, uy), W = LX && !far ? [2 * T, 2 * T, LX, LY] : [0, 0, 0, 0]; const [wx0, wy0] = toWorld(), lean = mouse.on && !far ? .1 : 0, pin = (v, room, size) => W[2] ? v : size < room ? (size - room) / 2 : clamp(v, 0, size - room);
-  if (glance && (time > glance.end || held.size || run)) { glance = null; sight(); } const eye = glance && time > glance.at ? glance : null, [gx, gy] = eye ? image(eye.x, eye.y) : [0, 0], ex = eye ? gx : mx + clamp((wx0 - mx) * lean, -40, 40), ey = eye ? gy : my + clamp((wy0 - my) * lean, -30, 30);
+  if (glance && (time > glance.end || held.size || run)) { glance = null; sight(); } const eye = glance && time > glance.at ? glance : null, [gx, gy] = eye ? image(eye.x, eye.y) : [0, 0], ex = eye ? gx : mx + clamp((wx0 - mx) * lean, -40, 40) - (looking ? 16 : 0), ey = eye ? gy : my + clamp((wy0 - my) * lean, -30, 30);
   const cx = pin(ex - RW / 2, RW, PW), cy = pin(ey + PAD - 14 - RH / 2, RH, PH + PAD);
   const k = cam.set ? 1 - Math.exp(-dt * (eye ? 3.2 : 5)) : 1; cam.set = 1; cam.x += (cx - cam.x) * k; cam.y += (cy - cam.y) * k;
   const sh = calm ? 0 : shake, X = cam.x + Math.sin(time * 71) * sh * .5, Y = cam.y + Math.cos(time * 83) * sh * .5; camI = [Math.floor(X), Math.floor(Y)]; camF = [X - camI[0], Y - camI[1]];
   const ptr = mouse.on ? toWorld() : [-999, -999];
   // ---- everything that is not nailed down
-  ni = 0; const L = []; const light = (X, Y, z, r, c, k = 1) => { const [x, y] = image(X, Y); if (x + r > camI[0] && x - r < camI[0] + RW && y + PAD + r > camI[1] && y + PAD - r < camI[1] + RH) L.push([x, y, z, r, c[0] * k, c[1] * k, c[2] * k]); };
+  ni = 0; inview = []; const L = []; const light = (X, Y, z, r, c, k = 1) => { const [x, y] = image(X, Y); if (x + r > camI[0] && x - r < camI[0] + RW && y + PAD + r > camI[1] && y + PAD - r < camI[1] + RH) L.push([x, y, z, r, c[0] * k, c[1] * k, c[2] * k]); };
   const fl = s => .88 + .12 * vnoise(time * 7, s, 1) + .06 * Math.sin(time * 23 + s);
   heavens(light); light(mx + me.face * 7, my + 1, 15, 214, [1.0, .64, .30], (st.alive ? 1.5 : .25) * fl(1));
   if (mouse.on && !ask) light(ptr[0], ptr[1], 20, 78, [.95, .82, .58], .34);
-  for (const q of props) { const f = .85 + .15 * Math.sin(time * 1.3 + q.x); const off = q.dim && q.note && !home.has(q.note), turn = off ? 0 : Math.floor(time * 3 + q.x) % 12; spr(q.s === "globe" ? "globe" + turn : q.s, q.x, q.y, { m: 1, seed: 1, ...(off ? { c: [.30, .33, .46], k: 0 } : {}) }); if (off) continue; light(q.x, q.y + 4, 22, 168, q.light, f); extras(q, q.light); }
+  lie(); for (const q of props) { const f = .85 + .15 * Math.sin(time * 1.3 + q.x); const off = q.dim && q.note && !home.has(q.note), turn = off ? 0 : Math.floor(time * 3 + q.x) % 12; MORE.room?.(q, off, light); spr(q.s === "globe" ? "globe" + turn : q.s, q.x, q.y, { m: 1, seed: 1, ...(off && !MORE.keeps?.(q) ? { c: [.30, .33, .46], k: 0 } : {}) }); if (off) continue; light(q.x, q.y + 4, 22, 168, q.light, f); extras(q, q.light); }
   shaft = [0, 0, 0]; houses(light); things(light); marks(light);
-  for (const l of lamps) { if (l.r && !home.has(l.r.a.id) && !home.has(l.r.b.id)) { spr("lamp", l.x, l.y, { c: [.34, .38, .52], k: 0 }); continue; } spr("lamp", l.x, l.y); light(l.x, l.y + 2, 28, 156, [1.0, .60, .24], 1.15 * fl(l.x)); }
-  for (const s of scenery) { const dx = nigh(s.x - ux, LX), push = s.mode ? 0 : Math.max(0, 1 - Math.hypot(dx, nigh(s.y - uy, LY)) / 16); spr(s.s, s.x + (push ? Math.sign(dx) * push * 4 : 0), s.y, { m: s.mode, sway: s.sway, c: s.c }); }
-  for (const g of glows) light(g.x, g.y, 7, TALL.has(kindOf(g)) ? 74 : 46, GLOW[kindOf(g)], .5);
+  for (const l of lamps) { if (l.r && !home.has(l.end.id)) { spr("lamp", l.x, l.y, { c: [.34, .38, .52], k: 0 }); continue; } spr("lamp", l.x, l.y); light(l.x, l.y + 2, 28, 156, [1.0, .60, .24], 1.15 * fl(l.x)); }
+  tend(light);
   for (const [x, y, c] of ooze) light(x, y, 5, 92, c, .42 + .08 * Math.sin(time + x));
   for (const [x, y] of pyres) light(x, y, 18, 130, [1, .5, .16], 1.0 * fl(x + y));
   for (const [x, y] of fires) for (let i = 0; i < 7; i++) { const t = (time * (1.1 + hash(i, 3) * .7) + hash(x + i, y)) % 1; spr({ w: 6 - t * 4, h: 7 - t * 4 }, x + (hash(i, 1) - .5) * 24, y + (hash(i, 2) - .5) * 14 + 4, { m: 3, z: t * 22, c: [1, .62 - t * .4, .14], k: 1.5 - t }); }
@@ -455,13 +443,15 @@ function draw(dt) {
   const bodies = [];
   for (const w of who) { const [x, y, b] = at(w); if (vis[idx(w.x, w.y)] < .3) continue; bodies.push([...image(x, y), 6, 0]);
     spr({ w: 20, h: 8 }, x, y + 3, { m: 4 });
+    if (MORE.body?.(w, x, y, b, light)) continue;
     if (w.beast) { spr(w.beast + ((w.mt < 1 ? w.step : time * .8 + w.seed * 9 | 0) & 1), x, y + 1, { z: b, flip: w.face, flash: w.flash, c: w.side === "companion" ? [1.1, 1, .8] : undefined }); if (w.side === "companion") light(x, y + 4, 14, 80, [1, .74, .36], .5); continue; }
     if (w.side === "npc") { spr("keeper" + (Math.sin(time * 1.6 + x) > 0 ? 1 : 0), x, y, { flash: w.flash }); light(x, y + 6, 26, 90, [1, .8, .5], .42); continue; }
     const wound = w.wind, big = w.size + (wound ? 3 * Math.abs(Math.sin(time * 9)) : 0), jit = wound ? Math.sin(time * 71) * 1.3 : 0; spr({ w: big, h: big + 6 }, x + jit, y + 1, { m: 2, z: b + 1, c: wound ? (EL[w.score[0]?.[1]] || EL.fire).map((v, i) => v * (.75 + .25 * Math.sin(time * 9 + i))) : w.open ? w.tint.map(v => v * .45) : w.tint, k: w.asleep ? 0 : w.faces, seed: w.seed * 9, flash: w.flash }); light(x, y + 4, 14, w.boss ? 130 : 74, w.tint, w.foe ? .5 : .35);
     const kept = w.foe ? Math.ceil(w.motes * w.hp / w.max) : w.motes; for (let i = 0; i < kept; i++) { const s = hash(i, 5) * 6.28, r = big * .47 + hash(i, 6) * 13 + 3 * Math.sin(time * 1.9 + i), a = s + time * (.7 + hash(i, 7) * .9) * (i & 1 ? 1 : -1); glyph(w.text.charCodeAt(i % w.text.length), x + Math.cos(a) * r, y + Math.sin(a) * r * .5, { z: 6 + hash(i, 8) * big * .75 + 3 * Math.sin(time * 2 + i), c: w.tint, k: .55 + .45 * Math.sin(a) }); }
     if (w.hp < w.max || (w.foe && !w.asleep)) { const n = Math.max(1, Math.ceil(w.hp / w.max * 9)); for (let i = 0; i < 9; i++) spr("dot", x - 8 + i * 2, y + 6, { m: 6, c: i < n ? w.tint : [.2, .2, .24], k: i < n ? 1.2 : .3 }); } }
-  { bodies.push([mx, my, 5, 0]); spr({ w: 16, h: 7 }, mx, my + 3, { m: 4 }); const f = me.mt < 1 ? (me.step & 1 ? 1 : 3) : 0; if (st.alive) spr("you" + (st.worn || "") + f, mx, my + 1, { z: mb + (st.worn === "drift" ? 9 + 3 * Math.sin(time * 2) : 0), flip: me.face, flash: me.flash, sway: 0 });
-    if (st.held && st.alive) { spr("crystal", mx + 13, my + 2, { z: mb + 15 + (calm ? 0 : 2 * Math.sin(time * 2.4)), w: 11, h: 15, c: EL[st.held].map(q => .3 + q * .85) }); light(mx + 13, my, 16, 60, EL[st.held], .5); } }
+  { bodies.push([mx, my, 5, 0]); spr({ w: 16, h: 7 }, mx, my + 3, { m: 4 }); const f = me.mt < 1 ? (me.step & 1 ? 1 : 3) : 0; if (st.alive && !MORE.you?.(mx, my, mb, light)) spr("you" + (st.worn || "") + f, mx, my + 1, { z: mb + (st.worn === "drift" ? 9 + 3 * Math.sin(time * 2) : 0), flip: me.face, flash: me.flash, sway: 0 });
+    if (st.held && st.alive) MORE.held(mx + 12 * me.face, my + 2, mb - 3, st.held, light); }
+  for (const [k, v] of Object.entries(st.toys)) MORE.toys[k]?.(v, light); for (const f of MORE.each) f(light);
   threats(light); stars(); overlay();
   // the words of each link, walking its road: from a lit room toward the next dark one
   const spoken = []; roads.forEach((r0, ri) => { const A = home.has(r0.a.id), B = home.has(r0.b.id); if (!A && !B) return; const back = B && !A, call = A !== B, r = r0, along = (q, s) => walk(q, back ? q.len - s : s), word = (back ? r.a : r.b).title, n = Math.max(1, Math.round(r.len / 330)); for (let j = 0; j < n; j++) { const head = (time * 15 + (j + ri * .37) * r.len / n) % (r.len + 90), mid = clamp(head - word.length * 3.7, 8, r.len - 8), half = word.length * 3.7, [ax, ay] = along(r, Math.max(0, mid - half)), [bx, by] = along(r, Math.min(r.len, mid + half)), fwd = Math.abs(bx - ax) > Math.abs(by - ay) * .4 ? bx > ax : by > ay;
@@ -469,8 +459,8 @@ function draw(dt) {
     for (let i = 0; i < word.length; i++) { if (word[i] === " ") continue; const s = head - (fwd ? word.length - 1 - i : i) * 7.5; if (s < 0 || s > r.len) continue; const [x, y] = along(r, s), f = clamp(Math.min(s, r.len - s) / 46) * hush; if (f > .1) glyph(word.charCodeAt(i), x + r.lane, y + 3, { z: 4 + Math.sin(time * 1.7 + s * .06) * 2, m: 6, c: call ? [1.25 * f, .86 * f, .36 * f] : [.55 * f, .42 * f, .24 * f], k: call ? 1.1 : .5 }); } } });
   for (const f of flies) { if (f.y > S.below * 32) continue; const x = f.x + Math.sin(time * .5 + f.s) * 34 + Math.sin(time * 1.3 + f.s * 2) * 9, y = f.y + Math.cos(time * .43 + f.s) * 24, on = Math.max(0, Math.sin(time * 1.1 + f.s)) * (1 - Math.max(sky.rain, sky.snow, sky.haze, sky.storm)); if (on > .1) { spr({ w: 2, h: 2, u: atlas.S.dot.u, v: atlas.S.dot.v }, x, y, { m: 3, z: 9 + 6 * Math.sin(time * .9 + f.s), c: [.75, 1, .45], k: on * 1.6 }); } }
   for (const f of leaves) { if (f.y > S.below * 32) continue; const t = sky.t * 9 + f.s * 40, z = 74 - (t % 74), x = f.x + Math.sin(time * .9 + f.s) * 15 + (t % 74) * (.35 + sky.storm * 2.4), i = (time * 3 + f.s | 0) % 3; spr("page" + i, x, f.y, { z, flip: i & 1 ? 1 : -1 }); }
-  for (const b of bits) { const q = 1 - b.t / b.life, c = b.c.map(v => v * q); b.ch ? glyph(b.ch, b.x, b.y, { z: b.h, c, k: b.k }) : spr({ w: 2, h: 2 }, b.x, b.y, { m: 3, z: b.h, c, k: b.k * q * 1.5 }); }
-  for (const f of flashes) light(f.x, f.y + 3, 16, 150, f.c, 1.0 * Math.pow(1 - Math.max(0, f.t), 2));
+  for (const b of bits) { const q = 1 - b.t / b.life, c = b.c.map(v => v * q); b.ch ? glyph(b.ch, b.x, b.y, { z: b.h, c, k: b.k, seed: b.over }) : spr({ w: 2, h: 2 }, b.x, b.y, { m: 3, z: b.h, c, k: b.k * q * 1.5 }); }
+  const many = 1 / Math.sqrt(Math.max(1, flashes.length)); for (const f of flashes) light(f.x, f.y + 3, 16, 150, f.c, many * Math.pow(1 - Math.max(0, f.t), 2));
   const pu = pulse ? [...image(pulse.x, pulse.y), pulse.t * 210, Math.pow(1 - pulse.t / 1.9, 1.2) * (pulse.thin ? .45 : 1)] : [0, 0, 0, 0]; if (pulse) light(pulse.x, pulse.y, 20, 60 + pu[2], [1, .74, .34], pu[3] * .55);
   if (L.length > 32) { L.sort((a, b) => Math.hypot(a[0] - mx, a[1] - my) - Math.hypot(b[0] - mx, b[1] - my)); L.length = 32; }
 
@@ -479,10 +469,12 @@ function draw(dt) {
   gl.bindTexture(gl.TEXTURE_2D, tx.el); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, CW, CH, gl.RGBA, gl.UNSIGNED_BYTE, spillTex);
   bind(P.world, { A: tx.wa, N: tx.wn, E: tx.we, fA: tx.fa, fN: tx.fn, fE: tx.fe, el: tx.el, fog: tx.fog }); gl.uniform2f(P.world.u.map, PW, PH); gl.uniform3f(P.world.u.bloom, ...BLOOM); gl.uniform2f(P.world.u.cells, CW, CH); gl.uniform1f(P.world.u.time, time); gl.uniform2f(P.world.u.cam, ...camI); gl.uniform2f(P.world.u.me, mx, my + PAD); gl.uniform1f(P.world.u.span, span); gl.uniform4f(P.world.u.lap, ...W); gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   bind(P.sprite, { sA: tx.sA, sE: tx.sE, fog: tx.fog }); let u = P.sprite.u; gl.uniform2f(u.map, PW, PH); gl.uniform2f(u.cam, ...camI); gl.uniform2f(u.res, RW, RH); gl.uniform2f(u.me, mx, my + PAD); gl.uniform1f(u.span, span); gl.uniform1f(u.time, time); gl.uniform4f(u.lap, ...W);
+  const near = inview.sort((i, j) => Math.hypot(buf[i] - mx, buf[i + 1] - PAD - my) - Math.hypot(buf[j] - mx, buf[j + 1] - PAD - my)).slice(0, 10), F4 = new Float32Array(40), G4 = new Float32Array(40);
+  near.forEach((i, k) => { F4.set([Math.floor(buf[i] - buf[i + 4] / 2 + .5) - camI[0], Math.floor(buf[i + 1] - buf[i + 2] - buf[i + 5] + .5) - camI[1], buf[i + 4], buf[i + 5]], k * 4); G4.set([buf[i + 6], buf[i + 7], buf[i + 15], buf[i + 1]], k * 4); }); gl.uniform4fv(u.F, F4); gl.uniform4fv(u.G, G4); gl.uniform1i(u.nf, near.length);
   gl.bindVertexArray(vai); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf, 0, ni * 16); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, ni);
   // ---- light
   gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(vao); gl.bindTexture(gl.TEXTURE_2D, tx.fog); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, M.W, M.H, gl.RGBA, gl.UNSIGNED_BYTE, fogTex);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, G.l); bind(P.light, { A: G.A, N: G.N, E: G.E, sdf: tx.sdf, fog: tx.fog, held: tx.held }); u = P.light.u;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, G.l); bind(P.light, { A: G.A, N: G.N, E: G.E, sdf: tx.sdf, fog: tx.fog, held: tx.held }); u = P.light.u; gl.uniform1f(u.paint, PAINTLY);
   gl.uniform2f(u.cam, ...camI); gl.uniform2f(u.map, PW, PH); gl.uniform2f(u.me, mx, my); gl.uniform2f(u.ptr, ...ptr); gl.uniform1f(u.time, time); gl.uniform1f(u.mute, S.depths ? 1 : 0); gl.uniform4f(u.pulse, ...pu); gl.uniform4f(u.sky, sky.rain, sky.snow, sky.haze, sky.gold); gl.uniform3f(u.air, ...sky.air); gl.uniform1f(u.flash, glare); gl.uniform3f(u.shaft, ...image(shaft[0], shaft[1]), shaft[2]); gl.uniform4f(u.lap, ...W);
   const l4 = new Float32Array(128), l3 = new Float32Array(96), b4 = new Float32Array(40); L.forEach((q, i) => { l4.set(q.slice(0, 4), i * 4); l3.set(q.slice(4), i * 3); }); bodies.slice(-10).forEach((q, i) => b4.set(q, i * 4));
   gl.uniform4fv(u.L, l4); gl.uniform3fv(u.C, l3); gl.uniform4fv(u.B, b4); gl.uniform1i(u.nl, L.length); gl.uniform1i(u.nb, Math.min(10, bodies.length)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -520,20 +512,17 @@ function marks(light) {
   if (st.alive) { const [x, y] = at(me), n = st.sigils.length; st.sigils.forEach((s, i) => { const v = s.base.toLowerCase(), a = time * .8 + i / n * 6.283, on = s.left > 1 || vnoise(time * 9, i, 3) > .42; if (atlas.S["mini" + v]) spr("mini" + v, x + Math.cos(a) * 17, y + Math.sin(a) * 9 + 1, { m: 6, z: 13 + Math.sin(time * 2 + i) * 2, seed: on ? .999 : .35, c: hueOf(v), k: .75 + s.q * .1 }); }); } }
 // ---- what lies about, and glows
 const RIGHUE = { ladle: EL.fire, cask: EL.water, puffball: EL.acid, urn: EL.ice, lens: EL.light, rod: EL.charge, bellows: [1, .72, .42], press: [1, .84, .56] };
-function things(light) { for (const [cx, cy, kind, cool] of st.rigs) { const X = (2 * cx + .5) * T, Y = (2 * cy + .5) * T, c = RIGHUE[kind]; spr("rig" + kind, X, Y + 10, cool ? { c: [.42, .42, .50], k: .12 } : {}); if (cool) continue; light(X, Y + 12, 16, 88, c, .62 + .12 * Math.sin(time * 2.4 + X));
-    for (let i = 0; i < 5; i++) { const u = (time * .5 + hash(i, cx, cy)) % 1; spr({ w: 2, h: 2 }, X + (hash(i, cy, 3) - .5) * 26, Y + 9, { m: 3, z: 14 + u * 34, c, k: (1 - u) * 1.2 }); } }
+function things(light) { for (const [cx, cy, kind, cool] of st.rigs) { const X = (2 * cx + .5) * T, Y = (2 * cy + .5) * T, c = RIGHUE[kind]; MORE.rig(kind, X, Y, cool, light, c, cx, cy); }
   for (const t of st.things) { const [k, cx, cy, v] = t, X = (2 * cx + .5) * T, Yc = (2 * cy + .5) * T, Y = Yc + 7, q = THING[k], c = q[3], [ix, iy] = image(X, Y);
     if (ix < camI[0] - 90 || ix > camI[0] + RW + 90 || iy < camI[1] - PAD - 90 || iy > camI[1] + RH + 90) continue;
-    if (q[0]) spr(k === "mark" ? "page" + cx % 3 : q[0], X, k === "trap" ? Y + 2 : Y - (k === "terminal" || k === "shrine" || k === "grave" ? 9 : 0), k === "trap" ? { m: 5 } : {});
+    if (MORE.lies[k]) { MORE.lies[k](X, Yc, v, light, cx, cy); continue; }
+    if (q[0]) spr(q[0], X, Y);
     if (LIE[k]) LIE[k](X, Yc, v, light, cx, cy);
     if (c) light(X, Y, 14, 84, c, .5 + .08 * Math.sin(time * 2 + X)); } }
 let shaft = [0, 0, 0];
 // a house, and a light in its windows once its room is yours
-function houses(light) { for (const [cx, cy, id] of S.houses) { const X = (2 * cx + .5) * T, Y = (2 * cy + 1) * T, v = Math.abs(seedOf(id)) % 3, on = home.has(id); spr("house" + v, X, Y, { m: 1 }); if (on) { spr("houselit" + v, X, Y + .1, { m: 1, k: .9 }); light(X, Y + 12, 20, 150, [1, .72, .36], .9 + .08 * vnoise(time * 2, X)); }
+function houses(light) { for (const [cx, cy, id] of S.houses) { const X = (2 * cx + .5) * T, Y = (2 * cy + 1) * T, v = Math.abs(seedOf(id)) % HOUSES, on = home.has(id); spr("house" + v, X, Y, { m: 1 }); if (on) { spr("houselit" + v, X, Y + .1, { m: 1, k: .9 }); light(X, Y + 12, 20, 150, [1, .72, .36], .9 + .08 * vnoise(time * 2, X)); }
   else for (let i = 0; i < 4; i++) { const u = (time * .1 + hash(i, X)) % 1; spr({ w: 2, h: 2 }, X - 9 + hash(i, 2) * 18, Y + 2, { m: 3, z: u * 26, c: [.36, .44, .80], k: Math.sin(u * 3.14) * .5 }); } } }
-// still loaded: its element turns over it, and it dims as the last of it goes
-function loaded(X, Y, e, light, left = 12, z = 15) { const c = EL[e], k = Math.min(1, .35 + left / 9), up = z + (calm ? 0 : 2 * Math.sin(time * 3 + X)); spr("sign" + e, X, Y + 4, { m: 6, z: up, c, k: 1.25 * k }); light(X, Y + 5, 10, 70, c, .6 * k);
-  for (let i = 0; i < 6; i++) { const a = i * 1.047 + (calm ? 0 : time * 2.2); spr({ w: 3, h: 3 }, X + Math.cos(a) * 12, Y + 4 + Math.sin(a) * 7, { m: 3, z: 3, c, k: 1.3 * k }); } }
 const LIE = {
   watcher(X, Y) { spr("watcher", X, Y + 6, { flip: nigh(me.x * T - X, LX) > 0 ? 1 : -1, k: 0 }); },
   gift(X, Y, v, light) { const c = WAYS[v][0], z = 16 + 4 * Math.sin(time * .9); spr("way" + v, X, Y + 4, { z, k: 1.1 }); light(X, Y + 4, z + 8, 170, c, 1 + .15 * Math.sin(time * 1.3)); for (let i = 0; i < 20; i++) { const u = (time * .1 + hash(i, 7)) % 1, a = hash(i, 8) * 6.28 + time * .2; spr({ w: 2, h: 2 }, X + Math.cos(a) * (46 - u * 40), Y + 5 + Math.sin(a) * (26 - u * 22), { m: 3, z: u * 26, c, k: Math.sin(u * 3.14) }); } },
@@ -545,21 +534,9 @@ const LIE = {
     if (lm && (lm[2] < lm[3] || shut.has(cx + "," + cy))) return spr("slab", X, Y + 20, { m: 5 });
     spr({ w: 68, h: 46 }, X, Y + 9, { m: 7, c }); const w = (name || "deeper").replace(/\s/g, ""); for (let i = 0; i < w.length; i++) { const u = (time * .09 + i / w.length) % 1, a = u * 7 + 1, r = 1 - u * .15; glyph(w.charCodeAt(i), X + Math.cos(a) * 20 * r, Y - 13 + Math.sin(a) * 11 * r, { z: u * 62, m: 6, c: c.map(q => q * Math.sin(u * 3.14)), k: .8 }); }
     for (let i = 0; i < 9; i++) { const u = (time * .2 + hash(i, 4)) % 1; spr({ w: 2, h: 2 }, X - 15 + hash(i, 2) * 30, Y - 18 + hash(i, 3) * 14, { m: 3, z: u * 50, c, k: 1 - u }); } light(X, Y - 30, 7, 110, c, .34 + .06 * Math.sin(time * 1.4)); },
-  bench(X, Y, v, light) { spr("forge", X, Y - 5, { m: 1 }); const f = .8 + .3 * vnoise(time * 8, X); for (let i = 0; i < 12; i++) { const u = (time * (1.2 + hash(i, 3)) + hash(i, X)) % 1; spr({ w: 5 - u * 3, h: 6 - u * 3 }, X - 9 + hash(i, 1) * 18, Y - 4.5, { m: 3, z: 8 + u * 13, c: [1, .66 - u * .42, .16], k: 1.4 - u }); }
-    for (let i = 0; i < 10; i++) { const u = (time * .22 + i / 10) % 1; spr({ w: 4 + u * 7, h: 4 + u * 6 }, X + Math.sin(u * 5 + i) * 4 + u * 12, Y - 5, { m: 3, z: 50 + u * 52, c: [.16, .13, .15], k: (1 - u) * .7 }); } for (let i = 0; i < 5; i++) { const u = (time * .7 + hash(i, 8)) % 1; spr("dot", X + (hash(i, Math.floor(time * .7 + hash(i, 8))) - .5) * 30 * u, Y - 4, { z: 16 + u * 40, c: [1, .7, .3], k: 2 * (1 - u) }); } light(X, Y + 4, 16, 150, [1, .50, .18], 1.15 * f); },
-  sigil(X, Y, v, light) { const b = v.base.toLowerCase(), c = hueOf(b), w = (v.note || v.base).replace(/\s/g, ""), z = 15 + 3 * Math.sin(time * 1.7 + X); spr("seal", X, Y + 20, { m: 5, c, k: .55 + .2 * Math.sin(time * 1.7 + X) }); if (atlas.S["rune" + b]) spr("rune" + b, X, Y + 5, { m: 6, z, seed: .999, c, k: .85 });
-    for (let i = 0; i < w.length; i++) { const a = i / Math.max(w.length, 10) * 6.283 + time * .6; glyph(w.charCodeAt(i), X + Math.cos(a) * 21, Y + 5 + Math.sin(a) * 10, { z: 5, c, k: .55 + .35 * Math.sin(a) }); } for (let i = 0; i < 6 + v.q * 6; i++) { const u = (time * .4 + hash(i, 6)) % 1, a = hash(i, 7) * 6.283; spr({ w: 1, h: 5 }, X + Math.cos(a) * 19, Y + 4 + Math.sin(a) * 13, { m: 8, z: u * 34, seed: 1 - u, c, k: .8 }); } light(X, Y + 6, 18, 104, c, .62 + v.q * .12); },
   plant(X, Y, v, light, cx, cy) { const age = st.turn - (garden.get(cy * CW + cx) ?? 0), h = n => hash(cx, cy, n), g = clamp(age / (7 + h(1) * 5) | 0, 0, 3), push = (x, y) => { const [a, b] = at(me), dx = nigh(x - a, LX), d = Math.max(0, 1 - Math.hypot(dx, nigh(y - b, LY)) / 18); return Math.sign(dx) * d * 5; };
     for (let i = 0; i < 1 + (h(5) > .5); i++) { const x = X + (h(i * 2 + 6) - .5) * 24, y = Y + 5 + (h(i * 2 + 7) - .5) * 20; spr("weed" + Math.max(0, g - (i && h(9) > .4)) + (i & 1), x + push(x, y), y, { sway: 1.6 }); }
     if (g > 1 && h(3) > .35) { light(X, Y + 5, 12, 60, BLOOM, .34); if (S.weed && h(4) > .4) { const u = (time * .12 + h(8)) % 1, w = S.weed; glyph(w.charCodeAt(Math.floor(time * .12 + h(8)) % w.length), X + Math.sin(u * 5 + h(2) * 6) * 9, Y + 4, { z: 20 + u * 34, c: BLOOM.map(q => q * Math.sin(u * 3.14)), k: .9 }); } } },
-  crystal(X, Y, v, light) { spr("crystal", X, Y + 7, { c: EL[v.holds].map(q => .3 + q * .85) }); loaded(X, Y + 4, v.holds, light, 12, 36); },
-  corpse(X, Y, v, light, cx, cy) { if (v.holds) loaded(X, Y, v.holds, light, v.left); const q = clamp(v.left / 12), s = (cx + cy) % 3, h = n => hash(cx, cy, n), words = ((S.places.find(p => p.id === v.note)?.text || v.who || "") + "").replace(/\s+/g, ""), beast = (v.who || "").toLowerCase().split(" ").find(w => BEAST[w]), c = v.side === "wild" ? [.70, .78, .90] : TINT[v.dmg] || [1, .62, .34], fade = clamp(q * 1.6);
-    if (beast || v.side === "wild") { spr("pool" + s, X, Y + 19, { m: 5, seed: .55 + (1 - q) * .45 }); spr("husk" + (beast === "predator" ? 2 : beast === "scavenger" ? 1 : 0), X, Y + 8); } else if (v.side === "npc") { spr("pool" + s, X, Y + 21, { m: 5, seed: .3 + (1 - q) * .7 }); spr("mask", X, Y + 7); }
-    else { spr("pool" + s, X, Y + 21, { m: 5, seed: .001 + (1 - q) * .95 }); if (v.arch === "golem" || v.arch === "construct") { spr("scrap" + s, X - 8, Y + 8); spr("rock" + s, X + 10, Y + 4); } if (v.boss) spr("stack3", X + 13, Y + 9); }
-    for (let i = 0; i < Math.min(16, words.length); i++) { const a = h(i + 20) * 6.283, r = Math.sqrt(h(i + 50)), live = h(i + 80) < fade; if (live) glyph(words.charCodeAt(i), X + Math.cos(a) * r * 26, Y + 5 + Math.sin(a) * r * 15, { m: 5, c, k: .42 * fade * (.6 + .4 * Math.sin(time * 1.3 + i)) }); }
-    for (let i = 0; i < 3 && words; i++) { const u = (time * .16 + i / 3) % 1; glyph(words.charCodeAt((i * 7 + Math.floor(time * .16 + i / 3)) % words.length), X + Math.sin(u * 6 + i * 2) * 7 + (h(i) - .5) * 24, Y + 4, { z: 3 + u * 34, c: c.map(q => q * (1 - u) * fade), k: .8 }); } light(X, Y + 5, 6, 58, c, .34 * fade); },
-  portal(X, Y, v, light) { const c = THING.portal[3]; for (let i = 0; i < 40; i++) { const a = i * .157 + time * 1.4, r = 12 + 2 * Math.sin(time * 5 + i); spr("dot", X + Math.cos(a) * r, Y + 4, { z: 22 + Math.sin(a) * r * 1.4, c, k: 1.6 }); } },
-  locus(X, Y) { const c = THING.locus[3]; for (let i = 0; i < 9; i++) { const a = i * .698 - time * .35; spr({ w: 3, h: 3 }, X + Math.cos(a) * 15, Y + 3 + Math.sin(a) * 9, { m: 3, z: 1.5 + Math.sin(time * 1.6 + i), c, k: .7 }); } },
 };
 // ---- the small machinery of each place
 const puff = (x, y, z, n, rise, c, wide = 3) => { for (let i = 0; i < n; i++) { const u = (time * .35 + i / n) % 1; spr({ w: 3 + u * 6, h: 3 + u * 6 }, x + Math.sin(u * 5 + i * 2) * wide * u, y + 1, { m: 3, z: z + u * rise, c: c.map(v => v * (1 - u)), k: .5 * (1 - u) }); } };
@@ -589,13 +566,13 @@ function extras(q, c) { const x = q.x, y = q.y, [ix, iy] = image(x, y); if (ix <
 }
 // ---- captions: point at a thing and it tells you what it is
 function words(ptr) {
-  let t = uiTip; if (!t && mouse.on && !ask) { const near = (X, Y, r) => { const [x, y] = image(X, Y); return Math.hypot(ptr[0] - x, (ptr[1] - y) * 1.1) < r; }; const w = who.find(w => { const [x, y] = at(w); return seen[idx(w.x, w.y)] && near(x, y - 14, 18); });
-    if (w) t = [w.name, w.foe ? `${w.hp} of ${w.max} life, hits for ${w.hits}${w.asleep ? ". It has not noticed you" : w.open ? ". Wide open" : ""}${w.score.length ? `. ${w.score.map(([s, e]) => `${e} ${SHAPED[s]}`).join(", then ")}` : ""}` : w.look.join(", ")]; else { const [cx, cy] = cellAt(ptr[0], ptr[1]), hit = (peek || st.marks).find(m => m[0] === cx && m[1] === cy); const o = st.things.find(o => NAMED(o[0]) && near((2 * o[1] + .5) * T, (2 * o[2] + .5) * T, 15)); const p = !o && props.find(p => vis[idx(p.x / T | 0, p.y / T - .5 | 0)] > .5 && near(p.x, p.y - 14, 22)); const rig = st.rigs.find(r => near((2 * r[0] + .5) * T, (2 * r[1] + .5) * T, 17)); if (hit) t = sum(hit); else if (rig) t = [S.rigs[rig[2]][0], rig[3] ? `It needs ${rig[3]} more turn${rig[3] > 1 ? "s" : ""}.` : `Walk into it: ${S.rigs[rig[2]][1]}. A blast beside it sets it off too.`]; else if (o) t = [named(o), todo(o)]; else if (p) t = [p.name, p.dim && p.gives && !home.has(p.note) ? `Dark. Light it for ${p.gives[0]}: ${p.gives[1]}` : p.say]; } }
-  if (t && !t[0]) t = null; if (t) { if (tip.dataset.k !== t.join()) { tip.dataset.k = t.join(); tip.innerHTML = "<b></b><span></span>"; tip.firstChild.textContent = t[0]; tip.lastChild.textContent = t[1]; } tip.style.left = Math.min(innerWidth - 260, mouse.x + 22) + "px"; tip.style.top = (t[2] ? $("can").getBoundingClientRect().top - tip.offsetHeight - 10 : mouse.y > innerHeight * .7 ? mouse.y - tip.offsetHeight - 26 : mouse.y + 14) + "px"; }
+  let t = uiTip; if (!t && mouse.on && (!ask || looking)) { const near = (X, Y, r) => { const [x, y] = image(X, Y); return Math.hypot(ptr[0] - x, (ptr[1] - y) * 1.1) < r; }; const w = who.find(w => { const [x, y] = at(w); return seen[idx(w.x, w.y)] && near(x, y - 14, 18); });
+    if (w) t = [w.name, w.foe ? `${w.hp} of ${w.max} life, hits for ${w.hits}${w.asleep ? w.stands ? ". Its house stands with you" : ". It has not noticed you" : w.open ? ". Wide open" : ""}${w.mind ? `. ${w.mind.now ? w.mind.now + ". " : ""}${w.mind.goes}` : ""}${MORE.about?.(w) || ""}${w.bed ? `. ${w.bed}` : ""}${w.score.length ? `. ${w.score.map(([s, e]) => `${e} ${SHAPED[s]}`).join(", then ")}` : ""}${MORE.of.map(f => f(w)).filter(Boolean).map(t => ". " + t).join("")}` : w.look.join(", ")]; else if (t = MORE.tips.map(f => f(...cellAt(ptr[0], ptr[1]))).find(Boolean)); else { const [cx, cy] = cellAt(ptr[0], ptr[1]), hit = (peek || st.marks).find(m => m[0] === cx && m[1] === cy); const o = st.things.find(o => NAMED(o[0]) && near((2 * o[1] + .5) * T, (2 * o[2] + .5) * T, 15)); const p = !o && props.find(p => vis[idx(p.x / T | 0, p.y / T - .5 | 0)] > .5 && near(p.x, p.y - 14, 22)); const rig = st.rigs.find(r => near((2 * r[0] + .5) * T, (2 * r[1] + .5) * T, 17)); if (hit) t = sum(hit); else if (rig) t = [S.rigs[rig[2]][0], rig[3] ? `It needs ${rig[3]} more turn${rig[3] > 1 ? "s" : ""}.` : `Walk into it: ${S.rigs[rig[2]][1]}. A blast beside it sets it off too.`]; else if (o) t = [named(o), todo(o)]; else if (p) t = [p.name, p.dim && p.gives && !home.has(p.note) ? `Dark. Light it for ${p.gives[0]}: ${p.gives[1]}` : p.say]; } }
+  if (t && !t[0]) t = null; if (t) { if (tip.dataset.k !== t.join()) { tip.dataset.k = t.join(); tip.innerHTML = "<b></b><span></span>"; tip.firstChild.textContent = t[0]; tip.lastChild.textContent = t[1]; } tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, mouse.x + 22) + "px"; tip.style.top = (t[2] ? $("can").getBoundingClientRect().top - tip.offsetHeight - 10 : mouse.y > innerHeight * .7 ? mouse.y - tip.offsetHeight - 26 : mouse.y + 14) + "px"; }
   tip.style.opacity = t ? 1 : 0; desk();
 }
 put(me, st.me); me.fx = me.x; me.fy = me.y; for (const a of st.actors) { meet(a); met.add(a.id); }
 { for (const c of S.seen) cells[c] = 1; rim(cells, CW, CH, 1); for (let y = 0; y < M.H; y++) for (let x = 0; x < M.W; x++) known[idx(x, y)] = lit(x, y) ? 1 : 0; }
 sight(); spillage(); spill.set(spillTo); rooted(true); root.set(rootTo); hush.set(hushTo); for (let i = 0; i < vis.length; i++) { vis[i] = seen[i]; known[i] = Math.max(known[i], seen[i]); }
 footing(); carry(); hud(); for (const [m, tag] of st.log) say(m, tag === "ambient"); if (!st.alive) hear(st);
-document.title = `${S.world}: Vaultcrawl`; requestAnimationFrame(t => { frame(t); document.body.classList.remove("dark"); });
+document.title = `${S.world}: Vaultcrawl`; requestAnimationFrame(t => { frame(t); setTimeout(() => document.body.classList.remove("dark"), calm || !getHere("you") ? 0 : Math.max(0, 900 - performance.now())); });      // long enough to see yourself on the way

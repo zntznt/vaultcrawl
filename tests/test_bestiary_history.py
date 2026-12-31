@@ -1,7 +1,9 @@
 """More creature types (read from note nature) + more things telling note histories."""
 from __future__ import annotations
 
-from vaultcrawl.mapping import _archetype_for, _FAMILY
+from vaultcrawl.analyze import analyze
+from vaultcrawl.ingest import load_vault
+from vaultcrawl.mapping import _archetype_for, _FAMILY, build_blueprint, build_graph_block
 from runtime.notehistory import facts, one_fact
 from runtime.game import Game, load_manifest
 
@@ -52,3 +54,17 @@ if __name__ == "__main__":
                test_examine_tells_a_creatures_note_history):
         fn()
         print(f"ok {fn.__name__}")
+
+
+def test_a_well_linked_vault_still_has_solitary_creatures(tmp_path):
+    """Nearly every note of a woven vault spans two clusters. The least linked quarter is still solitary; in a small vault nothing changes."""
+    n = 40
+    for i in range(n):
+        to = {(i * 7 + 1) % n, (i * 11 + 3) % n, (i + 1) % n} if i % 5 else {(i + 1) % n}
+        (tmp_path / f"n{i}.md").write_text("# n%d\n\n%s\n" % (i, " ".join(f"[[n{t}]]" for t in sorted(to - {i}))), encoding="utf-8")
+    vault = load_vault(str(tmp_path))
+    m = build_blueprint(vault, analyze(vault))
+    degree = {k: v["degree"] for k, v in build_graph_block(vault, analyze(vault))["nodes"].items()}
+    linked = sorted(d for d in degree.values() if d)
+    few = {e["sourceNoteId"]: e["archetype"] for e in m["enemies"] if 0 < degree[e["sourceNoteId"]] < linked[len(linked) // 4]}
+    assert few and set(few.values()) <= set(_FAMILY["leaf"]) and len(set(few.values())) > 1

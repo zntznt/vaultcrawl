@@ -43,8 +43,8 @@ def reader(s, rng):
         what, name, way = g.outs(most=1)[0]
         return {"art": lambda: g.art(name, way), "shove": lambda: g.shove(*way), "toss": lambda: g.toss(*way) and g.wait()}.get(
             what, lambda: g.try_move(*way))()
-    foes = sorted((a for a in g.actors if getattr(a, "awake", False) and gap((a.x, a.y), me) <= 8),
-                  key=lambda a: (gap((a.x, a.y), me), a.hp))
+    foes = sorted((a for a in g.actors if getattr(a, "awake", False) and a.allegiance == "monster" and gap((a.x, a.y), me) <= 8),
+                  key=lambda a: (gap((a.x, a.y), me), a.hp))      # walking into one of yours changes places with it
     if not safe(g, me):
         outs = [d for d in ORTH if g.level.walkable(me[0] + d[0], me[1] + d[1]) and safe(g, (me[0] + d[0], me[1] + d[1]))]
         return g.try_move(*rng.choice(outs)) if outs else g.wait()
@@ -185,6 +185,7 @@ def test_every_power_does_what_it_says_to_the_ground(play):
     g._eyes, g.ground, at = {(x + 1, y)}, g.level, (x + 1, y)
 
     def reset(kind, copies=1, **on_foe):
+        p.max_hp, g.flesh = p._base_max_hp, None       # nobody comes into the next one injured by the last
         p.x, p.y, p.hp = x, y, 20
         g.actors[:] = [foe]
         foe.x, foe.y, foe.hp, foe.max_hp, foe.awake, foe.coated, foe.wind, foe.open = *at, 500, 500, True, True, None, 0
@@ -240,8 +241,9 @@ def test_every_power_does_what_it_says_to_the_ground(play):
     g._wound(foe, 3)
     assert p.hp == 18
     reset("sword")
+    most = p.max_hp                                # what it does to you may leave you with less of that
     g._wound(None, 999)
-    assert p.hp == 20 - p.max_hp // 3              # no single blast is the end of you
+    assert p.hp == 20 - most // 4              # no single blast is the end of you
     reset("rack")
     g.spare = 1
     add(g.marks, (x + 1, y), FIRE, 4, 3)
@@ -356,8 +358,8 @@ def test_a_keeper_calls_a_linked_note_and_the_tie_snaps(play):
     g._fell(a)
     assert [f["t"] for f in g.fx].count("snap") == 1 and b.open >= SNAP and not b.wind and not b.bound
     b.open = 0
-    g._retire(b, b.post)                           # and one you walk away from is back in its own room, whole
-    assert (b.x, b.y) == was and not b.awake and b.hp == b.max_hp and g.holders[b.source] is b
+    g._retire(b, b.post)                           # and one you walk away from is back in its own room
+    assert (b.x, b.y) == was and not b.awake and g.holders[b.source] is b
 
 
 def test_talking_one_round_snaps_the_tie_too(play):
@@ -461,7 +463,7 @@ def test_what_falls_is_loaded_and_bursts_on_whoever_it_is_shoved_into(play):
     g, a, (x, y) = arena(play)
     lie(g, (x + 2, y), 0)
     w = g.heft(1, 0)
-    assert (w["kind"], w["foe"], w["gain"]) == ("body", a, g.force()) and g.heft(-1, 0) is None
+    assert (w["kind"], w["foe"], w["gain"]) == ("body", a, g.force()) and g.heft(-1, 0)["kind"] == "pull"      # or walk away, and take it along
     g.shove(1, 0)
     assert a.hp == 200 and g.ahead()[0][a.x, a.y][0] == g.force() and not g.loads      # seen for a turn first
     g.wait()
@@ -719,3 +721,77 @@ def test_the_warden_keeps_the_crystals_laid_in_its_rooms(play):
     g._go(to)
     shards = g.system("structures").crystals
     assert len(shards) > 3 and not set(shards) & set(g.rigs)
+
+
+# ---- what the game says happens, happens
+def test_the_scarab_charm_makes_one_scarab(play):
+    s = play()
+    s.game.player._known_recipes = {"scarab_charm"}
+    s.game.system("salvage").inventory(s.game).add({"paper": 4})
+    s.reply({"do": "craft", "arg": 0})
+    assert [a.allegiance for a in s.game.actors if a.name == "scarab"] == ["companion"]
+
+
+def test_hunters_the_game_announces_are_there_a_turn_later(play):
+    g = play().game
+    houses, told = g.system("factions"), len(g.messages)
+    houses.disturbance = {r["factionId"]: 4 for r in g.m["regions"] if r.get("factionId")}
+    houses.on_floor_enter(g)
+    said = any("dispatches hunters" in m or "hunts you in earnest" in m for m in g.messages[told:])
+    g.wait()
+    assert not said or any(getattr(a, "is_hunter", False) for a in g.actors)
+
+
+def beside(g, who):
+    return next((who.x + i, who.y + j) for i in (-1, 0, 1) for j in (-1, 0, 1)
+                if (i or j) and g.level.walkable(who.x + i, who.y + j) and g.actor_at(who.x + i, who.y + j) is None)
+
+
+def test_the_key_the_page_offers_beside_a_keeper_gives_the_charge(play):
+    s = play()
+    g = s.game
+    g.player.x, g.player.y = beside(g, g.system("dialogue").npcs[0])
+    talk = next(o for o in s.state()["can"] if o[3] == "Talk to Keeper")
+    told = len(g.messages)
+    s.reply({"do": talk[1], "arg": talk[2]})
+    e = g.errands[g.land]                          # what it asks of you is a real room: tests/test_errands.py
+    assert any(g._title(e["note"]) in m for m in g.messages[told:])
+
+
+def test_a_place_that_says_it_hardens_you_does(play):
+    g = play().game
+    p, places = g.player, g.system("loci")
+
+    def blow():
+        p.hp = p.max_hp
+        g._wound(None, 6)
+        return p.max_hp - p.hp
+    before, told = blow(), len(g.messages)
+    places.loci[p.x, p.y] = dict(type=None, room=0, note="", depleted=False)
+    places.on_player_act(g)
+    assert places.loci[p.x, p.y]["type"] is not None
+    said = any("DEF" in m for m in g.messages[told:])
+    assert not said or blow() < before
+
+
+def test_standing_somewhere_takes_nothing_you_were_not_told_of(play):
+    """The first game's rituals took two notes, a bench or a way of being, for wires that nothing in the browser game reads."""
+    g = play().game
+    know, eff, me = g.system("knowledge"), g.system("effects"), (g.player.x, g.player.y)
+    know.known |= {"a", "b", "c"}
+    eff.collected["umbrella"] = "a"
+    g.system("sigils").slots[:] = [{"base": "Ward", "ability": "Ward", "durability": 3}]
+    g.system("machines").fabricators.add(me)
+    g.system("machines").terminals.add(me)
+    g.system("loci").loci[me] = {"depleted": True}
+    g.system("craft").on_player_act(g)
+    assert {"a", "b", "c"} <= know.known and "umbrella" in eff.collected and me in g.system("machines").fabricators and me in g.system("machines").terminals
+
+
+def test_no_sky_takes_your_life(play):
+    g = play().game
+    sky, had = g.system("weather"), g.player.hp
+    for sky.weather in ("acrid haze", "cold snap", "ember drift", "static storm", "rising damp"):
+        for sky._turn in range(1, 20):
+            sky._affect_player(g)
+    assert g.player.hp == had

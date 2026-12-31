@@ -93,7 +93,7 @@ def craft_consumable(game, recipe_name: str) -> bool:
         return False
 
     # Cost lookup
-    cost = RECIPE_COSTS.get(recipe_name, 99)
+    cost = getattr(game, "costs", int)(RECIPE_COSTS.get(recipe_name, 99))
     if salv.inventory(game).total() < cost:
         return False
 

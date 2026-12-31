@@ -358,13 +358,8 @@ def _eff_scarab_charm(game):
     if not free:
         free = [(px, py)]
     tx, ty = rng.choice(free)
-    scarab = make_critter("scavenger", tx, ty)
+    scarab = make_critter("scarab", "o", tx, ty, SCARAB_HP, 1)
     scarab.allegiance = "companion"
-    scarab.name = "scarab"
-    scarab.glyph = "o"
-    scarab.hp = SCARAB_HP
-    scarab.max_hp = SCARAB_HP
-    scarab.atk = 1
     scarab._companion = True
     scarab._scarab = True
     game.actors.append(scarab)
@@ -626,7 +621,7 @@ _ALL_RECIPE_NAMES = [
 
 def _pick_undiscovered(game, seed_tag: str) -> str | None:
     known = getattr(game.player, "_known_recipes", set())
-    undiscovered = [r for r in _ALL_RECIPE_NAMES if r not in known]
+    undiscovered = [r for r in _ALL_RECIPE_NAMES if r not in known and not getattr(game, "dark_rules", False)]     # the browser game makes other things
     if not undiscovered:
         return None
     choice = _rng(f"{game.seed}:{game.turn}:recipe_pick:{seed_tag}")

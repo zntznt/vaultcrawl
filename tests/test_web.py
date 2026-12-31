@@ -56,7 +56,7 @@ def test_any_verb_in_any_order_answers(name, tmp_path):
 def test_a_blow_is_reported_with_what_it_cost(tmp_path):
     s = _session("world", tmp_path)
     g = s.game
-    foe = next(a for a in g.actors if g.hostile(g.player, a))
+    foe = next(a for a in g.actors if g.hostile(g.player, a) and not getattr(a, "burden", ""))
     here = next((foe.x + d[0], foe.y + d[1]) for d in DIRS.values()
                 if g.level.walkable(foe.x + d[0], foe.y + d[1]) and not g.actor_at(foe.x + d[0], foe.y + d[1]))
     g.player.x, g.player.y = here
@@ -161,7 +161,7 @@ def test_the_page_never_offers_what_does_not_work(tmp_path, monkeypatch, seed):
     s = Session(str(shutil.copy(EXAMPLES / "world_mega.json", tmp_path)), None, "exploiter", False)
     rng, took, asked = random.Random(seed), Counter(), 0
     s.game.relit = 9                               # every art learned from the start
-    while s.game.alive and not s.game.won and s.game.turn < 260 and asked < 900:
+    while s.game.alive and not s.game.won and s.game.turn < 330 and asked < 1100:
         g, asked = s.game, asked + 1
         g.sparks = max(g.sparks, 1)
         g.player.hp = g.player.max_hp
@@ -179,14 +179,17 @@ def test_the_page_never_offers_what_does_not_work(tmp_path, monkeypatch, seed):
             s.act("art", [name, way or None])
             assert g.turn == turn + 1
             i = next((i for i, f in enumerate(g.fx) if f["t"] == "boom"), len(g.fx))
-            hits = {f["b"]: f["n"] for f in g.fx[i:] if f["t"] == "hit" and not f["a"]}   # a blast is nobody's blow
-            assert sum(n for b, n in hits.items() if b in foes) == would["hurt"]
+            hits = {f["b"]: f["n"] for f in g.fx[i:] if f["t"] == "hit" and not f["a"] and "link" in f}   # a blast is nobody's blow
+            sure, tied = (sum(n for b, n in got if b in foes) for got in (hits.items(), [(f["b"], f["n"]) for f in g.fx[i:] if f["t"] == "fate"]))
+            assert sure <= would["hurt"] <= sure + tied        # who shares a fate may have lost some of it before its own turn came
             assert (me in hits) == bool(would["me"]) or g.boons["figure"]
             took[name] += 1
         elif st["can"]:
             key, verb, arg, words, _ = rng.choice(st["can"])
             d = DIRS.get(arg, (0, 0)) if isinstance(arg, str) else (0, 0)
             foe = g.actor_at(g.player.x + d[0], g.player.y + d[1]) if d != (0, 0) else None
+            if verb == "toss":                     # it goes for what it was said to go for, not for whoever is beside you
+                foe = (g.flung(*d) or {}).get("foe")
             life, rig = foe and foe.hp, verb == "move" and st["push"].get(arg)
             menu = s.act(verb, arg).get("menu")
             if verb in ("talk", "act", "forge"):
@@ -195,14 +198,38 @@ def test_the_page_never_offers_what_does_not_work(tmp_path, monkeypatch, seed):
                     s.act(verb, -1)
             else:
                 assert g.turn > turn or len(g.messages) > said, words
-            if "next turn" in words:               # it goes off now, and the ground shows it for a turn before it hurts
-                assert any(f["t"] == "lay" and not f["a"] for f in g.fx) or g.sown, words
+            if "next turn" in words or "the plate:" in words:               # it goes off now, and the ground shows it for a turn before it hurts
+                assert any(f["t"] == "corner" or f["t"] == "lay" and not f["a"] for f in g.fx) or g.sown, words
+                assert "the plate:" not in words or any(f["t"] == "click" for f in g.fx), words
             elif foe:                              # a strike lands, and a shove puts it where the blast is
-                assert foe.hp < life or foe not in g.actors or any(f["t"] == "hit" and f["b"] == tag(foe) and f["n"] for f in g.fx), words
+                assert foe.hp < life or foe not in g.actors or any(f["t"] in ("hit", "fold") and f["b"] == tag(foe) and f["n"] for f in g.fx), words
             took["rig" if rig else verb] += 1
         else:
             s.act("wait")
     assert took["move"] and took["explore"] and took["safe"] and sum(took[a] for a in ("Phase", "Rally", "Ward", "Recall", "Echo")) > 5
+
+
+def test_a_ward_on_a_chest_is_told_before_you_open_it(tmp_path, monkeypatch):
+    """On the map, with its number, and on the key; no walk to somewhere else goes over it, and nobody is offered the last of their life for one."""
+    from runtime.caches import PERIL_DMG
+    monkeypatch.setenv("HOME", str(tmp_path))
+    s = Session(str(shutil.copy(EXAMPLES / "world.json", tmp_path)), None, "exploiter", False)
+    g = s.game
+    g._go("land:" + g.m["first"][0])
+    g.actors[:], me = [], (g.player.x, g.player.y)
+    far = g._reach(me)
+    c = min(t for t in far if far[t] == 2 and t not in g._busy() and t not in g.steps and t not in g._gates)
+    g.system("caches").caches = {c: dict(note="", material="scrap", peril="flammable", aged=False)}
+    assert ["cache", *c, [PERIL_DMG, "fire"]] in s.things({c})
+    s.visible = lambda: {c}
+    assert s.nearby()[2] == f"Open the chest: its ward takes {PERIL_DMG} life"
+    was, g.player.hp = g.player.hp, PERIL_DMG
+    assert (s.nearby() or ("", "", ""))[2] != f"Open the chest: its ward takes {PERIL_DMG} life"
+    g.player.hp = was
+    for _ in range(4):
+        if (g.player.x, g.player.y) != c:
+            g.try_move(*g.route(c))
+    assert g.player.hp == was - PERIL_DMG and c not in g.system("caches").caches
 
 
 def test_a_sigil_pays_for_an_ability_when_no_spark_can(tmp_path, monkeypatch):
@@ -282,8 +309,7 @@ def test_a_machine_does_what_it_says_and_shuts_nobody_in(tmp_path, monkeypatch, 
         g.fx = []
         s.act("move", way)
         assert g.turn == turn + 1 and g.rigs[at][1] > 0
-        i = next((i for i, f in enumerate(g.fx) if f["t"] == "boom"), len(g.fx))
-        hits = {f["b"]: f["n"] for f in g.fx[i:] if f["t"] == "hit" and not f["a"]}
+        hits = {f["b"]: f["n"] for f in g.fx if f["t"] == "hit" and not f["a"] and "link" in f}      # the blast itself, and not what somebody ran into afterwards
         assert sum(n for b, n in hits.items() if b in foes) == would["hurt"], kind
         worked[kind] += 1
         g.sparks = 0
@@ -300,7 +326,7 @@ def test_each_kind_of_country_bends_the_law_its_own_way(tmp_path, monkeypatch):
     for biome in PLACES:
         g.country = lambda at=None, b=biome: b
         g._legislate()
-        laws[biome] = tuple(g.law)
+        laws[biome] = tuple(g.law)[:4]                # the fifth is what you have sewn together, not the country's
     assert laws["foundry"] == (1, 0, 0, 0) and laws["spire"] == (0, 1, 0, 0)
     assert laws["garden"] == (0, 0, 1, 0) and laws["observatory"] == (0, 0, 0, 1) and laws["wastes"] == (0, 0, 0, 0)
 

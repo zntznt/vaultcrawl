@@ -44,7 +44,12 @@ const FONT = ("0000000000 00005F0000 0007000700 147F147F14 242A7F2A12 2313086462
   "7C1211127C 7F49494936 3E41414122 7F4141413E 7F49494941 7F09090901 3E41415173 7F0808087F 00417F4100 2040413F01 7F08142241 7F40404040 7F021C027F 7F0408107F 3E4141413E 7F09090906 3E4151215E 7F09192946 2649494932 03017F0103 3F4040403F 1F2040201F 3F4038403F 6314081463 0304780403 6159494D43 " +
   "007F414141 0204081020 004141417F 0402010204 4040404040 0003070800 2054547840 7F28444438 3844444428 384444287F 3854545418 00087E0902 18A4A49C78 7F08040478 00447D4000 2040403D00 7F10284400 00417F4000 7C04780478 7C08040478 3844444438 FC18242418 18242418FC 7C08040408 4854545424 04043F4424 3C4040207C 1C2040201C 3C4030403C 4428102844 4C9090907C 4464544C44").split(" ")
   .map(s => s.match(/../g).map(h => parseInt(h, 16)));
-const glyphOf = ch => FONT[ch.charCodeAt(0) - 32] || FONT[0];
+const bareOf = code => code < 127 ? code : String.fromCharCode(code).normalize("NFD").charCodeAt(0);
+// a letter with a mark over it is that letter with its mark; one from another script is cut from the browser's own face, eight dots high
+const OTHER = {}, glyphOf = ch => FONT[ch.charCodeAt(0) - 32] || (OTHER[ch] ||= other(ch));
+function other(ch) { const own = FONT[bareOf(ch.charCodeAt(0)) - 32]; if (own) return own.map((b, x) => x > 0 && x < 4 && !(b & 1) ? b | 1 : b);
+  const c = document.createElement("canvas"); c.width = c.height = 8; const g = c.getContext("2d"); g.font = "8px system-ui, sans-serif"; g.textBaseline = "alphabetic"; g.fillText(ch, 0, 7); const d = g.getImageData(0, 0, 8, 8).data;
+  return Array.from({ length: 7 }, (_, x) => { let b = 0; for (let y = 0; y < 8; y++) if (d[(y * 8 + x) * 4 + 3] > 110) b |= 1 << y; return b; }); }
 
 // ---------------------------------------------------------------- a small G-buffer painter
 // albedo.a is a material: 255 plain, 128 acid, 64 mirror. emit.a is ink that can be read.
@@ -166,7 +171,7 @@ function paintWalls(L, M) {
       const endW = px < 2 && !wall(sx - 1, sy), endE = px > 13 && !wall(sx + 1, sy);
       for (let h = 0; h < WALL_H; h++) {
         const down = WALL_H - 1 - h; let c, nx = 0, ny = .92, k = 1;
-        if (mason) { const [m, turn, lit] = mason(x, h, sy); L.put(x, base - h + PAD, h < 2 ? m.map(v => v * .6) : m, h, turn, ny); if (lit) L.glow(x, base - h + PAD, m, lit); continue; }
+        const built = mason?.(x, h, sy); if (built) { const [m, turn, lit] = built; L.put(x, base - h + PAD, h < 2 ? m.map(v => v * .6) : m, h, turn, ny); if (lit) L.glow(x, base - h + PAD, m, lit); continue; }
         if (h < 3) c = ramp(PAL.wood, .5 - h * .08, x, h);
         else if (h > WALL_H - 4) { c = ramp(PAL.brass, h === WALL_H - 1 ? .75 : .32, x, h); ny = .6; }
         else if (h === 13 || h === 14) { c = PAL.wood[h === 14 ? 4 : 2]; }
@@ -189,9 +194,9 @@ function paintWalls(L, M) {
 }
 
 // ---------------------------------------------------------------- sprites, packed in an atlas
-const ATLAS = 1024;
+const ATLAS = 2048, ROWS = 3072;                  // as wide, and as high
 function buildAtlas(bloom) {
-  const A = new Uint8Array(ATLAS * ATLAS * 4), E = new Uint8Array(ATLAS * ATLAS * 4), S = {}; let cx = 1, cy = 1, rowH = 0;
+  const A = new Uint8Array(ATLAS * ROWS * 4), E = new Uint8Array(ATLAS * ROWS * 4), S = {}; let cx = 1, cy = 1, rowH = 0;
   const make = (name, w, h, draw) => {
     if (cx + w + 1 > ATLAS) { cx = 1; cy += rowH + 1; rowH = 0; }
     const ox = cx, oy = cy; cx += w + 1; rowH = Math.max(rowH, h); S[name] = { u: ox, v: oy, w, h };
@@ -204,6 +209,7 @@ function buildAtlas(bloom) {
       // stacked rows of varying width, shaded left to right: robes, posts, pots
       body(mx, y, widths, r, lo = .15, hi = .85) { widths.forEach((ww, j) => { for (let i = 0; i < ww; i++) { const t = ww < 2 ? .5 : i / (ww - 1);
         g.p(Math.round(mx - ww / 2) + i, y + j, ramp(r, lerp(hi, lo, t) - Math.abs(t - .3) * .2, i, j)); } }); },
+      again(name, dx = 0, dy = 0) { const s = S[name]; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = ((s.v + y) * ATLAS + s.u + x) * 4, X = x + dx, Y = y + dy, o = ((oy + Y) * ATLAS + ox + X) * 4; if (A[i + 3] && X >= 0 && Y >= 0 && X < w && Y < h) { A.copyWithin(o, i, i + 4); E.copyWithin(o, i, i + 4); } } },   // a drawing that is already there, to add to
       outline(c) { const add = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!g.has(x, y) && (g.has(x - 1, y) || g.has(x + 1, y) || g.has(x, y - 1) || g.has(x, y + 1))) add.push([x, y]); add.forEach(q => g.p(q[0], q[1], c)); },
     };
     draw(g);
@@ -306,7 +312,6 @@ function buildAtlas(bloom) {
     if (s === 1) { tri(g, [4, 16], [20, 12], [1, 3], c[4]); tri(g, [18, 14], [27, 15], [35, 4], c[3]); }
     tri(g, [3, 17], [19, 11], [14, 22], c[2]); tri(g, [19, 11], [29, 17], [14, 22], c[4]); tri(g, [3, 17], [14, 22], [5, 22], c[1]); tri(g, [27, 14], [37, 20], [26, 21], c[3]); tri(g, [27, 14], [30, 18], [26, 21], c[5]);
     g.r(31, 18, 2, 1, dark); g.p(17, 16, c[1]); g.p(18, 17, c[1]); g.p(19, 18, c[1]); g.outline(dark); }));
-  make("mask", 26, 16, g => { g.body(15, 4, [10, 16, 19, 21, 22, 22, 21, 20, 18, 13], V, .1, .7); g.body(7, 5, [6, 8, 8, 8, 7, 5], Bo, .5, 1); g.r(5, 7, 2, 2, dark); g.r(8, 7, 2, 2, dark); for (let i = 0; i < 5; i++) g.p(2 + i * 2, 2 - (i & 1), Br[3]); g.outline(dark); });
   // Second Brain: a table that holds a mind
   make("orrery", 40, 24, g => { for (let y = 0; y < 14; y++) for (let x = 0; x < 40; x++) { const d = Math.hypot((x - 19.5) / 19.5, (y - 7) / 7); if (d < 1) g.p(x, y, d > .86 ? Br[y < 6 ? 4 : 2] : ramp(R("#0b1030", "#1b2358", "#32469a"), .5 + (hash(x, y, 8) > .95 ? .5 : 0) - d * .3, x, y), d > .86 ? 0 : .5); } g.body(20, 14, [16, 10, 7, 6, 6, 8, 12, 18, 22, 22], Br, .1, .8); g.outline(dark); });
   // Discipline: the keystone, set
@@ -331,27 +336,8 @@ function buildAtlas(bloom) {
   for (let s = 0; s < 6; s++) make("grass" + s, 13, 13, g => { const r = rngFrom(s * 77 + 5); for (let b = 0; b < 6 + s % 3; b++) { const x0 = 2 + r() * 9, l = 4 + r() * 8, lean = (r() - .5) * 5, t = r(); for (let j = 0; j < l; j++) g.p(x0 + lean * (j / l) * (j / l), 12 - j, ramp(PAL.moss, .3 + j / l * .5 + t * .2, 0, j)); } if (s === 4) { g.p(5, 2, V[5], .3); g.p(9, 4, V[5], .3); } });
   for (let s = 0; s < 3; s++) make("fern" + s, 26, 18, g => { for (let b = 0; b < 7; b++) { const a = Math.PI * (.08 + b / 6 * .84), l = 11 + hash(b, s) * 3; for (let j = 0; j < l; j++) { const q = j / l, x = 13 - Math.cos(a) * j, y = 17 - Math.sin(a) * j * 1.2 + q * q * 6; const c = ramp(PAL.moss, .4 + q * .35 + (b > 3 ? -.1 : .1), x, y); g.p(x, y, c); if (j > 2 && j % 2) { g.p(x - 1, y - 1, c); g.p(x + 1, y - 1, c); g.p(x, y + 1, PAL.moss[2]); } } } });
   for (let s = 0; s < 3; s++) make("page" + s, 7, 6, g => { const sh = [[0, 0, 5, 4], [1, 1, 5, 3], [1, 0, 3, 5]][s]; g.r(...sh, V[5]); g.r(sh[0] + 1, sh[1] + 1, sh[2] - 2, 1, V[4]); g.p(sh[0], sh[1] + sh[3] - 1, V[3]); });
-  // trees whose leaves are pages
-  for (let s = 0; s < 4; s++) make("tree" + s, 92, 104, g => {
-    const r = rngFrom(900 + s * 31), bark = R("#120f1c", "#241c2a", "#3d3038", "#6a5650");
-    for (let y = 40; y < 104; y++) { const q = (y - 40) / 64, w = 4 + Math.pow(q, 5) * 13 + (1 - q) * 1.5, mx = 46 + Math.sin(q * 3 + s) * 4 * (1 - q); for (let i = -w; i <= w; i++) g.p(mx + i, y, ramp(bark, .72 - (i + w) / (2 * w) * .6 + (hash((i + 40) | 0, y >> 3, s) - .5) * .3, i + 50, y)); }
-    const blobs = []; for (let i = 0; i < 13; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 27; blobs.push([46 + Math.cos(a) * d * 1.05, 34 + Math.sin(a) * d * .78, 11 + r() * 8]); } blobs.push([46, 30, 21]); blobs.sort((a, b) => a[1] - b[1]);
-    const leaf = R("#1c1a2c", "#3b2f3c", "#6f5a4a", "#a88d5f", "#dfc282", "#fff0c4");
-    for (const [bx, by, br] of blobs) for (let y = -br; y <= br; y++) for (let x = -br; x <= br; x++) {
-      const d = Math.hypot(x, y) / br + (hash((bx + x) >> 1, (by + y) >> 1, 7) - .5) * .4; if (d > .86) continue;
-      g.p(bx + x, by + y, leaf[hash((bx + x) >> 1, by + y, 3) > .7 ? 1 : 0]); }
-    // each leaf is a sheet: lit along its top edge, dark beneath, set at one of four angles
-    const sheets = []; for (const [bx, by, br] of blobs) for (let i = 0; i < br * 2.5; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * br * 1.08; sheets.push([bx + Math.cos(a) * d, by + Math.sin(a) * d, .60 - (Math.cos(a) * .40 + Math.sin(a) * .62) * d / br * .44 + (r() - .5) * .30, r() * 4 | 0]); }
-    sheets.sort((a, b) => a[1] - b[1]);
-    for (const [x, y, v, o] of sheets) { const w = [5, 4, 4, 3][o], h = [4, 5, 4, 5][o], sk = [0, .6, -.7, -.3][o];
-      for (let j = 0; j <= h; j++) for (let i = 0; i < w; i++) g.p(x + i + sk * j, y + j, leaf[clamp(Math.round((v + (j === 0 ? .16 : j === h ? -.42 : 0) - (i === w - 1 ? .10 : 0)) * 5), 0, 5)]); }
-  });
-  // things that grow thick enough to hide in: hedges of leaves, reeds
+  // reeds
   const leafy = R("#141a26", "#1d3536", "#2f5648", "#5c7f58", "#a5a86c", "#e6d59a");
-  for (let s = 0; s < 4; s++) make("bush" + s, 44, 38, g => { const r = rngFrom(500 + s * 17), P = [];
-    for (let i = 0; i < 150; i++) { const a = r() * 6.28, d = Math.sqrt(r()), x = 21 + Math.cos(a) * d * 18, y = 21 + Math.sin(a) * d * 14; P.push([x, y, .62 - Math.sin(a) * d * -.1 - (y - 8) / 60 - (x - 21) / 90 + (r() - .5) * .34, r() * 3 | 0]); }
-    P.sort((a, b) => a[1] - b[1]); for (let y = 12; y < 38; y++) for (let x = 5; x < 39; x++) if (Math.hypot((x - 21) / 17, (y - 24) / 13) < 1) g.p(x, y, leafy[0]);
-    for (const [x, y, v, o] of P) for (let j = 0; j < 4; j++) for (let i = 0; i < 4 - (o & 1); i++) g.p(x + i + (o - 1) * j * .5, y + j, leafy[clamp(Math.round((v + (j ? j === 3 ? -.3 : 0 : .18)) * 5), 0, 5)]); });
   for (let s = 0; s < 3; s++) make("reed" + s, 26, 34, g => { const r = rngFrom(600 + s * 13); for (let b = 0; b < 11; b++) { const x0 = 3 + r() * 20, l = 16 + r() * 16, lean = (r() - .5) * 7, t = r() * .3; for (let j = 0; j < l; j++) g.p(x0 + lean * (j / l) ** 2, 33 - j, ramp(leafy, .18 + j / l * .5 + t, 0, j)); if (b % 3 === 0) g.r(x0 + lean - .5, 33 - l, 2, 5, Wd[4]); } });
   for (let s = 0; s < 3; s++) make("scrap" + s, 28, 22, g => { const c = PAL.rust, n = 9 + s * 2, X = 13, Y = 11; for (let y = 0; y < 22; y++) for (let x = 0; x < 28; x++) { const d = Math.hypot(x - X, (y - Y) * 1.25), a = Math.atan2(y - Y, x - X), t = 9 + (Math.sin(a * n) > 0 ? 2.6 : 0); if (d < t && d > 3.2 && !(d > 5 && d < 7.4 && Math.abs(Math.sin(a * 2 + s)) > .55)) g.p(x, y, ramp(c, .72 - (x + y) / 62 + hash(x >> 1, y >> 1, s) * .25, x, y)); } g.r(20, 15 + s, 7, 3, PAL.iron[2]); g.r(20, 15 + s, 7, 1, PAL.iron[4]); g.outline(dark); });
   for (let s = 0; s < 3; s++) make("pillar" + s, 16, 40, g => { const top = [1, 12, 24][s]; g.r(1, 35, 14, 4, St[2]); g.r(1, 35, 14, 1, St[4]); for (let y = top; y < 35; y++) for (let x = 3; x < 13; x++) if (y > top + 3 || !s || hash(x >> 1, s) * 5 < y - top) g.p(x, y, ramp(St, .82 - (x - 3) / 12 * .6 + (x % 3 ? 0 : -.16) + hash(x, y >> 2, s) * .08, x, y)); if (!s) { g.r(1, 1, 14, 4, St[3]); g.r(1, 1, 14, 1, St[5]); } for (let i = 0; i < 9; i++) g.p(2 + hash(i, s) * 11, 30 + hash(i, s, 2) * 6, PAL.moss[4]); g.outline(dark); });
@@ -361,7 +347,6 @@ function buildAtlas(bloom) {
   make("scales", 40, 40, g => { g.body(20, 33, [6, 10, 18, 20], Br, .15, .9); g.r(19, 5, 3, 29, Br[2]); g.r(19, 5, 1, 29, Br[4]); g.r(18, 1, 5, 4, Br[4]); for (let x = 3; x < 38; x++) g.p(x, 7 + Math.round((x - 20) * .11), Br[3]);
     for (const [x, y] of [[4, 5], [36, 9]]) { for (let j = 0; j < 14; j++) { g.p(x - j * .42, y + j, Br[1]); g.p(x + j * .42, y + j, Br[1]); } g.body(x, y + 14, [14, 12, 8], Br, .2, .95); } g.r(1, 16, 6, 3, PAL.marble[5], .3); g.r(34, 21, 4, 2, PAL.rust[3]); g.outline(dark); });
   make("grave", 18, 22, g => { for (let y = 1; y < 21; y++) for (let x = 2; x < 16; x++) if (y > 7 || Math.hypot(x - 8.5, y - 8) < 7) g.p(x, y, ramp(St, .8 - x / 30 - y / 60 + hash(x >> 1, y >> 1, 4) * .14, x, y)); g.r(5, 8, 8, 1, St[1]); g.r(6, 11, 6, 1, St[1]); g.r(5, 14, 7, 1, St[1]); g.r(1, 19, 16, 2, PAL.moss[3]); g.outline(dark); });
-  make("crystal", 22, 30, g => { for (const [x, w, h, k] of [[6, 5, 15, .1], [11, 7, 27, 0], [16, 4, 12, .2]]) for (let j = 0; j < h; j++) { const q = j > h - 5 ? w * (h - j) / 5 : w; for (let i = 0; i < q; i++) g.p(x - q / 2 + i, 29 - j, ramp(R("#1b2d5c", "#3869b8", "#86d4ff", "#f0ffff"), .9 - i / w * .7 - k, i, j), .5); } g.outline(dark); });
   make("terminal", 22, 28, g => { g.r(2, 2, 18, 14, PAL.iron[2]); g.r(2, 2, 18, 1, PAL.iron[4]); g.r(4, 4, 14, 10, rgb("#0b2a24"), .4); for (let j = 0; j < 4; j++) g.r(5, 5 + j * 2, 4 + hash(j, 3) * 8, 1, rgb("#66ffc0"), .9); g.r(8, 16, 6, 7, PAL.iron[1]); g.r(3, 23, 16, 4, PAL.iron[3]); g.r(3, 23, 16, 1, PAL.iron[4]); g.outline(dark); });
   make("shrine", 26, 34, g => { g.body(13, 14, [10, 9, 8, 8, 8, 8, 8, 9, 10, 11, 12, 14, 16, 18, 20, 20, 20, 20], PAL.marble, .15, .95); g.body(13, 9, [22, 22, 20, 14, 11], PAL.marble, .4, 1); g.r(11, 6, 4, 3, Bo[2]); g.r(12, 2, 2, 4, flame, 1); g.p(12, 1, hot, 1); g.outline(dark); });
 // a weed with the vault's commonest word for a name: sprout, stalk, bloom, seed
@@ -461,6 +446,7 @@ function buildAtlas(bloom) {
     .forEach(([e, rows]) => make("sign" + e, 9, 9, g => { rows.split("|").forEach((r, y) => [...r].forEach((d, x) => d === "#" && g.r(1 + x, 1 + y, 1, 1, [255, 255, 255], 1))); g.outline([8, 6, 10]); }));
   for (let d = 0; d < 10; d++) make("n" + d, 12, 18, g => { FONT[16 + d].forEach((b, x) => { for (let y = 0; y < 8; y++) if (b >> y & 1) g.r(1 + x * 2, 1 + y * 2, 2, 2, [255, 255, 255], 1); }); g.outline([8, 6, 10]); });
   make("dot", 1, 1, g => g.p(0, 0, [255, 255, 255], 1));
-  furnishAtlas(make, tri);
+  furnishAtlas(make, tri); for (const more of MORE.sprites) more(make, tri, { dark, flame, hot, S });
+  if (cy + rowH > ROWS) throw Error("the atlas is full");
   return { A, E, S };
 }

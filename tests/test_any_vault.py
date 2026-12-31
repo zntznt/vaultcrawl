@@ -92,7 +92,8 @@ def test_any_vault_makes_worlds_you_can_walk(name, tmp_path, monkeypatch):
         g.player.x, g.player.y = door
     visit()
     assert seen == g.lands.keys() | {"hall"}
-    assert sorted(homes) == sorted(g.m["graph"]["nodes"])
+    twice = [n for r in g.lands.values() for n in r.get("court", ())]         # a room two worlds share is in both
+    assert sorted(homes) == sorted([*g.m["graph"]["nodes"], *{*twice}])
     assert g.last_region in g.lands and not g.lands[g.last_region]["still"]
 
 
@@ -151,24 +152,19 @@ def test_an_empty_world_holds_something_to_be(tmp_path, monkeypatch):
         g.try_move(*_stand(g, gift, CROSS))
         assert (g.player.x, g.player.y) == gift and eff.worn == r["gift"] and g.gift is None
         assert s.state()["worn"] == r["gift"]
-    s.act("effect")
+    s.act("effect", 0)                              # the first thing it offers is to be yourself again
     assert eff.worn is None
 
 
-def test_small_and_hush_are_left_alone_and_eyeless_sees_everything(tmp_path, monkeypatch):
+def test_nothing_you_are_keeps_one_beside_you_asleep_and_eyeless_sees_everything(tmp_path, monkeypatch):
     s, g, eff = _worlds(tmp_path, monkeypatch, "hub")
     g._go("land:" + next(r["id"] for r in g.lands.values() if not r["still"]))
-    foe = next(a for n, a in sorted(g.holders.items()) if a.allegiance == "monster")
-    for worn, woken in (("small", False), ("hush", False), (None, True)):
+    foes = [a for n, a in sorted(g.holders.items()) if a.allegiance == "monster"]
+    for worn, foe in zip(("small", "hush", None), foes):
         eff.worn = worn
-        way = _stand(g, (foe.x, foe.y), CROSS)
-        hp = foe.hp
-        for _ in range(3):
-            g.wait()
-        assert foe.awake == woken
-        if worn:
-            g.try_move(*way)
-            assert foe.hp == hp
+        _stand(g, (foe.x, foe.y), CROSS)
+        g.wait()
+        assert foe.awake
     few = len(s.visible())
     eff.worn = "eyeless"
     assert len(s.visible()) > few * 3
@@ -176,6 +172,7 @@ def test_small_and_hush_are_left_alone_and_eyeless_sees_everything(tmp_path, mon
 
 def test_every_creature_can_attack_from_every_side(tmp_path, monkeypatch):
     """No attack is so wide that the game never lets it happen."""
+    from web.heavy.gloam import HELD
     _, g, _ = _worlds(tmp_path, monkeypatch, "hub")
     g._go("land:" + next(r["id"] for r in g.lands.values() if not r["still"]))
     g.system("structures").crystals.clear()        # what each does with its own hands
@@ -186,7 +183,8 @@ def test_every_creature_can_attack_from_every_side(tmp_path, monkeypatch):
         _stand(g, (foe.x, foe.y), CROSS)
         foe.awake = True
         g._act(foe)
-        assert foe.wind and g.fair(), foe.score
+        runs = {c: m for c, m in g.marks.items() if m[2] != HELD}      # an Unlit keeper's marks wait for you to step on them: no attack that is under way, and nothing that shuts you in
+        assert runs and g.fair(runs) and (foe.wind or getattr(foe, "burden", "") == "gloam"), foe.score
 
 
 def test_somebody_watches_and_is_never_there(tmp_path, monkeypatch):
@@ -372,3 +370,33 @@ def test_the_last_world_is_never_more_than_a_door_from_the_hall(tmp_path, monkey
     assert s.door(door)[3] == (not knew) and (g.lands[last]["name"] in s.goal()["text"] if early else "door" in s.goal()["text"])
     g._go("land:" + last)
     assert s.new_door() is None and g.lamps()[last][0] == g.lamps()[last][1]
+
+
+def test_notes_that_cannot_be_read_are_said_and_never_skipped(tmp_path, monkeypatch, capsys):
+    """Parked in a cloud folder, say. Asked for by name: the game says which note. Only remembered by the world: it opens without the words."""
+    import json
+
+    import pytest
+
+    from vaultcrawl import bake, ingest
+    from web.serve import Session
+    monkeypatch.setenv("HOME", str(tmp_path))
+    notes = tmp_path / "notes"
+    notes.mkdir()
+    for i in range(6):
+        (notes / f"n{i}.md").write_text(f"# Note {i}\n\nSee [[n{(i + 1) % 6}]] and [[n{(i + 2) % 6}]].\n")
+    out = tmp_path / "world.json"
+    assert bake.main([str(notes), "-o", str(out), "-q"]) == 0 and json.loads(out.read_text())
+
+    def parked(path, *a, **k):
+        if str(path).endswith("n3.md"):
+            raise OSError(11, "Resource deadlock avoided")
+        return open(path, *a, **k)
+    monkeypatch.setattr(ingest, "open", parked, raising=False)
+    assert bake.main([str(notes), "-o", str(tmp_path / "other.json"), "-q"]) == 2 and "n3.md" in capsys.readouterr().err
+    with pytest.raises(SystemExit, match="n3.md"):
+        Session(str(out), str(notes), "exploiter", False)
+    m = json.loads(out.read_text())
+    m.setdefault("generatedFrom", {})["vaultPath"] = str(notes)
+    out.write_text(json.dumps(m))
+    assert not Session(str(out), None, "exploiter", False).notes and "n3.md" in capsys.readouterr().out
