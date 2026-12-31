@@ -287,8 +287,10 @@ def forecast(marks: dict, wet: set, law: Law = PLAIN) -> list[dict]:
 
 def survivable(at, ahead: list[dict], free, ways=ORTH) -> bool:
     """Can someone standing here come through all of that untouched, one step or a wait at a time? Straight steps, unless told."""
-    here = {at}
-    for gone in ahead:
+    here, last = {at}, {t: k for k, gone in enumerate(ahead) for t, hurt in gone.items() if hurt[0]}
+    for k, gone in enumerate(ahead):
+        if any(last.get(t, -1) < k for t in here):     # nothing comes to this one any more: wait there
+            return True
         here |= {n for t in here for i, j in ways if free(n := (t[0] + i, t[1] + j))}
         here = {t for t in here if t not in gone or not gone[t][0]}
     return bool(here)

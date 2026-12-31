@@ -31,12 +31,15 @@ Caught by the same element again before it is gone, you pay 1 more for that thin
 What undoes an element on the ground undoes it on you, and any water puts fire out. Once nobody is after you and nothing is marked, all but light is gone. The arts, the
 machines and a blink cost nothing, ever: they are the way round all six.
 
+Creatures, beasts and your own carry it as you do, and the ground answers whoever carries something over it, you too (`Body._answers`): fire lights dry grass and weeds under
+them, water leaves the square wet. So whoever is alight outruns the fire at its heels, or stops, and is caught by it.
+
 What kind of harm brought a part to nothing says which injury it gets. The four above come from a blow, a throw, or an element none of the others in web/ills/ has claimed.
 """
 from __future__ import annotations
 
 from web.ills import ILLS, UNSEEN
-from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, WATER, pair
+from web.marks import ACID, CHARGE, ELEMENTS, FIRE, ICE, LIGHT, WATER, add, pair
 from web.toys import Toy
 
 PARTS = ("head", "arms", "torso", "legs")
@@ -46,6 +49,7 @@ SOUND, DUST = "Still whole: ", 3        # how a grave says what is good in it, a
 ROOMS = 2                             # rooms lit until a light one is gone
 LOUD, BY = 10, 2                      # how great a noise, and how near, opens your ears again
 EMBER, TRACE = 2, 2                   # the fire your blows leave, and the charge that stays where you blinked from
+FLAME = 3                             # and what somebody alight sets under them: twice that, for it needs dry grass
 AGAIN = 4                             # turns until you can blink again
 REACH, COST = 3, 2                    # how far from its page a power works, and what sewing it in takes at a workbench
 ONCE = {"groceries", "arch", "bench", "rack", "figure"}      # powers that were given to you on the spot, and cannot sleep
@@ -66,6 +70,7 @@ FURTHER = 4                           # squares further off from which you are s
 LIKE = {"hurl": "lay", "throw": "lay"}                # to throw what you hold is to throw. Only an injury may tell them apart
 ASKS = {FIRE: "still", WATER: "lay", CHARGE: "strike", ICE: "step", ACID: "take"}
 SAYS = {FIRE: "Standing still", WATER: "Throwing, laying or making something", CHARGE: "Striking", ICE: "A step straight after a step", ACID: "Picking up, lifting, shoving or pulling"}
+LEAVES = {FIRE: " Dry grass and weeds you end a turn in catch fire from you.", WATER: " The square you end a turn on is left wet."}
 DOES = {"still": "torso", "step": "legs"}                             # the rest is done with your hands
 WAYS = {"l": (1, 0), "h": (-1, 0), "j": (0, 1), "k": (0, -1), "y": (-1, -1), "u": (1, -1), "b": (-1, 1), "n": (1, 1)}
 
@@ -174,31 +179,61 @@ class Body(Toy):
         """How much further off you are seen."""
         return FURTHER * (LIGHT in (g.__dict__.get("flesh") or {}).get("on", {}))
 
-    def _clings(self, g, f, me):
-        """The end of a turn: one turn less of what is on you, and then what lies where you stand. Under the umbrella only what reaches up to you."""
-        from web.toys import TOYS
-        from web.toys.beings import UP
-        over = UP if next(t for t in TOYS if t.name == "beings").on(g, "drift") else 63
-        over = self.sticks(g, over)
-        on, lies, again = {e: n - 1 for e, n in f["on"].items() if n > 1}, self.fresh(g), dict(f.get("deep", {}))
-        for e in range(6) if me in lies and me not in g._town_tiles else ():
-            if lies[me][0] & over & 1 << e:
+    def _carries(self, g, on, at, over=63) -> dict:
+        """What is on somebody who ends the turn here: one turn less of what was, and then what lies there. One law for you and for everybody else."""
+        on, lies = {e: n - 1 for e, n in on.items() if n > 1}, self.fresh(g)
+        for e in range(6) if at in lies and at not in g._town_tiles else ():
+            if lies[at][0] & over & 1 << e:
                 if pair(e) in on:
                     del on[pair(e)]
                 else:
-                    on[e], again[e] = STAYS[e], min(DEEPEST, f.get("deep", {}).get(e, 1) + 1) if e in f["on"] else 1
-        if FIRE in on and me in g.wet():
+                    on[e] = STAYS[e]
+        if FIRE in on and at in g.wet():
             del on[FIRE]
+        return on
+
+    def _clings(self, g, f, me):
+        """The end of a turn: what is on you, and on everybody else. Under the umbrella only what reaches up to you."""
+        from web.toys import TOYS
+        from web.toys.beings import UP
+        over = UP if next(t for t in TOYS if t.name == "beings").on(g, "drift") else 63
+        on, lies, deep = self._carries(g, f["on"], me, self.sticks(g, over)), self.fresh(g), f.get("deep", {})
+        again = {e: min(DEEPEST, deep.get(e, 1) + 1) if e in f["on"] else 1 for e, n in on.items() if n == STAYS[e]}
         f["calm"] = not g.marks and not any(a.awake and g.hostile(g.player, a) and max(map(abs, g.off((a.x, a.y), me))) <= CALM for a in g.actors if hasattr(a, "awake"))
         if f["calm"]:
             on = {e: n for e, n in on.items() if e == LIGHT}
         for e in sorted(on.keys() - f["on"].keys()):
             g.fx.append(dict(t="body", what="on", e=ELEMENTS[e]))
-        f["on"], f["deep"] = on, {e: again.get(e, 1) for e in on}
+        f["on"], f["deep"] = on, {e: again.get(e, deep.get(e, 1)) for e in on}
+        for a in g.actors:                         # they carry only what the ground answers to: the rest asks nothing of them
+            if getattr(a, "on", None) or (a.x, a.y) in lies:
+                a.on = {e: n for e, n in self._carries(g, getattr(a, "on", {}), (a.x, a.y)).items() if e in (FIRE, WATER)}
+        self._answers(g, me, on)
+        for a in g.actors:
+            self._answers(g, (a.x, a.y), getattr(a, "on", None))
         for c in [*lies]:
             lies[c][1] -= 1
             if not lies[c][1]:
                 del lies[c]
+
+    @staticmethod
+    def _answers(g, at, on):
+        """The ground answers whoever carries something over it: fire lights dry grass and weeds under them, with the turn after next, and water leaves the
+        square wet. Only while you keep a way out, and never on a square that is marked or that the fire comes to by itself.
+        ponytail: fire and water alone. Charge in water would strike whoever stands there again and again, and needs a rule of its own."""
+        if not on or at in g._town_tiles or at in g.steps or at in g._gates or at in g.marks:
+            return
+        floor = g.wet()
+        if WATER in on and at not in floor and at not in floor.ice:
+            g.system("reactions").add_prop(*at, "wet")
+            if not g.fair():
+                g.system("reactions").clear_prop(*at, "wet")
+        elif FIRE in on and at in floor.grass and at not in floor and at not in floor.ice and not any(gone.get(at, (0, 0))[1] >> FIRE & 1 for gone in g.ahead()):
+            marks = dict(g.marks)
+            add(marks, at, FIRE, FLAME, 2)
+            if g.fair(marks):
+                g.marks = marks
+                g.fx.append(dict(t="lay", a=0, what=FIRE, tiles=[[*at, 0]]))
 
     @staticmethod
     def has(g) -> list:
@@ -554,8 +589,9 @@ class Body(Toy):
                         who=page["who"].name.split(" of ")[0] if page["who"] is not None else "", id=tag(page["who"]) if page["who"] is not None else 0, on=page["on"], near=REACH,
                         others=[[k, BOONS[k][0]] for k, n in g.boons.items() if n > 0 and k not in ONCE and k != page["kind"]] if page["at"] is None and not g.marks else [])
         full = shares(f["whole"])
-        on = [[ELEMENTS[e], n, f"{SAYS[e]} costs you {self.deep(f, e)} life. Caught by it again before it is gone, you pay 1 more each time, up to {DEEPEST * PRICE}." if e in ASKS else f"You are seen from {FURTHER} squares further off.", ASKS.get(e, ""), self.price(g, ASKS.get(e)), min(self.deep(f, e), DEEPEST - 1)] for e, n in sorted(f["on"].items())]
-        return dict(on=on, fresh=[[*c, [e for i, e in enumerate(ELEMENTS) if left >> i & 1], n] for c, (has, n) in sorted(self.fresh(g).items()) if c in known and c not in g._town_tiles and (left := self.sticks(g, has))], parts=[dict(k=q, has=f["has"][q], most=self.holds(f, q), whole=full[q], ill=(i := f["ill"].get(q)) and [i["what"], *INJURIES[i["what"]], i["bad"], WORDS[i["bad"]], max(0, ROOMS - g.relit + i["lit"]) if i["bad"] == 1 else 0]) for q in PARTS],
+        on = [[ELEMENTS[e], n, f"{SAYS[e]} costs you {self.deep(f, e)} life. Caught by it again before it is gone, you pay 1 more each time, up to {DEEPEST * PRICE}.{LEAVES.get(e, '')}" if e in ASKS else f"You are seen from {FURTHER} squares further off.", ASKS.get(e, ""), self.price(g, ASKS.get(e)), min(self.deep(f, e), DEEPEST - 1)] for e, n in sorted(f["on"].items())]
+        them = [[tag(a), [[ELEMENTS[e], n] for e, n in sorted(a.on.items())]] for a in g.actors if getattr(a, "on", None) and (a.x, a.y) in known]
+        return dict(on=on, them=them, fresh=[[*c, [e for i, e in enumerate(ELEMENTS) if left >> i & 1], n] for c, (has, n) in sorted(self.fresh(g).items()) if c in known and c not in g._town_tiles and (left := self.sticks(g, has))], parts=[dict(k=q, has=f["has"][q], most=self.holds(f, q), whole=full[q], ill=(i := f["ill"].get(q)) and [i["what"], *INJURIES[i["what"]], i["bad"], WORDS[i["bad"]], max(0, ROOMS - g.relit + i["lit"]) if i["bad"] == 1 else 0]) for q in PARTS],
                     whole=f["whole"], step=self.price(g, "step"), page=kept, ills={i.key: i.show(g, known) for i in self.has(g)}, blink=f["blink"], ways=[[k, [*c], g.felt(ahead.get(c, (0,))[0], "legs"), g.haven(c)] for k, c in self.blinks(g).items()])
 
 
