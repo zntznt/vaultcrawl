@@ -25,7 +25,7 @@ import pytest
 # One rule at a time is tried on whoever holds a room, and a burden (web/heavy/) or a puzzle (web/puzzles/) would answer in its place. The tests of whole floors keep them.
 ALONE = ("test_trade", "test_toys_", "test_nerves", "test_chase", "test_pull", "test_run", "test_relight")
 # Likewise what the notes make of the ground (web/patterns/): a scene of a few squares is set on plain ground. A test that roams about takes the ground as it comes, and tests/test_place_*.py are about it.
-ROAMING = re.compile("any_vault|any_world|any_notes|whole_run|whole_fight|walk_out|same_moves|way_out")
+ROAMING = re.compile("any_vault|any_world|any_notes|whole_run|whole_fight|walk_out|same_moves|way_out|first_moves|two_ways_do")
 
 
 @pytest.fixture(autouse=True)
