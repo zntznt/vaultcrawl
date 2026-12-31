@@ -61,6 +61,11 @@ def test_from_behind_the_posts_most_of_the_square_is_out_of_sight(lands):
         g.level.walkable = was
 
 
+def test_a_post_stays_a_post_whatever_else_looks_for_a_wall(lands):
+    for g in lands():
+        assert not any(g.level.walkable(*p) or p in g.steps for p in parts(g, "posts"))
+
+
 def test_the_machine_of_the_country_stands_in_the_middle_with_room_all_round(lands):
     for g in lands():
         for square in parts(g, "squares"):

@@ -36,7 +36,7 @@ class Folds(Toy):
         near = {n: set(nodes[n].get("neighbors", ())) & here.keys() - {n} for n in here}
         ties = sorted(((a, b) for a in near for b in near[a] if a < b or a not in near[b]), key=lambda t: (-len(near[t[0]] & near[t[1]]), t))
         ties, many = [t for i, t in enumerate(ties) if t not in ties[:i]], dict.fromkeys(here, 0)
-        busy, low = g._busy() | set(g.steps) | set(g.steps.values()), getattr(level, "low", set()) | {(x + i, y + j) for n in alone for x, y in g._room(n) for i in range(-3, 4) for j in range(-3, 4)}
+        busy, low = g._busy() | set(g.steps) | set(g.steps.values()), getattr(level, "low", set()) | {(x + i, y + j) for n in alone for x, y in g._room(n) for i in range(-3, 4) for j in range(-3, 4)} | {*getattr(level, "kept", {}).get("posts", ())}      # a post stays shut
         # the links that nothing else stands in for come first, or a crowd would use up all its walls among itself
         root = {n: n for n in here}
 
